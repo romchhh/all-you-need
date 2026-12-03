@@ -841,7 +841,7 @@ const BazaarTabComponent = ({
                     <ListingCard
                       key={listing.id}
                       listing={listing}
-                      isFavorite={favorites.has(listing.id)}
+                      isFavorite={favorites.has(Number(listing.id))}
                       onSelect={onSelectListing}
                       onToggleFavorite={onToggleFavorite}
                       tg={tg}
@@ -868,7 +868,7 @@ const BazaarTabComponent = ({
                   <ListingCardColumn
                     key={listing.id}
                     listing={listing}
-                    isFavorite={favorites.has(listing.id)}
+                    isFavorite={favorites.has(Number(listing.id))}
                     onSelect={onSelectListing}
                     onToggleFavorite={onToggleFavorite}
                     tg={tg}

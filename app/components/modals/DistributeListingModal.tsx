@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X,
@@ -8,13 +8,12 @@ import {
   Copy,
   Loader2,
   Plus,
-  Mail,
   ChevronRight,
   ChevronLeft,
   ChevronDown,
   Share2,
   Users,
-  Trash2,
+  Bookmark,
 } from 'lucide-react';
 import { formatMemberCount } from '@/lib/share/formatMemberCount';
 import { Listing } from '@/types';
@@ -40,7 +39,7 @@ import {
 } from '@/lib/share/openShareGroup';
 import {
   clearDistributeResume,
-  consumeDistributeResume,
+  peekDistributeResume,
   saveDistributeResume,
 } from '@/lib/share/distributeResume';
 
@@ -83,7 +82,7 @@ export function DistributeListingModal({
   const [step, setStep] = useState<1 | 2>(1);
   const [chatText, setChatText] = useState('');
   const [includeListingLink, setIncludeListingLink] = useState(true);
-  const [photoPaths, setPhotoPaths] = useState<string[]>([]);
+  const [selectedPhotoPath, setSelectedPhotoPath] = useState<string | null>(null);
   const [loadingChats, setLoadingChats] = useState(false);
   const [chats, setChats] = useState<ShareChatItem[]>([]);
   const [groupsTab, setGroupsTab] = useState<GroupsTab>('recommended');
@@ -97,10 +96,65 @@ export function DistributeListingModal({
   const [newChatLink, setNewChatLink] = useState('');
   const [hydrated, setHydrated] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [savingChatKey, setSavingChatKey] = useState<string | null>(null);
+  const [keyboardInset, setKeyboardInset] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState(0);
+  const addChatFormRef = useRef<HTMLDivElement>(null);
+  const step2ScrollRef = useRef<HTMLDivElement>(null);
+  const hydratedOpenRef = useRef(false);
+  const wasOpenRef = useRef(false);
+  const skipPersistOnCloseRef = useRef(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // Клавіатура Telegram WebView перекриває fixed-модалку — підлаштовуємо висоту
+  useEffect(() => {
+    if (!isOpen) {
+      setKeyboardInset(0);
+      setViewportHeight(0);
+      return;
+    }
+    const vv = window.visualViewport;
+    const sync = () => {
+      const vh = vv?.height ?? window.innerHeight;
+      const inset = Math.max(
+        0,
+        Math.round(window.innerHeight - vh - (vv?.offsetTop || 0))
+      );
+      setViewportHeight(Math.round(vh));
+      setKeyboardInset(inset > 60 ? inset : 0);
+    };
+    sync();
+    vv?.addEventListener('resize', sync);
+    vv?.addEventListener('scroll', sync);
+    window.addEventListener('resize', sync);
+    return () => {
+      vv?.removeEventListener('resize', sync);
+      vv?.removeEventListener('scroll', sync);
+      window.removeEventListener('resize', sync);
+    };
+  }, [isOpen]);
+
+  const scrollAddChatIntoView = useCallback(() => {
+    window.setTimeout(() => {
+      const form = addChatFormRef.current;
+      const scroller = step2ScrollRef.current;
+      if (!form || !scroller) {
+        form?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        return;
+      }
+      const formTop = form.offsetTop - 12;
+      scroller.scrollTo({ top: Math.max(0, formTop), behavior: 'smooth' });
+    }, 280);
+  }, []);
+
+  useEffect(() => {
+    if (showAddChat && groupsTab === 'mine' && step === 2) {
+      scrollAddChatIntoView();
+    }
+  }, [showAddChat, groupsTab, step, scrollAddChatIntoView, keyboardInset]);
 
   const imageUrl = useMemo(() => resolveListingCardImageUrl(listing), [listing]);
   const listingPhotoPaths = useMemo(() => {
@@ -112,6 +166,10 @@ export function DistributeListingModal({
           : [];
     return raw.filter((path) => Boolean(buildListingImageUrl(path)));
   }, [listing]);
+  const photoPaths = useMemo(
+    () => (selectedPhotoPath ? [selectedPhotoPath] : []),
+    [selectedPhotoPath]
+  );
   const shareMessageReady = canUseShareMessage(tg);
 
   const defaultText = useMemo(
@@ -135,32 +193,39 @@ export function DistributeListingModal({
 
   useEffect(() => {
     if (!isOpen) {
+      hydratedOpenRef.current = false;
       setHydrated(false);
       return;
     }
-    const resume = consumeDistributeResume(listing.id);
+    // Лише один раз на відкриття — інакше зміна defaultText/photoPaths зтирає правки
+    if (hydratedOpenRef.current) return;
+    hydratedOpenRef.current = true;
+
+    const resume = peekDistributeResume(listing.id);
     if (resume) {
-      setStep(resume.step);
+      setStep(resume.step === 2 ? 2 : 1);
       setChatText(resume.chatText || defaultText);
       setIncludeListingLink(resume.includeListingLink !== false);
-      setPhotoPaths(
-        Array.isArray(resume.photoPaths)
-          ? resume.photoPaths.filter((path) => listingPhotoPaths.includes(path))
-          : listingPhotoPaths
-      );
+      const resumed =
+        Array.isArray(resume.photoPaths) && resume.photoPaths.length > 0
+          ? resume.photoPaths.find((path) => listingPhotoPaths.includes(path)) || null
+          : null;
+      setSelectedPhotoPath(resumed || listingPhotoPaths[0] || null);
       setGroupsTab(resume.groupsTab || 'recommended');
       setCityFilter(resume.cityFilter || '');
       setCategoryFilter(resume.categoryFilter || 'all');
+      clearDistributeResume();
     } else {
       setStep(1);
       setChatText(defaultText);
       setIncludeListingLink(true);
-      setPhotoPaths(listingPhotoPaths);
+      setSelectedPhotoPath(listingPhotoPaths[0] || null);
       setGroupsTab('recommended');
       setCategoryFilter('all');
       setCityFilter('');
     }
     setShowAddChat(false);
+    setOtherWaysOpen(false);
     setHydrated(true);
   }, [isOpen, listing.id, defaultText, listingPhotoPaths]);
 
@@ -179,6 +244,43 @@ export function DistributeListingModal({
     },
     [listing.id, step, chatText, includeListingLink, photoPaths, groupsTab, cityFilter, categoryFilter]
   );
+
+  // Soft-close (картка / share / Back): зберігаємо чернетку. Явний X — clear у handleClose.
+  useEffect(() => {
+    if (isOpen) {
+      wasOpenRef.current = true;
+      skipPersistOnCloseRef.current = false;
+      return;
+    }
+    if (!wasOpenRef.current) return;
+    wasOpenRef.current = false;
+    if (skipPersistOnCloseRef.current) {
+      skipPersistOnCloseRef.current = false;
+      return;
+    }
+    if (!chatText.trim() && !selectedPhotoPath) return;
+    saveDistributeResume({
+      listingId: listing.id,
+      step,
+      chatText,
+      includeListingLink,
+      photoPaths,
+      groupsTab,
+      cityFilter,
+      categoryFilter,
+    });
+  }, [
+    isOpen,
+    listing.id,
+    step,
+    chatText,
+    includeListingLink,
+    photoPaths,
+    selectedPhotoPath,
+    groupsTab,
+    cityFilter,
+    categoryFilter,
+  ]);
 
   const loadChats = useCallback(async () => {
     setLoadingChats(true);
@@ -240,23 +342,6 @@ export function DistributeListingModal({
     });
   }, [chats, groupsTab]);
 
-  const movePhoto = (index: number, dir: -1 | 1) => {
-    setPhotoPaths((prev) => {
-      const next = [...prev];
-      const target = index + dir;
-      if (target < 0 || target >= next.length) return prev;
-      const [item] = next.splice(index, 1);
-      next.splice(target, 0, item);
-      return next;
-    });
-    tg?.HapticFeedback?.selectionChanged();
-  };
-
-  const removePhoto = (index: number) => {
-    setPhotoPaths((prev) => prev.filter((_, i) => i !== index));
-    tg?.HapticFeedback?.impactOccurred('light');
-  };
-
   const toggleListingLink = (on: boolean) => {
     setIncludeListingLink(on);
     setChatText((prev) =>
@@ -304,7 +389,6 @@ export function DistributeListingModal({
       if (!res.ok) throw new Error(data.error);
       showToast(t('distribute.sentToBot'), 'success');
       tg?.HapticFeedback?.notificationOccurred('success');
-      setStep(2);
     } catch {
       showToast(t('distribute.sendError'), 'error');
     } finally {
@@ -328,12 +412,19 @@ export function DistributeListingModal({
       if (!res.ok || !data.preparedMessageId) {
         throw new Error(data.error || 'prepare_failed');
       }
-      tg?.shareMessage?.(String(data.preparedMessageId), (sent) => {
-        if (sent) {
-          showToast(t('distribute.shareNativeSent'), 'success');
-          tg?.HapticFeedback?.notificationOccurred('success');
-        }
-      });
+      // Ховаємо нашу модалку ДО нативного листа — інакше preview + наш overlay
+      // роздувають вікно і кнопки «Выбрать получателей» важко натиснути.
+      persistResume(2);
+      onClose();
+      window.setTimeout(() => {
+        tg?.shareMessage?.(String(data.preparedMessageId), (sent) => {
+          if (sent) {
+            clearDistributeResume();
+            showToast(t('distribute.shareNativeSent'), 'success');
+            tg?.HapticFeedback?.notificationOccurred('success');
+          }
+        });
+      }, 80);
     } catch {
       showToast(t('distribute.shareNativeError'), 'error');
     } finally {
@@ -344,11 +435,15 @@ export function DistributeListingModal({
   const toggleSaved = async (item: ShareChatItem, e: React.MouseEvent) => {
     e.stopPropagation();
     e.preventDefault();
+    const key = chatRowKey(item);
+    if (savingChatKey === key) return;
+
     const prevSaved = item.isSaved;
+    setSavingChatKey(key);
     // Оптимістично одразу зелена закладка
     setChats((list) =>
       list.map((c) =>
-        chatRowKey(c) === chatRowKey(item) ? { ...c, isSaved: !prevSaved } : c
+        chatRowKey(c) === key ? { ...c, isSaved: !prevSaved } : c
       )
     );
     try {
@@ -373,7 +468,7 @@ export function DistributeListingModal({
       if (!res.ok) throw new Error(data.error || 'fail');
       const isSaved = Boolean(data.isSaved);
       setChats((list) =>
-        list.map((c) => (chatRowKey(c) === chatRowKey(item) ? { ...c, isSaved } : c))
+        list.map((c) => (chatRowKey(c) === key ? { ...c, isSaved } : c))
       );
       tg?.HapticFeedback?.selectionChanged();
       showToast(
@@ -385,10 +480,12 @@ export function DistributeListingModal({
     } catch {
       setChats((list) =>
         list.map((c) =>
-          chatRowKey(c) === chatRowKey(item) ? { ...c, isSaved: prevSaved } : c
+          chatRowKey(c) === key ? { ...c, isSaved: prevSaved } : c
         )
       );
       showToast(t('distribute.saveError'), 'error');
+    } finally {
+      setSavingChatKey(null);
     }
   };
 
@@ -445,15 +542,28 @@ export function DistributeListingModal({
   };
 
   const handleClose = () => {
+    skipPersistOnCloseRef.current = true;
     clearDistributeResume();
     onClose();
   };
 
+  const goToStep1 = () => {
+    setStep(1);
+    setOtherWaysOpen(false);
+    tg?.HapticFeedback?.impactOccurred('light');
+  };
+
   if (!isOpen || !mounted) return null;
 
+  const keyboardOpen = keyboardInset > 60;
+  const panelMaxPx =
+    viewportHeight > 0
+      ? Math.min(720, Math.round(viewportHeight * (keyboardOpen ? 0.98 : 0.92)))
+      : undefined;
+
   const panel = isLight
-    ? 'bg-white text-gray-900 w-full sm:max-w-lg h-[min(92vh,720px)] max-h-[92vh] rounded-t-3xl sm:rounded-3xl border border-gray-200 flex flex-col shadow-xl overflow-hidden'
-    : 'bg-[#0d0d0d] text-white w-full sm:max-w-lg h-[min(92vh,720px)] max-h-[92vh] rounded-t-3xl sm:rounded-3xl border border-white/10 flex flex-col shadow-xl overflow-hidden';
+    ? 'bg-white text-gray-900 w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl border border-gray-200 flex flex-col shadow-xl overflow-hidden'
+    : 'bg-[#0d0d0d] text-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl border border-white/10 flex flex-col shadow-xl overflow-hidden';
 
   const priceLabel = listing.isFree
     ? t('common.free')
@@ -467,21 +577,46 @@ export function DistributeListingModal({
     ? 'bg-white border-gray-300 text-gray-900 caret-gray-900 placeholder:text-gray-400'
     : 'bg-[#2a2a2a] border-white/30 text-white caret-white placeholder:text-white/50';
   const footerBg = isLight ? 'bg-white border-gray-200' : 'bg-[#0d0d0d] border-white/10';
+  const selectWrapCls = `relative min-w-0 flex-1`;
+  const selectCls = `w-full h-10 text-xs rounded-xl pl-2.5 pr-8 border appearance-none ${inputCls}`;
 
   const modal = (
     <div
       className="fixed inset-0 z-[99990] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-0 sm:p-4"
       onClick={handleClose}
     >
-      <div className={panel} onClick={(e) => e.stopPropagation()}>
+      <div
+        className={`${panel} h-[min(92vh,720px)] max-h-[92vh]`}
+        style={
+          panelMaxPx
+            ? { height: panelMaxPx, maxHeight: panelMaxPx }
+            : undefined
+        }
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="relative flex items-start gap-3 px-4 pt-4 pb-3 border-b border-white/10 shrink-0">
-          <div
-            className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
-              isLight ? 'bg-[#3F5331]/15 text-[#3F5331]' : 'bg-[#C8E6A0]/15 text-[#C8E6A0]'
-            }`}
-          >
-            <Send size={18} />
-          </div>
+          {step === 2 ? (
+            <button
+              type="button"
+              onClick={goToStep1}
+              className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
+                isLight
+                  ? 'bg-gray-100 text-gray-800 hover:bg-gray-200'
+                  : 'bg-white/10 text-white hover:bg-white/15'
+              }`}
+              aria-label={t('distribute.backToStep1')}
+            >
+              <ChevronLeft size={22} />
+            </button>
+          ) : (
+            <div
+              className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
+                isLight ? 'bg-[#3F5331]/15 text-[#3F5331]' : 'bg-[#C8E6A0]/15 text-[#C8E6A0]'
+              }`}
+            >
+              <Send size={18} />
+            </div>
+          )}
           <div className="flex-1 min-w-0 pr-8">
             <h2 className="text-base font-bold leading-tight">{t('distribute.title')}</h2>
             <p className={`text-[11px] mt-1 leading-snug line-clamp-2 ${muted}`}>
@@ -525,64 +660,87 @@ export function DistributeListingModal({
           </button>
 
           <div className="flex items-center gap-2">
-            <StepDot active={step === 1} done={step > 1} label="1" isLight={isLight} />
+            <div className="flex items-center gap-1.5 shrink-0">
+              <StepDot active={step === 1} done={step > 1} label="1" isLight={isLight} />
+              <span
+                className={`text-[11px] font-semibold ${
+                  step === 1
+                    ? isLight
+                      ? 'text-gray-900'
+                      : 'text-white'
+                    : muted
+                }`}
+              >
+                {t('distribute.step1Short')}
+              </span>
+            </div>
             <div className={`flex-1 h-px ${isLight ? 'bg-gray-200' : 'bg-white/15'}`} />
-            <StepDot active={step === 2} done={false} label="2" isLight={isLight} />
-            <span className={`text-[11px] font-medium ${muted}`}>
-              {step === 1 ? t('distribute.step1Short') : t('distribute.step2Short')}
-            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <StepDot active={step === 2} done={false} label="2" isLight={isLight} />
+              <span
+                className={`text-[11px] font-semibold ${
+                  step === 2
+                    ? isLight
+                      ? 'text-gray-900'
+                      : 'text-white'
+                    : muted
+                }`}
+              >
+                {t('distribute.step2Short')}
+              </span>
+            </div>
           </div>
         </div>
 
         {step === 1 ? (
           <div className="overflow-y-auto flex-1 px-4 py-3 space-y-3 min-h-0">
-            {photoPaths.length > 0 ? (
+            {listingPhotoPaths.length > 0 ? (
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wide opacity-70">
                   {t('distribute.photosTitle')}
                 </label>
                 <p className={`text-[11px] mt-1 ${muted}`}>{t('distribute.photosHint')}</p>
                 <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
-                  {photoPaths.map((path, index) => {
+                  {listingPhotoPaths.map((path) => {
                     const src = buildListingImageUrl(path);
+                    const selected = selectedPhotoPath === path;
                     return (
-                      <div key={`${path}-${index}`} className="relative w-[4.5rem] shrink-0">
-                        <div className="h-[4.5rem] w-[4.5rem] overflow-hidden rounded-xl bg-black/20">
+                      <button
+                        key={path}
+                        type="button"
+                        onClick={() => {
+                          setSelectedPhotoPath(path);
+                          tg?.HapticFeedback?.selectionChanged();
+                        }}
+                        className={`relative w-[4.75rem] shrink-0 rounded-xl overflow-hidden ring-2 transition ${
+                          selected
+                            ? 'ring-[#C8E6A0] shadow-[0_0_0_1px_rgba(200,230,160,0.7)]'
+                            : isLight
+                              ? 'ring-transparent opacity-80'
+                              : 'ring-white/10 opacity-75'
+                        }`}
+                        aria-pressed={selected}
+                        aria-label={
+                          selected
+                            ? t('distribute.photoSelected')
+                            : t('distribute.photosTitle')
+                        }
+                      >
+                        <div className="h-[4.75rem] w-[4.75rem] bg-black/20">
                           {src ? (
-                            <CachedListingImage src={src} alt="" className="h-full w-full object-cover" />
+                            <CachedListingImage
+                              src={src}
+                              alt=""
+                              className="h-full w-full object-cover"
+                            />
                           ) : null}
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => removePhoto(index)}
-                          className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/75 text-white"
-                          aria-label={t('common.delete')}
-                        >
-                          <Trash2 size={12} />
-                        </button>
-                        {photoPaths.length > 1 ? (
-                          <div className="mt-1 flex justify-between">
-                            <button
-                              type="button"
-                              disabled={index === 0}
-                              onClick={() => movePhoto(index, -1)}
-                              className="flex h-6 w-6 items-center justify-center rounded-md disabled:opacity-30"
-                              aria-label={t('common.back')}
-                            >
-                              <ChevronLeft size={14} />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={index === photoPaths.length - 1}
-                              onClick={() => movePhoto(index, 1)}
-                              className="flex h-6 w-6 items-center justify-center rounded-md disabled:opacity-30"
-                              aria-label={t('distribute.continue')}
-                            >
-                              <ChevronRight size={14} />
-                            </button>
-                          </div>
+                        {selected ? (
+                          <span className="absolute bottom-1 left-1 right-1 rounded-md bg-[#C8E6A0] px-1 py-0.5 text-center text-[9px] font-bold leading-tight text-[#1a1a1a]">
+                            ✓
+                          </span>
                         ) : null}
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
@@ -622,32 +780,25 @@ export function DistributeListingModal({
                 />
               </span>
             </button>
-            <button
-              type="button"
-              disabled={sending}
-              onClick={() => void sendToBot()}
-              className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl font-semibold text-sm bg-[#C8E6A0] text-[#1a1a1a] disabled:opacity-60"
-            >
-              {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
-              {t('distribute.saveInBot')}
-            </button>
           </div>
         ) : (
-          <div className="flex flex-col flex-1 min-h-0 px-4 pt-3 gap-2">
-            <div className="shrink-0">
-              <p className="text-sm font-semibold">{t('distribute.prepareGroupsTitle')}</p>
-              <p className={`text-xs leading-snug mt-1 ${muted}`}>{t('distribute.prepareGroupsHint')}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => void copyText()}
-              className={`w-full shrink-0 inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-semibold text-sm border-2 ${
-                isLight ? 'border-[#3F5331] text-[#3F5331]' : 'border-[#C8E6A0] text-[#C8E6A0]'
-              }`}
-            >
-              <Copy size={16} />
-              {t('distribute.copyAgain')}
-            </button>
+          <div
+            ref={step2ScrollRef}
+            className="flex flex-col flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pt-3 gap-2.5"
+            style={{
+              paddingBottom: keyboardOpen
+                ? Math.max(24, keyboardInset * 0.15)
+                : 8,
+            }}
+          >
+            {!keyboardOpen ? (
+              <div className="shrink-0">
+                <p className="text-sm font-semibold">{t('distribute.prepareGroupsTitle')}</p>
+                <p className={`text-xs leading-snug mt-1 ${muted}`}>
+                  {t('distribute.prepareGroupsHint')}
+                </p>
+              </div>
+            ) : null}
 
             <div
               className={`flex p-1 rounded-xl shrink-0 ${isLight ? 'bg-gray-100' : 'bg-white/10'}`}
@@ -666,166 +817,203 @@ export function DistributeListingModal({
               />
             </div>
 
-            {groupsTab === 'recommended' ? (
-            <div className="flex items-stretch gap-2 shrink-0 w-full">
-              <select
-                value={cityFilter || '__all__'}
-                onChange={(e) =>
-                  setCityFilter(e.target.value === '__all__' ? '__all__' : e.target.value)
-                }
-                className={`min-w-0 flex-1 h-9 text-xs rounded-xl px-2.5 border appearance-none ${inputCls}`}
-                style={{ colorScheme: isLight ? 'light' : 'dark' }}
-              >
-                <option value="__all__">{t('distribute.allCities')}</option>
-                {cityOptions
-                  .filter((c) => c && c !== '__all__')
-                  .map((c) => (
-                    <option key={`city:${c}`} value={c}>
-                      {formatCityFilterLabel(c) || c}
-                    </option>
-                  ))}
-              </select>
-              <select
-                value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
-                className={`min-w-0 flex-1 h-9 text-xs rounded-xl px-2.5 border appearance-none ${inputCls}`}
-                style={{ colorScheme: isLight ? 'light' : 'dark' }}
-              >
-                <option value="all">{t('distribute.allCategories')}</option>
-                {categories.map((cat) => (
-                  <option key={`cat:${cat.id}`} value={cat.id}>
-                    {cat.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {groupsTab === 'recommended' && !keyboardOpen ? (
+              <div className="flex items-stretch gap-2 shrink-0 w-full">
+                <div className={selectWrapCls}>
+                  <select
+                    value={cityFilter || '__all__'}
+                    onChange={(e) =>
+                      setCityFilter(e.target.value === '__all__' ? '__all__' : e.target.value)
+                    }
+                    className={selectCls}
+                    style={{ colorScheme: isLight ? 'light' : 'dark' }}
+                  >
+                    <option value="__all__">{t('distribute.allCities')}</option>
+                    {cityOptions
+                      .filter((c) => c && c !== '__all__')
+                      .map((c) => (
+                        <option key={`city:${c}`} value={c}>
+                          {formatCityFilterLabel(c) || c}
+                        </option>
+                      ))}
+                  </select>
+                  <ChevronDown
+                    size={14}
+                    className={`pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 ${muted}`}
+                    aria-hidden
+                  />
+                </div>
+                <div className={selectWrapCls}>
+                  <select
+                    value={categoryFilter}
+                    onChange={(e) => setCategoryFilter(e.target.value)}
+                    className={selectCls}
+                    style={{ colorScheme: isLight ? 'light' : 'dark' }}
+                  >
+                    <option value="all">{t('distribute.allCategories')}</option>
+                    {categories.map((cat) => (
+                      <option key={`cat:${cat.id}`} value={cat.id}>
+                        {cat.name}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    size={14}
+                    className={`pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 ${muted}`}
+                    aria-hidden
+                  />
+                </div>
+              </div>
             ) : null}
 
             {groupsTab === 'mine' ? (
-            <button
-              type="button"
-              onClick={() => setShowAddChat((v) => !v)}
-              className={`w-full shrink-0 flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-semibold border border-dashed ${
-                isLight ? 'border-gray-300 text-gray-700' : 'border-white/20 text-white/80'
-              }`}
-            >
-              <Plus size={14} />
-              {t('distribute.addYourChat')}
-            </button>
+              <button
+                type="button"
+                onClick={() => setShowAddChat((v) => !v)}
+                className={`w-full shrink-0 flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-semibold border border-dashed ${
+                  isLight ? 'border-gray-300 text-gray-700' : 'border-white/20 text-white/80'
+                }`}
+              >
+                <Plus size={14} />
+                {t('distribute.addYourChat')}
+              </button>
             ) : null}
 
             {groupsTab === 'mine' && showAddChat ? (
               <div
-                className={`shrink-0 space-y-2 p-3 rounded-2xl ${isLight ? 'bg-gray-100' : 'bg-[#1c1c1c]'}`}
+                ref={addChatFormRef}
+                className={`shrink-0 space-y-2 p-3 rounded-2xl sticky top-0 z-[3] ${
+                  isLight ? 'bg-gray-100' : 'bg-[#1c1c1c]'
+                }`}
               >
                 <input
                   value={newChatTitle}
                   onChange={(e) => setNewChatTitle(e.target.value)}
-                  onFocus={(e) => e.currentTarget.scrollIntoView({ block: 'center', behavior: 'smooth' })}
+                  onFocus={scrollAddChatIntoView}
+                  enterKeyHint="next"
+                  autoComplete="off"
                   placeholder={t('distribute.chatNamePlaceholder')}
                   className={`w-full rounded-xl px-3 py-3 text-base border ${fieldCls}`}
                 />
                 <input
                   value={newChatLink}
                   onChange={(e) => setNewChatLink(e.target.value)}
-                  onFocus={(e) => e.currentTarget.scrollIntoView({ block: 'center', behavior: 'smooth' })}
+                  onFocus={scrollAddChatIntoView}
+                  enterKeyHint="done"
+                  autoComplete="off"
+                  inputMode="url"
                   placeholder={t('distribute.chatLinkPlaceholder')}
                   className={`w-full rounded-xl px-3 py-3 text-base border ${fieldCls}`}
                 />
                 <button
                   type="button"
                   onClick={() => void addCustomChat()}
-                  className="w-full py-2 rounded-xl bg-[#C8E6A0] text-[#1a1a1a] font-semibold text-sm"
+                  className="w-full py-2.5 rounded-xl bg-[#C8E6A0] text-[#1a1a1a] font-semibold text-sm"
                 >
                   {t('common.save')}
                 </button>
               </div>
             ) : null}
 
-            <div
-              className={`flex-1 min-h-0 overflow-y-auto overscroll-contain rounded-2xl border ${
-                isLight ? 'border-gray-200 bg-gray-50/50' : 'border-white/10 bg-black/20'
-              }`}
-            >
-              {loadingChats ? (
-                <div className="flex justify-center py-10">
-                  <Loader2 className="animate-spin" size={28} />
-                </div>
-              ) : visibleChats.length === 0 ? (
-                <p className={`text-sm text-center py-8 px-4 ${muted}`}>
-                  {groupsTab === 'mine'
-                    ? t('distribute.noMineChats')
-                    : t('distribute.noChatsFound')}
-                </p>
-              ) : (
-                <ul className={`divide-y ${isLight ? 'divide-gray-100' : 'divide-white/5'}`}>
-                  {visibleChats.map((chat) => (
-                    <li key={chatRowKey(chat)}>
-                      <div
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => void openGroup(chat)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            void openGroup(chat);
-                          }
-                        }}
-                        className={`flex items-center gap-3 p-3 cursor-pointer ${
-                          isLight ? 'hover:bg-white' : 'hover:bg-white/[0.04]'
-                        }`}
-                      >
-                        <ChatRowAvatar title={chat.title} avatarUrl={chat.avatarUrl} />
-                        <div className="flex-1 min-w-0">
-                          <div className="font-semibold text-sm truncate">{chat.title}</div>
-                          <div className={`flex items-center gap-2 text-xs min-w-0 ${muted}`}>
-                            {chat.memberCount > 0 ? (
-                              <span className="inline-flex items-center gap-1 shrink-0 font-medium">
-                                <Users size={12} className="opacity-80" aria-hidden />
-                                {formatMemberCount(chat.memberCount)}
-                              </span>
-                            ) : null}
-                            <span className="truncate">
-                              {chat.subtitle || chat.cityKey || ''}
-                            </span>
+            {!(groupsTab === 'mine' && showAddChat && keyboardOpen) ? (
+              <div
+                className={`rounded-2xl border ${
+                  keyboardOpen ? 'min-h-0' : 'min-h-[180px] flex-1'
+                } ${
+                  isLight ? 'border-gray-200 bg-gray-50/50' : 'border-white/10 bg-black/20'
+                }`}
+              >
+                {loadingChats ? (
+                  <div className="flex justify-center py-10">
+                    <Loader2 className="animate-spin" size={28} />
+                  </div>
+                ) : visibleChats.length === 0 ? (
+                  <p className={`text-sm text-center py-8 px-4 ${muted}`}>
+                    {groupsTab === 'mine'
+                      ? t('distribute.noMineChats')
+                      : t('distribute.noChatsFound')}
+                  </p>
+                ) : (
+                  <ul className={`divide-y ${isLight ? 'divide-gray-100' : 'divide-white/5'}`}>
+                    {visibleChats.map((chat) => {
+                      const rowKey = chatRowKey(chat);
+                      const saving = savingChatKey === rowKey;
+                      return (
+                        <li key={rowKey}>
+                          <div
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => void openGroup(chat)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                void openGroup(chat);
+                              }
+                            }}
+                            className={`flex items-center gap-3 p-3.5 cursor-pointer ${
+                              isLight ? 'hover:bg-white' : 'hover:bg-white/[0.04]'
+                            }`}
+                          >
+                            <ChatRowAvatar title={chat.title} avatarUrl={chat.avatarUrl} />
+                            <div className="flex-1 min-w-0">
+                              <div className="font-semibold text-sm truncate">{chat.title}</div>
+                              <div className={`flex items-center gap-2 text-xs min-w-0 ${muted}`}>
+                                {chat.memberCount > 0 ? (
+                                  <span className="inline-flex items-center gap-1 shrink-0 font-medium">
+                                    <Users size={12} className="opacity-80" aria-hidden />
+                                    {formatMemberCount(chat.memberCount)}
+                                  </span>
+                                ) : null}
+                                <span className="truncate">
+                                  {chat.subtitle || chat.cityKey || ''}
+                                </span>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={saving}
+                              onPointerDown={(e) => e.stopPropagation()}
+                              onMouseDown={(e) => e.stopPropagation()}
+                              onClick={(e) => void toggleSaved(chat, e)}
+                              className={`p-2.5 rounded-full shrink-0 relative z-[2] disabled:opacity-60 ${
+                                chat.isSaved
+                                  ? 'bg-[#C8E6A0]/30 text-[#3F5331]'
+                                  : isLight
+                                    ? 'bg-gray-100 text-gray-500 hover:text-[#3F5331] hover:bg-[#C8E6A0]/20'
+                                    : 'bg-white/10 text-white/55 hover:text-[#C8E6A0] hover:bg-[#C8E6A0]/15'
+                              }`}
+                              aria-label={
+                                chat.isSaved
+                                  ? t('distribute.unsaveChat')
+                                  : t('distribute.saveChat')
+                              }
+                              aria-pressed={chat.isSaved}
+                            >
+                              {saving ? (
+                                <Loader2 size={18} className="animate-spin" />
+                              ) : (
+                                <Bookmark
+                                  size={18}
+                                  fill={chat.isSaved ? 'currentColor' : 'none'}
+                                  strokeWidth={chat.isSaved ? 2.25 : 2}
+                                />
+                              )}
+                            </button>
                           </div>
-                        </div>
-                        <button
-                          type="button"
-                          onPointerDown={(e) => e.stopPropagation()}
-                          onClick={(e) => void toggleSaved(chat, e)}
-                          className={`p-2 rounded-full shrink-0 relative z-[1] ${
-                            chat.isSaved
-                              ? 'bg-[#C8E6A0]/25 text-[#7CB342]'
-                              : isLight
-                                ? 'text-gray-400 hover:text-gray-600'
-                                : 'text-white/35 hover:text-white/60'
-                          }`}
-                          aria-label={t('distribute.saveChat')}
-                        >
-                          <Mail
-                            size={18}
-                            className={chat.isSaved ? 'fill-[#7CB342] text-[#7CB342]' : undefined}
-                            strokeWidth={chat.isSaved ? 2.25 : 2}
-                          />
-                        </button>
-                        <ChevronRight
-                          size={18}
-                          className={`shrink-0 ${isLight ? 'text-gray-400' : 'text-white/35'}`}
-                          aria-hidden
-                        />
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            ) : null}
           </div>
         )}
 
         <div
-          className={`shrink-0 border-t flex gap-2 px-4 pt-3 relative z-[2] ${footerBg}`}
+          className={`shrink-0 border-t flex gap-2 px-4 pt-3 relative z-[2] ${footerBg} ${
+            keyboardOpen ? 'hidden' : ''
+          }`}
           style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))' }}
         >
           {step === 1 ? (
@@ -896,13 +1084,6 @@ export function DistributeListingModal({
                   >
                     {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
                     {t('distribute.saveInBot')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setStep(1)}
-                    className={`w-full py-2 text-sm ${muted}`}
-                  >
-                    {t('distribute.backToStep1')}
                   </button>
                 </div>
               ) : null}

@@ -43,9 +43,11 @@ import { majorGermanCities } from '@/constants/major-german-cities';
 import { type ServiceArea } from '@/lib/businessProfileConstants';
 import {
   WEEKDAY_KEYS,
+  normalizeListingIds,
   parseListingDisplayConfig,
   parsePortfolioItems,
   parseWorkingHoursSettings,
+  seedVisibleBusinessListingIds,
   serializeWorkingHoursSettings,
   type ListingDisplayMode,
   type WeekdayKey,
@@ -130,12 +132,17 @@ interface FormState {
 const BUSINESS_NAME_MAX = 100;
 const DESCRIPTION_MAX = 500;
 
+function toListingId(value: unknown): number | null {
+  const ids = normalizeListingIds([value]);
+  return ids[0] ?? null;
+}
+
 function prefillForm(
   profile: BusinessProfileData,
   defaults: { telegram?: string; phone?: string }
 ): FormState {
   const linkedConfig = parseListingDisplayConfig(profile.linkedListingIds);
-  const linkedIds = linkedConfig.ids;
+  const linkedIds = normalizeListingIds(linkedConfig.ids);
 
   return {
     businessName: profile.businessName || '',
@@ -384,12 +391,16 @@ export default function BusinessSettingsFlow({
   const pickerListings = userListings;
 
   const selectedListingIdSet = useMemo(
-    () => new Set(form.selectedListingIds.map((id) => Number(id)).filter((id) => id > 0)),
+    () => new Set(normalizeListingIds(form.selectedListingIds)),
     [form.selectedListingIds]
   );
 
   const selectedListingsCount = useMemo(
-    () => pickerListings.filter((listing) => selectedListingIdSet.has(Number(listing.id))).length,
+    () =>
+      pickerListings.filter((listing) => {
+        const id = toListingId(listing.id);
+        return id != null && selectedListingIdSet.has(id);
+      }).length,
     [pickerListings, selectedListingIdSet]
   );
 
@@ -433,25 +444,25 @@ export default function BusinessSettingsFlow({
 
   useEffect(() => {
     if (!isOpen || !telegramId) return;
-    fetch(`/api/listings?userId=${telegramId}&viewerId=${telegramId}&limit=200&offset=0`)
+    fetch(`/api/listings?userId=${telegramId}&viewerId=${telegramId}&status=all&limit=200&offset=0`)
       .then((r) => (r.ok ? r.json() : { listings: [] }))
       .then((data) => setUserListings(data.listings || []))
       .catch(() => setUserListings([]));
   }, [isOpen, telegramId]);
 
   useEffect(() => {
-    if (!isOpen || screen !== 'listings' || userListings.length === 0 || listingsSelectionSeeded.current) return;
+    if (!isOpen || screen !== 'listings' || userListings.length === 0 || listingsSelectionSeeded.current) {
+      return;
+    }
     listingsSelectionSeeded.current = true;
-    const loaded = new Set(userListings.map((listing) => Number(listing.id)).filter((id) => id > 0));
-    const ids =
-      form.listingDisplayMode === 'manual'
-        ? form.selectedListingIds.map((id) => Number(id)).filter((id) => loaded.has(id))
-        : userListings
-            .filter((listing) => listing.profileType === 'business')
-            .map((listing) => Number(listing.id))
-            .filter((id) => id > 0);
+
+    // Джерело правди: реальний profileType + валідні linked id (без «привидів»).
+    const ids = seedVisibleBusinessListingIds({
+      selectedListingIds: form.selectedListingIds,
+      listings: userListings,
+    });
     patch({ listingDisplayMode: 'manual', selectedListingIds: ids });
-  }, [isOpen, screen, userListings, form.listingDisplayMode, form.selectedListingIds]);
+  }, [isOpen, screen, userListings, form.selectedListingIds]);
 
   const validateScreen = (target: SettingsScreen): string | null => {
     if (target === 'editProfile') {
@@ -479,9 +490,7 @@ export default function BusinessSettingsFlow({
     const syncListings = options?.syncListings ?? false;
     setLoading(true);
     try {
-      const listingIdsToAssign = form.selectedListingIds
-        .map((id) => Number(id))
-        .filter((id) => id > 0);
+      const listingIdsToAssign = normalizeListingIds(form.selectedListingIds);
       const workingHours = serializeWorkingHoursSettings(form.workingHoursSettings);
       const activity = businessActivityToLegacyFields(form.sphere, form.directions);
       const hasNewFiles = Boolean(form.logoFile || form.coverFile);
@@ -1334,8 +1343,10 @@ export default function BusinessSettingsFlow({
 
             {screen === 'listings' && (
               <div className="space-y-4 pb-28">
-                <p className={`text-sm ${ac.mutedText}`}>{t('businessProfile.settings.listingsIntro')}</p>
-                <p className={`text-sm ${ac.mutedText}`}>{t('businessProfile.settings.listingsToggleHint')}</p>
+                <div className="space-y-1.5">
+                  <p className={`text-sm ${ac.mutedText}`}>{t('businessProfile.settings.listingsIntro')}</p>
+                  <p className={`text-sm ${ac.mutedText}`}>{t('businessProfile.settings.listingsToggleHint')}</p>
+                </div>
 
                 <p className={`text-sm font-semibold ${ac.pageHeading}`}>
                   {t('businessProfile.settings.selectedListingsCount', {
@@ -1351,25 +1362,27 @@ export default function BusinessSettingsFlow({
                 ) : (
                   <div className={`${ui.cardShell} divide-y ${ui.divider}`}>
                     {pickerListings.map((listing) => {
-                      const listingId = Number(listing.id);
+                      const listingId = toListingId(listing.id);
+                      if (listingId == null) return null;
                       const enabled = selectedListingIdSet.has(listingId);
                       const thumb = listing.images?.[0] || listing.image || '';
+                      const status = String(listing.status || '');
                       const statusLabel =
-                        listing.status === 'active'
+                        status === 'active'
                           ? ''
-                          : listing.status === 'pending_moderation'
+                          : status === 'pending_moderation' || status === 'pending'
                             ? t('sales.pending')
-                            : listing.status === 'expired'
+                            : status === 'expired'
                               ? t('sales.expired')
-                              : listing.status === 'deactivated' || listing.status === 'hidden'
+                              : status === 'deactivated' || status === 'hidden'
                                 ? t('sales.deactivated')
-                                : listing.status === 'sold'
+                                : status === 'sold'
                                   ? t('sales.sold')
-                                  : listing.status === 'rejected'
+                                  : status === 'rejected'
                                     ? t('sales.rejected')
                                     : '';
                       return (
-                        <div key={listing.id} className="flex items-center gap-3 px-4 py-3.5">
+                        <div key={listingId} className="flex items-center gap-3 px-4 py-3.5">
                           <div className={`h-12 w-12 shrink-0 overflow-hidden rounded-xl ${isLight ? 'bg-gray-100' : 'bg-white/10'}`}>
                             {thumb ? (
                               <img src={getResolvedImageUrl(thumb)} alt="" className="h-full w-full object-cover" />
@@ -1391,12 +1404,22 @@ export default function BusinessSettingsFlow({
                             checked={enabled}
                             onChange={(checked) => {
                               const next = checked
-                                ? [...selectedListingIdSet, listingId]
+                                ? normalizeListingIds([...selectedListingIdSet, listingId])
                                 : [...selectedListingIdSet].filter((id) => id !== listingId);
                               patch({
                                 listingDisplayMode: 'manual',
                                 selectedListingIds: next,
                               });
+                              setUserListings((prev) =>
+                                prev.map((item) => {
+                                  const itemId = toListingId(item.id);
+                                  if (itemId !== listingId) return item;
+                                  return {
+                                    ...item,
+                                    profileType: checked ? 'business' : 'personal',
+                                  };
+                                })
+                              );
                             }}
                           />
                         </div>

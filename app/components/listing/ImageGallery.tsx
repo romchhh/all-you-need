@@ -36,6 +36,18 @@ export const ImageGallery = ({
     return images.map((imagePath) => buildListingImageUrl(imagePath));
   }, [images]);
 
+  const usable = useMemo(
+    () =>
+      imageUrls
+        .map((src, index) => ({ src, index, path: images[index] }))
+        .filter((row) => Boolean(row.src)),
+    [imageUrls, images]
+  );
+
+  const allFailed =
+    usable.length > 0 && usable.every((row) => failedIndexes.has(row.index));
+  const showAutoCoverOnly = usable.length === 0 || allFailed;
+
   useEffect(() => {
     setActiveIndex(0);
     setFailedIndexes(new Set());
@@ -60,9 +72,10 @@ export const ImageGallery = ({
     });
   };
 
-  if (!images.length) {
+  // Absolute cover не розтягує flex-батька (min-h-0) — потрібен блок у потоці
+  if (showAutoCoverOnly) {
     return (
-      <div className="relative h-full min-h-[260px] w-full overflow-hidden">
+      <div className="relative h-full min-h-[280px] w-full overflow-hidden sm:min-h-[320px] lg:min-h-[360px]">
         <ListingAutoCover
           listingId={listingId}
           title={title}
@@ -70,27 +83,28 @@ export const ImageGallery = ({
           category={category}
           subcategory={subcategory}
           size="lg"
+          layout="fill"
         />
       </div>
     );
   }
 
   return (
-    <div className={`relative h-full w-full ${slideBgClass}`}>
+    <div className={`relative h-full min-h-[280px] w-full sm:min-h-[320px] lg:min-h-[360px] ${slideBgClass}`}>
       <div
         ref={containerRef}
         onScroll={onScroll}
-        className={`flex h-full w-full snap-x snap-mandatory scroll-smooth overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] ${slideBgClass}`}
+        className={`flex h-full min-h-[inherit] w-full snap-x snap-mandatory scroll-smooth overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] ${slideBgClass}`}
         style={{
           WebkitOverflowScrolling: 'touch',
         }}
       >
-        {imageUrls.map((src, index) => {
-          const showCover = !src || failedIndexes.has(index);
+        {usable.map(({ src, index, path }) => {
+          const showCover = failedIndexes.has(index);
           return (
             <div
-              key={`${images[index]}-${index}`}
-              className={`relative flex h-full w-full shrink-0 snap-start items-center justify-center ${slideBgClass}`}
+              key={`${path}-${index}`}
+              className={`relative flex h-full min-h-[inherit] w-full shrink-0 snap-start items-center justify-center ${slideBgClass}`}
               style={{ minWidth: '100%' }}
               onClick={() => onImageClick?.(index)}
             >
@@ -102,6 +116,7 @@ export const ImageGallery = ({
                   category={category}
                   subcategory={subcategory}
                   size="lg"
+                  layout="fill"
                 />
               ) : (
                 <CachedListingImage
@@ -125,11 +140,11 @@ export const ImageGallery = ({
         })}
       </div>
 
-      {images.length > 1 && (
+      {usable.length > 1 && (
         <div className="absolute bottom-3 left-0 right-0 z-20 flex justify-center gap-2">
-          {images.map((_, i) => (
+          {usable.map((row, i) => (
             <button
-              key={i}
+              key={row.index}
               type="button"
               onClick={(e) => {
                 e.stopPropagation();

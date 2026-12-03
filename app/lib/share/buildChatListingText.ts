@@ -22,14 +22,12 @@ function trimDescription(desc: string, max = 900): string {
 }
 
 export function marketplaceLinkLabel(lang: 'uk' | 'ru'): string {
-  return lang === 'ru'
-    ? 'Объявление TradeGround Marketplace'
-    : 'Оголошення TradeGround Marketplace';
+  return lang === 'ru' ? 'Объявление' : 'Оголошення';
 }
 
-/** Одна посилання: підпис + URL картки в маркетплейсі. */
+/** Одна посилання: «🔗 Объявление: url». */
 export function marketplaceLinkBlock(listingId: number, lang: 'uk' | 'ru'): string {
-  return `🔗 ${marketplaceLinkLabel(lang)}\n${getListingMiniAppLink(listingId)}`;
+  return `🔗 ${marketplaceLinkLabel(lang)}: ${getListingMiniAppLink(listingId)}`;
 }
 
 export function withoutMarketplaceLink(text: string, listingId: number, lang: 'uk' | 'ru'): string {
@@ -38,9 +36,12 @@ export function withoutMarketplaceLink(text: string, listingId: number, lang: 'u
   const label = marketplaceLinkLabel(lang);
   return text
     .split(marketplaceLinkBlock(listingId, lang)).join('')
+    .split(`🔗 ${label}: ${url}`).join('')
+    .split(`🔗 ${label}\n${url}`).join('')
     .split(url).join('')
     .split(share).join('')
     .split(`🔗 ${label}`).join('')
+    .replace(/\n*🔗\s*(?:Объявление|Оголошення)(?:\s+TradeGround\s+Marketplace)?\s*:?\s*/gi, '')
     .replace(/\n*🔗\s*(?:Витрина|Вітрина):\s*/g, '')
     .replace(/\n*📎\s*(?:Ссылка для чата|Посилання для чату):\s*/g, '')
     .replace(/\n{3,}/g, '\n\n')

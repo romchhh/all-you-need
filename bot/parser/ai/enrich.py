@@ -295,7 +295,9 @@ Rules:
    - iPhone / Samsung → electronics + smartphones (NOT home)
    - sofa / шкаф / комод / wardrobe furniture → furniture
    - «половину гардероба», одежда/куртки из гардероба → fashion (NOT furniture)
-   - nails / tattoo / epilation → services_work + beauty_health
+   - nails / tattoo / epilation SERVICE → services_work + beauty_health
+   - selling cream / serum / BB cream / makeup / perfume → beauty_wellness + cosmetics
+     (GOODS; NEVER services_work — brand names like «Balea Beauty» are still products)
    - NEVER invent transport/vehicles/car; NEVER vacancies/looking_for_work for goods
    Parser category hints may be wrong — do not copy them.
 4. price — numeric string ("25" or "25.50"); goods with no price → null; services with no price → null.
@@ -331,7 +333,8 @@ _ENRICH_SYSTEM_PROMPT = (
     "Description: complete factual text from the post, no invention, do not only repeat title. "
     "Category: ONLY allowed marketplace ids "
     "(cars→auto/cars; phones→electronics/smartphones; "
-    "tattoo/nails/epilation→services_work/beauty_health). Never invent transport/vehicles. "
+    "tattoo/nails SERVICE→services_work/beauty_health; "
+    "cream/serum/makeup sale→beauty_wellness/cosmetics). Never invent transport/vehicles. "
     "JSON only."
 )
 

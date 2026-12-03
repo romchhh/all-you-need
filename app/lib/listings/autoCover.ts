@@ -296,12 +296,19 @@ export type CoverLucideIconName =
   | 'Shirt'
   | 'Sofa'
   | 'Smartphone'
-  | 'PawPrint';
+  | 'PawPrint'
+  | 'Gamepad2';
 
 type ServiceIconRule = { icon: CoverLucideIconName; patterns: RegExp[] };
 
 /** Порядок важливий: перший збіг виграє (специфічніші правила вище). */
 const SERVICE_ICON_RULES: ServiceIconRule[] = [
+  {
+    icon: 'Gamepad2',
+    patterns: [
+      /play[\s-]?station|\bps\s*[345]\b|\bps4\b|\bps5\b|xbox|nintendo|switch\b|приставк|консол|gamepad|джойстик|dualshock|dualsense|ігри\s+на\s+play|игры\s+на\s+play/i,
+    ],
+  },
   {
     icon: 'Hand',
     patterns: [
@@ -388,6 +395,7 @@ const CATEGORY_FALLBACK_LUCIDE: Record<string, CoverLucideIconName> = {
   services_work: 'Briefcase',
   free: 'Sparkles',
   hobby_sports: 'Sparkles',
+  games_consoles: 'Gamepad2',
 };
 
 /**
@@ -408,8 +416,10 @@ export function resolveCoverLucideIcon(opts: {
       return rule.icon;
     }
   }
+  const sub = (opts.subcategory || '').trim().toLowerCase();
+  if (sub === 'games_consoles') return 'Gamepad2';
   const catId = resolveCoverIconCategoryId(opts.category, opts.subcategory);
-  return CATEGORY_FALLBACK_LUCIDE[catId] || null;
+  return CATEGORY_FALLBACK_LUCIDE[catId] || CATEGORY_FALLBACK_LUCIDE[sub] || null;
 }
 
 /**

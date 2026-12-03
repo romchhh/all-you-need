@@ -90,6 +90,60 @@ LIMIT 1
 """
 
 
+def listing_same_price_title_candidates_sql() -> str:
+    """Кандидати з тією ж ціною для near-title дедупа (обмежений LIMIT)."""
+    if is_postgres():
+        return """
+SELECT id, title, price, "isFree"
+FROM "Listing"
+WHERE status = 'active'
+  AND ("expiresAt" IS NULL OR "expiresAt" > NOW())
+  AND "createdAt" >= NOW() + CAST(? AS INTERVAL)
+  AND (
+        (? = '' AND (price IS NULL OR BTRIM(COALESCE(price, '')) = ''))
+        OR lower(replace(COALESCE(price, ''), ' ', '')) = ?
+        OR (? = 'free' AND ("isFree" IS TRUE OR lower(COALESCE(price, '')) IN ('free', '0')))
+      )
+ORDER BY id DESC
+LIMIT ?
+"""
+    return """
+SELECT id, title, price, isFree
+FROM Listing
+WHERE status = 'active'
+  AND (expiresAt IS NULL OR datetime(expiresAt) > datetime('now'))
+  AND datetime(createdAt) >= datetime('now', ?)
+  AND (
+        (? = '' AND (price IS NULL OR TRIM(COALESCE(price, '')) = ''))
+        OR lower(replace(COALESCE(price, ''), ' ', '')) = ?
+        OR (? = 'free' AND (isFree = 1 OR lower(COALESCE(price, '')) IN ('free', '0')))
+      )
+ORDER BY id DESC
+LIMIT ?
+"""
+
+
+def parsed_same_price_title_candidates_sql() -> str:
+    """Pending/published parsed_items з тією ж ціною для near-title дедупа."""
+    return """
+SELECT id, title, price, is_free
+FROM parsed_items
+WHERE id != ?
+  AND datetime(created_at) >= datetime('now', ?)
+  AND (
+        marketplace_listing_id IS NOT NULL
+        OR LOWER(COALESCE(status, '')) IN ('pending', 'approved')
+      )
+  AND (
+        (? = '' AND (price IS NULL OR TRIM(COALESCE(price, '')) = ''))
+        OR lower(replace(COALESCE(price, ''), ' ', '')) = ?
+        OR (? = 'free' AND (is_free = 1 OR lower(COALESCE(price, '')) IN ('free', '0')))
+      )
+ORDER BY id DESC
+LIMIT ?
+"""
+
+
 def active_listings_context_sql(loc_clause: str = "") -> str:
     if is_postgres():
         return f"""

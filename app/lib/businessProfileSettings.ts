@@ -141,6 +141,56 @@ export function parseLinkedListingIds(raw: string | null | undefined): number[] 
   return parseListingDisplayConfig(raw).ids;
 }
 
+function toPositiveListingId(value: unknown): number | null {
+  if (typeof value === 'bigint') {
+    const n = Number(value);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+  if (typeof value === 'number') {
+    return Number.isFinite(value) && value > 0 ? value : null;
+  }
+  if (typeof value === 'string' && value.trim()) {
+    const n = Number(value.trim());
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+  return null;
+}
+
+/** Нормалізує id оголошень (number|string|bigint) без дублікатів і «сміття». */
+export function normalizeListingIds(values: unknown[]): number[] {
+  const out: number[] = [];
+  const seen = new Set<number>();
+  for (const value of values) {
+    const id = toPositiveListingId(value);
+    if (id == null || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+  }
+  return out;
+}
+
+/**
+ * Початковий вибір для екрана «оголошення в Business / private».
+ * Бере валідні linked id ∩ завантажені + усі з profileType=business.
+ * Orphan linked id (видалені) у лічильник не потрапляють.
+ */
+export function seedVisibleBusinessListingIds(args: {
+  selectedListingIds: unknown[];
+  listings: Array<{ id: unknown; profileType?: string | null }>;
+}): number[] {
+  const loaded = new Set(
+    args.listings
+      .map((listing) => toPositiveListingId(listing.id))
+      .filter((id): id is number => id != null)
+  );
+  const fromLinked = normalizeListingIds(args.selectedListingIds).filter((id) => loaded.has(id));
+  const fromProfileType = args.listings
+    .filter((listing) => listing.profileType === 'business')
+    .map((listing) => toPositiveListingId(listing.id))
+    .filter((id): id is number => id != null);
+  return normalizeListingIds([...fromProfileType, ...fromLinked]);
+}
+
 export type PortfolioImageItem = {
   url: string;
   description?: string;

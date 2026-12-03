@@ -3,6 +3,7 @@ import {
   appendListingTextSearch,
   listingMatchesSearchQuery,
   sqlLikeContainsPattern,
+  sqlLikeWholeWordPattern,
 } from '@/lib/listings/searchVariants';
 
 describe('sqlLikeContainsPattern', () => {
@@ -11,6 +12,13 @@ describe('sqlLikeContainsPattern', () => {
     expect(sqlLikeContainsPattern('100%')).toBe('%100%');
     expect(sqlLikeContainsPattern('_test')).toBe('%test%');
     expect(sqlLikeContainsPattern('  a_b%c  ')).toBe('%abc%');
+  });
+});
+
+describe('sqlLikeWholeWordPattern', () => {
+  it('pads term with spaces for whole-word LIKE', () => {
+    expect(sqlLikeWholeWordPattern('работа')).toBe('% работа %');
+    expect(sqlLikeWholeWordPattern('iphone')).toBe('% iphone %');
   });
 });
 
@@ -64,16 +72,55 @@ describe('listingMatchesSearchQuery', () => {
       )
     ).toBe(true);
   });
+
+  it('does not match работа inside работает / рабочем', () => {
+    expect(
+      listingMatchesSearchQuery(
+        {
+          title: 'Холодильник 140 см',
+          description: 'В отличном состоянии, всё работает',
+          location: 'Berlin',
+        },
+        'Работа'
+      )
+    ).toBe(false);
+    expect(
+      listingMatchesSearchQuery(
+        {
+          title: 'Sony PlayStation 5',
+          description: 'Приставка в рабочем состоянии',
+          location: 'Hamburg',
+        },
+        'работа'
+      )
+    ).toBe(false);
+  });
+
+  it('matches job listings and case forms of работа', () => {
+    expect(
+      listingMatchesSearchQuery(
+        { title: 'Работа курьером', description: 'График свободный', location: 'Berlin' },
+        'работа'
+      )
+    ).toBe(true);
+    expect(
+      listingMatchesSearchQuery(
+        { title: 'Ищу работу в Берлине', description: '', location: 'Berlin' },
+        'работа'
+      )
+    ).toBe(true);
+  });
 });
 
 describe('appendListingTextSearch', () => {
-  it('binds three placeholders per variant and skips author-only regexp', () => {
+  it('binds three placeholders per form and uses whole-word patterns', () => {
     const params: unknown[] = [];
     const where = appendListingTextSearch("WHERE l.status = 'active'", params, 'bmw', 'l');
-    const placeholders = where.match(/\?/g) ?? [];
+    // Ігноруємо char(63) / рядкові літерали — рахуємо лише bind ` ? `
+    const placeholders = where.match(/ \?/g) ?? [];
     expect(placeholders.length).toBe(params.length);
     expect(placeholders.length % 3).toBe(0);
-    expect(where).not.toMatch(/regexp_replace/i);
-    expect(params).toContain('%bmw%');
+    expect(params).toContain('% bmw %');
+    expect(where).toContain('char(63)');
   });
 });

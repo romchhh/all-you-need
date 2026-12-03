@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   PORTFOLIO_MAX,
+  normalizeListingIds,
+  parseListingDisplayConfig,
   parsePortfolioImages,
   parsePortfolioItems,
+  seedVisibleBusinessListingIds,
+  serializeListingDisplayConfig,
   serializePortfolioImages,
   serializePortfolioItems,
 } from '@/lib/businessProfileSettings';
@@ -71,5 +75,47 @@ describe('serializePortfolioItems', () => {
       { url: 'a.jpg', description: 'One' },
       { url: 'b.jpg' },
     ]);
+  });
+});
+
+describe('parseListingDisplayConfig', () => {
+  it('parses manual mode and keeps numeric ids', () => {
+    expect(parseListingDisplayConfig(JSON.stringify({ mode: 'manual', ids: [10, '20', 0] }))).toEqual({
+      mode: 'manual',
+      ids: [10, 20, 0],
+    });
+  });
+
+  it('round-trips serialize/parse for manual selection', () => {
+    const raw = serializeListingDisplayConfig('manual', [7, 9]);
+    expect(parseListingDisplayConfig(raw)).toEqual({ mode: 'manual', ids: [7, 9] });
+  });
+});
+
+describe('seedVisibleBusinessListingIds', () => {
+  it('drops orphan linked ids so count does not show fake selection', () => {
+    const ids = seedVisibleBusinessListingIds({
+      selectedListingIds: [999],
+      listings: [
+        { id: '11', profileType: 'personal' },
+        { id: 22, profileType: 'personal' },
+      ],
+    });
+    expect(ids).toEqual([]);
+  });
+
+  it('keeps business profileType and valid linked ids with string/number mix', () => {
+    const ids = seedVisibleBusinessListingIds({
+      selectedListingIds: ['11', 999],
+      listings: [
+        { id: '11', profileType: 'personal' },
+        { id: 22, profileType: 'business' },
+      ],
+    });
+    expect(ids).toEqual([22, 11]);
+  });
+
+  it('normalizes bigint-like values without duplicates', () => {
+    expect(normalizeListingIds([BigInt(1), '1', 2, 0, 'x', -3])).toEqual([1, 2]);
   });
 });

@@ -8,6 +8,7 @@ import {
   Camera,
   Car,
   Eye,
+  Gamepad2,
   GraduationCap,
   Hand,
   HeartHandshake,
@@ -49,6 +50,11 @@ interface ListingAutoCoverProps {
   className?: string;
   /** false — лише іконка (коли title вже в оверлеї, напр. «схожі»). */
   showTitle?: boolean;
+  /**
+   * fill — absolute inset-0 (картки з фіксованим aspect).
+   * contain — absolute + батько з min-height у потоці (gallery detail).
+   */
+  layout?: 'fill' | 'contain';
 }
 
 const LUCIDE_MAP: Record<CoverLucideIconName, LucideIcon> = {
@@ -74,6 +80,7 @@ const LUCIDE_MAP: Record<CoverLucideIconName, LucideIcon> = {
   Sofa,
   Smartphone,
   PawPrint,
+  Gamepad2,
 };
 
 const SIZE_CFG: Record<
@@ -125,6 +132,7 @@ function ListingAutoCoverInner({
   size = 'md',
   className = '',
   showTitle = true,
+  layout = 'fill',
 }: ListingAutoCoverProps) {
   const { isLight } = useTheme();
   const cfg = SIZE_CFG[size];
@@ -178,7 +186,9 @@ function ListingAutoCoverInner({
 
   return (
     <div
-      className={`absolute inset-0 select-none overflow-hidden ${className}`}
+      className={`${
+        layout === 'contain' ? 'relative h-full min-h-[inherit] w-full' : 'absolute inset-0'
+      } select-none overflow-hidden ${className}`}
       style={bgStyle}
       aria-hidden
     >

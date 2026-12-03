@@ -12,7 +12,15 @@ import { BottomNavigation } from '@/components/layout/BottomNavigation';
 import { ProfileTab } from '@/components/tabs/ProfileTab';
 import { Toast } from '@/components/ui/Toast';
 import { useToast } from '@/features/ui/hooks/useToast';
-import { getFavoritesFromStorage, addFavoriteToStorage, removeFavoriteFromStorage } from '@/utils/favorites';
+import {
+  getFavoritesFromStorage,
+  addFavoriteToStorage,
+  removeFavoriteFromStorage,
+  syncFavoritesWithServer,
+  normalizeFavoriteId,
+  favoriteSetHas,
+} from '@/utils/favorites';
+import { resolveViewerTelegramId } from '@/utils/viewerTelegramId';
 import CreateListingFlow from '@/components/listing/CreateListingFlow';
 import { useUser } from '@/features/user/hooks/useUser';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -89,14 +97,28 @@ const ProfilePage = () => {
     ready: !profileLoading,
   });
   
-  // Завантажуємо обране з localStorage при завантаженні
+  const { tg, user: telegramUser } = useTelegram();
+  const { toast, showToast, hideToast } = useToast();
+  const viewerTelegramId = useMemo(
+    () => resolveViewerTelegramId(profile?.telegramId, telegramUser?.id ?? null),
+    [profile?.telegramId, telegramUser?.id]
+  );
+
+  // Локальне обране + синк з БД коли є telegramId
   useEffect(() => {
-    const favorites = getFavoritesFromStorage();
-    setFavorites(favorites);
+    setFavorites(getFavoritesFromStorage());
   }, []);
 
-  const { tg } = useTelegram();
-  const { toast, showToast, hideToast } = useToast();
+  useEffect(() => {
+    if (!viewerTelegramId) return;
+    let cancelled = false;
+    void syncFavoritesWithServer(viewerTelegramId).then((merged) => {
+      if (!cancelled) setFavorites(new Set(merged));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [viewerTelegramId]);
 
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
@@ -141,33 +163,31 @@ const ProfilePage = () => {
   }, []);
 
   const toggleFavorite = async (id: number) => {
-    const isFavorite = favorites.has(id);
-    
-    // Оптимістичне оновлення UI (обране + лічильник лайків на поточному оголошенні)
-    setFavorites(prev => {
+    const listingId = normalizeFavoriteId(id);
+    if (listingId == null) return;
+    const isFavorite = favoriteSetHas(favorites, listingId);
+    const telegramId = viewerTelegramId || profile?.telegramId || null;
+
+    setFavorites((prev) => {
       const newFavorites = new Set(prev);
-      if (isFavorite) {
-        newFavorites.delete(id);
-      } else {
-        newFavorites.add(id);
-      }
+      if (isFavorite) newFavorites.delete(listingId);
+      else newFavorites.add(listingId);
       return newFavorites;
     });
-    setSelectedListing(prev => {
-      if (!prev || prev.id !== id) return prev;
+    setSelectedListing((prev) => {
+      if (!prev || Number(prev.id) !== listingId) return prev;
       didToggleFavoriteOnCurrentListing.current = true;
       const delta = isFavorite ? -1 : 1;
       return { ...prev, favoritesCount: Math.max(0, (prev.favoritesCount ?? 0) + delta) };
     });
 
     tg?.HapticFeedback.notificationOccurred('success');
-    
-    // Виконуємо операцію (localStorage + БД для статистики, включно з власними оголошеннями)
+
     if (isFavorite) {
-      await removeFavoriteFromStorage(id, profile?.telegramId);
+      await removeFavoriteFromStorage(listingId, telegramId);
       showToast(t('listing.removeFromFavorites'), 'success');
     } else {
-      await addFavoriteToStorage(id, profile?.telegramId);
+      await addFavoriteToStorage(listingId, telegramId);
       showToast(t('listing.addToFavorites'), 'success');
     }
   };

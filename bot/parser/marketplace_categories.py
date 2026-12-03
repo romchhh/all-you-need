@@ -290,7 +290,7 @@ MARKETPLACE_SUB_KEYWORDS: dict[str, dict[str, list[str]]] = {
             "ресниц", "вії", "ногт",
             "эпиляц", "епіляц", "депиляц", "депіляц", "лазерн", "шугаринг", "восков",
             "ботокс", "филлер", "філер", "перманент", "татуаж", "перманентн",
-            "beauty", "салон красот", "поцелил", "губы филлер", "губи філер",
+            "салон красот", "beauty salon", "beauty master", "поцелил", "губы филлер", "губи філер",
             "ламинир", "ламінув", "наращиван ресниц", "нарощуван ві",
             "тату", "tattoo", "татуиров", "татуюван", "пирсинг", "piercing",
             "тату-мастер", "тату мастер", "майстер тату",
@@ -318,9 +318,16 @@ MARKETPLACE_SUB_KEYWORDS: dict[str, dict[str, list[str]]] = {
         "consultations": ["консультац", "юрист", "адвокат", "психолог"],
     },
     "beauty_wellness": {
-        "cosmetics": ["косметик", "крем", "макияж", "мейкап"],
-        "perfumery": ["духи", "парфюм", "туалетн"],
-        "personal_care": ["фен", "эпилятор", "епілятор", "для волос"],
+        "cosmetics": [
+            "косметик", "крем", "кремы", "креми", "макияж", "мейкап", "помад",
+            "тушь", "туш ", "тональн", "сыворотк", "сироватк", "bb-крем", "bb крем",
+            "вв-крем", "вв крем", "bb cream", "skincare", "уход за кож", "догляд за шкір",
+            "палетк", "хайлайтер", "консилер", "пудра", "румян",
+        ],
+        "perfumery": ["духи", "парфюм", "туалетн", "парфум"],
+        "personal_care": ["фен", "эпилятор", "епілятор", "для волос", "для волосся"],
+        "health_products": ["витамин", "вітамін", "бад", "добавк"],
+        "hygiene": ["шампун", "гель для душ", "зубн паст", "дезодорант"],
     },
     "auto": {
         "cars": [
@@ -647,9 +654,42 @@ _STRONG_ITEM_SIGNALS: list[tuple[re.Pattern[str], str, str | None]] = [
         "auto",
         "tires_wheels",
     ),
+    (
+        # Косметика / догляд як ТОВАР (не манікюр/косметолог)
+        re.compile(
+            r"(?i)(?:\bкрем(?:ы|и|а|у|ом)?\b|\bcreams?\b|"
+            r"\bсыворотк\w*|\bсироватк\w*|\bserum\w*|"
+            r"\bbb[-\s]?крем\b|\bвв[-\s]?крем\b|\bbb\s*cream\b|"
+            r"\bпомад\w*|\bтушь\b|\bтуш[іі]\b|"
+            r"\bтональн\w*|\bконсилер\w*|\bхайлайтер\w*|"
+            r"\bпалетк\w*|\bмакияж\w*|\bмейкап\w*|\bmakeup\b|"
+            r"\bкосметик\w*|\bskincare\b|"
+            r"\bпарфюм\w*|\bпарфум\w*|\bдухи\b|\bperfume\b|"
+            r"dr\.?\s*althea|purito|balea|the\s*ordinary|cerave|la\s*roche|"
+            r"nivea|garnier|loreal|l['\u2019]?oréal|maybelline)",
+        ),
+        "beauty_wellness",
+        "cosmetics",
+    ),
 ]
 
 _WEAK_AI_CATEGORIES = frozenset({"home", "free"})
+
+# Реальні beauty-ПОСЛУГИ (процедури), не продаж тюбика крему
+_BEAUTY_SERVICE_PROCEDURE_RE = re.compile(
+    r"(?i)маникюр|манікюр|педикюр|косметолог|массаж|масаж|"
+    r"эпиляц|епіляц|депиляц|депіляц|шугаринг|"
+    r"ботокс|филлер|філер|перманент|татуаж|"
+    r"наращиван\w*\s+ресниц|нарощуван\w*\s+ві|"
+    r"ламинир\w*\s+(?:бров|ресниц|ві)|ламінув\w*\s+(?:бров|ві)|"
+    r"тату[\s\-]?мастер|майстер\s+тату|пирсинг|piercing|"
+    r"запис\s+на|запись\s+на|прайс\s*лист|"
+    r"салон\s+красот|beauty\s+(?:salon|master|мастер|майстер)",
+)
+
+
+def _has_beauty_service_procedure(text: str) -> bool:
+    return bool(_BEAUTY_SERVICE_PROCEDURE_RE.search(text or ""))
 
 
 def detect_strong_item_category(text: str) -> tuple[str, str | None] | None:
@@ -723,7 +763,22 @@ def resolve_marketplace_category(
     # 1) Відповідь AI — пріоритет; сильний сигнал виправляє home/free і явні помилки
     cat, sub = validate_marketplace_category(ai_category, ai_subcategory, text)
     if cat:
+        # Продаж крему/косметики ≠ послуга beauty_health (навіть якщо AI/канал каже services)
+        if (
+            strong
+            and strong[0] == "beauty_wellness"
+            and cat == "services_work"
+            and not _has_beauty_service_procedure(text)
+        ):
+            fixed = validate_marketplace_category(strong[0], strong[1], text)
+            if fixed[0]:
+                return fixed
         if service_like and cat in ("fashion", "beauty_wellness", "home", "hobby_sports"):
+            # Не форсимо в послуги продаж косметики/парфумів без сервісних маркерів процедур
+            if strong and strong[0] == "beauty_wellness" and not _has_beauty_service_procedure(text):
+                fixed = validate_marketplace_category(strong[0], strong[1], text)
+                if fixed[0]:
+                    return fixed
             forced = force_services_marketplace_categories(
                 {"raw_text": text, "title": item.get("title"), "description": item.get("description"),
                  "subcategory": ai_subcategory}
@@ -1136,6 +1191,13 @@ def should_treat_as_service(
     # Категорія services_work сама по собі не фіксує товар із сильними сигналами
     if (category or "").strip().lower() == "services_work":
         if strong and strong[0] in _GOODS_ESCAPE_CATEGORIES and not service_like:
+            return False
+        # Косметика як товар: «Beauty» у назві бренду не робить оголошення послугою
+        if (
+            strong
+            and strong[0] == "beauty_wellness"
+            and not _has_beauty_service_procedure(blob)
+        ):
             return False
         return True
     return service_like

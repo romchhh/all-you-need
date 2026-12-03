@@ -416,11 +416,12 @@ export function BusinessProfilePage({
       profile.sellerUsername,
       profile.telegram
     );
-    if (username) {
-      openSellerTelegramChat(username, message, tg ?? undefined);
-      return;
+    const result = username
+      ? openSellerTelegramChat(username, message, tg ?? undefined)
+      : openSellerContactViaTelegramShare(profileUrl, message, tg ?? undefined);
+    if (result.copied) {
+      showToast(t('listing.contactMessageReady'), 'info');
     }
-    openSellerContactViaTelegramShare(profileUrl, message, tg ?? undefined);
   };
 
   const handleInstagram = () => {

@@ -13,7 +13,15 @@ import { BottomNavigation } from '@/components/layout/BottomNavigation';
 import { CategoriesTab } from '@/components/tabs/CategoriesTab';
 import { Toast } from '@/components/ui/Toast';
 import { useToast } from '@/features/ui/hooks/useToast';
-import { getFavoritesFromStorage, addFavoriteToStorage, removeFavoriteFromStorage } from '@/utils/favorites';
+import {
+  getFavoritesFromStorage,
+  addFavoriteToStorage,
+  removeFavoriteFromStorage,
+  syncFavoritesWithServer,
+  normalizeFavoriteId,
+  favoriteSetHas,
+} from '@/utils/favorites';
+import { resolveViewerTelegramId } from '@/utils/viewerTelegramId';
 import { getCachedData, setCachedData, invalidateCache } from '@/utils/cache';
 import { prefetchListingsImages } from '@/lib/media/listingMediaCache';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -133,10 +141,9 @@ const CategoriesPage = () => {
     }
   }, [categoriesTabState]);
 
-  // Завантажуємо обране з localStorage при завантаженні
+  // Локальне обране; синк з БД після появи telegramId
   useEffect(() => {
-    const favorites = getFavoritesFromStorage();
-    setFavorites(favorites);
+    setFavorites(getFavoritesFromStorage());
   }, []);
 
   const [listings, setListings] = useState<Listing[]>([]);
@@ -147,7 +154,22 @@ const CategoriesPage = () => {
   const [totalListings, setTotalListings] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
   const [isCreateListingModalOpen, setIsCreateListingModalOpen] = useState(false);
-  const { tg } = useTelegram();
+  const { tg, user: telegramUser } = useTelegram();
+  const viewerTelegramId = useMemo(
+    () => resolveViewerTelegramId(profile?.telegramId, telegramUser?.id ?? null),
+    [profile?.telegramId, telegramUser?.id]
+  );
+
+  useEffect(() => {
+    if (!viewerTelegramId) return;
+    let cancelled = false;
+    void syncFavoritesWithServer(viewerTelegramId).then((merged) => {
+      if (!cancelled) setFavorites(new Set(merged));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [viewerTelegramId]);
   
   // На мобільних — розгортаємо; на десктопі лишаємо вікно Telegram
   useEffect(() => {
@@ -551,39 +573,42 @@ const CategoriesPage = () => {
   }, [loadingMore, hasMore, loadMoreListings, selectedListing, selectedSeller]);
 
   const toggleFavorite = async (id: number) => {
-    const isFavorite = favorites.has(id);
-    
-    // Оптимістичне оновлення UI
-    setFavorites(prev => {
+    const listingId = normalizeFavoriteId(id);
+    if (listingId == null) return;
+    const isFavorite = favoriteSetHas(favorites, listingId);
+    const telegramId = viewerTelegramId || profile?.telegramId || null;
+
+    setFavorites((prev) => {
       const newFavorites = new Set(prev);
-      if (isFavorite) {
-        newFavorites.delete(id);
-      } else {
-        newFavorites.add(id);
-      }
+      if (isFavorite) newFavorites.delete(listingId);
+      else newFavorites.add(listingId);
       return newFavorites;
     });
 
-    // Оновлюємо лічильник лайків на картці товару та в деталях (включно з власними оголошеннями)
     const delta = isFavorite ? -1 : 1;
-    setListings(prev => prev.map(listing => 
-      listing.id === id 
-        ? { 
-            ...listing, 
-            favoritesCount: Math.max(0, (listing.favoritesCount || 0) + delta)
-          }
-        : listing
-    ));
-    setSelectedListing(prev => prev && prev.id === id ? { ...prev, favoritesCount: Math.max(0, (prev.favoritesCount ?? 0) + delta) } : prev);
+    setListings((prev) =>
+      prev.map((listing) =>
+        Number(listing.id) === listingId
+          ? {
+              ...listing,
+              favoritesCount: Math.max(0, (listing.favoritesCount || 0) + delta),
+            }
+          : listing
+      )
+    );
+    setSelectedListing((prev) =>
+      prev && Number(prev.id) === listingId
+        ? { ...prev, favoritesCount: Math.max(0, (prev.favoritesCount ?? 0) + delta) }
+        : prev
+    );
 
     tg?.HapticFeedback.notificationOccurred('success');
-    
-    // Виконуємо операцію (localStorage + БД для статистики)
+
     if (isFavorite) {
-      await removeFavoriteFromStorage(id, profile?.telegramId);
+      await removeFavoriteFromStorage(listingId, telegramId);
       showToast(t('listing.removeFromFavorites'), 'success');
     } else {
-      await addFavoriteToStorage(id, profile?.telegramId);
+      await addFavoriteToStorage(listingId, telegramId);
       showToast(t('listing.addToFavorites'), 'success');
     }
   };

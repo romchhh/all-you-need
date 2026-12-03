@@ -16,9 +16,14 @@ from parser.moderation.formatting import (
     preserve_parsed_source_fields,
     resolved_author_username,
 )
-from parser.storage.listing_dedup import resolve_stable_dedup_key
+from parser.storage.listing_dedup import (
+    normalize_listing_title,
+    resolve_stable_dedup_key,
+    titles_are_near_duplicate,
+)
 from parser.storage.listing_sql import (
     author_title_price_parsed_duplicate_sql,
+    listing_same_price_title_candidates_sql,
     listing_title_price_duplicate_sql,
     pending_or_published_dedup_sql,
     published_parsed_dedup_sql,
@@ -354,6 +359,43 @@ class ParserSmokeTests(unittest.TestCase):
         self.assertEqual(reason, "already_notified_dedup")
         dedup_call = mock_cursor.execute.call_args_list[1]
         self.assertEqual(dedup_call.args[1][0], stored)
+
+    def test_titles_near_duplicate_samsung_variants(self):
+        a = "Samsung Odyssey OLED G9 G95SC —..."
+        b = "Samsung Odyssey OLED G9 G95SC - 49..."
+        self.assertTrue(titles_are_near_duplicate(a, b))
+        self.assertIn(
+            "samsung odyssey oled g9 g95sc",
+            normalize_listing_title(a),
+        )
+        # Різні моделі не зливаємо
+        self.assertFalse(
+            titles_are_near_duplicate("iPhone 13 128GB", "iPhone 13 Pro Max 256GB")
+        )
+        self.assertFalse(
+            titles_are_near_duplicate("Стіл дубовий білий", "Шафа дубова біла")
+        )
+
+    def test_fingerprint_normalizes_dashes(self):
+        a = fingerprint_title_desc(
+            "Samsung Odyssey — G9",
+            "Монітор OLED",
+            price="900",
+            is_free=False,
+        )
+        b = fingerprint_title_desc(
+            "Samsung Odyssey - G9",
+            "Монітор OLED",
+            price="900",
+            is_free=False,
+        )
+        self.assertEqual(a, b)
+        self.assertTrue(a)
+
+    def test_near_title_candidates_sql_exists(self):
+        sql = listing_same_price_title_candidates_sql()
+        self.assertIn("LIMIT ?", sql)
+        self.assertIn("price", sql.lower())
 
 
 if __name__ == "__main__":

@@ -4,6 +4,7 @@ import { findUserByTelegramId } from '@/utils/userHelpers';
 import { trackUserActivity } from '@/utils/trackActivity';
 import { listingCityKeyFromLocation, foldCityKey } from '@/lib/city/cityNormalization';
 import { listShareChatsForListing } from '@/lib/share/shareChatQuery';
+import { findParserShareGroup } from '@/lib/share/parserShareGroups';
 import { ensureShareChatTables, userShareChatSavedValue } from '@/lib/share/shareChatTables';
 import { sqlNow } from '@/lib/dbSql';
 
@@ -113,22 +114,33 @@ export async function POST(request: NextRequest) {
 
       // Парсер / довільне посилання → UserShareChat source=custom
       if (parserKey || (inviteLinkIn && !Number.isFinite(catalogChatId))) {
-        const inviteLink = inviteLinkIn;
+        const registry = parserKey ? findParserShareGroup(parserKey) : undefined;
+        const inviteLink = (inviteLinkIn || registry?.inviteLink || '').trim();
         if (!inviteLink || inviteLink.length < 8) {
           return NextResponse.json({ error: 'inviteLink required' }, { status: 400 });
         }
         const inviteNorm = normalizeInvite(inviteLink);
+        const saveTitle = titleIn || registry?.title || parserKey || 'Chat';
 
         const customRows = (await executeWithRetry(() =>
           prisma.$queryRawUnsafe(
-            `SELECT id, isSaved, inviteLink FROM UserShareChat
+            `SELECT id, isSaved, inviteLink, subtitle FROM UserShareChat
              WHERE userId = ? AND source = 'custom'`,
             user.id
           )
-        )) as Array<{ id: number; isSaved: boolean | number | string; inviteLink: string | null }>;
+        )) as Array<{
+          id: number;
+          isSaved: boolean | number | string;
+          inviteLink: string | null;
+          subtitle: string | null;
+        }>;
 
         const existing = customRows.find((row) => {
           const link = String(row.inviteLink || '');
+          const sub = String(row.subtitle || '');
+          if (parserKey && sub.toLowerCase() === `parser:${parserKey}`.toLowerCase()) {
+            return true;
+          }
           return link === inviteLink || normalizeInvite(link) === inviteNorm;
         });
 
@@ -137,8 +149,14 @@ export async function POST(request: NextRequest) {
           const nextOn = !currentlyOn;
           await executeWithRetry(() =>
             prisma.$executeRawUnsafe(
-              `UPDATE UserShareChat SET isSaved = ? WHERE id = ?`,
+              `UPDATE UserShareChat SET isSaved = ?, title = COALESCE(NULLIF(?, ''), title),
+               inviteLink = COALESCE(NULLIF(?, ''), inviteLink),
+               subtitle = COALESCE(NULLIF(?, ''), subtitle)
+               WHERE id = ?`,
               nextOn ? onFlag : offFlag,
+              saveTitle,
+              inviteLink,
+              parserKey ? `parser:${parserKey}` : '',
               existing.id
             )
           );
@@ -151,7 +169,7 @@ export async function POST(request: NextRequest) {
               userId, catalogChatId, title, subtitle, inviteLink, language, memberCount, isSaved, source, createdAt
             ) VALUES (?, NULL, ?, ?, ?, ?, 0, ?, 'custom', ${sqlNow()})`,
             user.id,
-            titleIn || parserKey || 'Chat',
+            saveTitle,
             parserKey ? `parser:${parserKey}` : null,
             inviteLink,
             body.language === 'uk' ? 'uk' : 'ru',

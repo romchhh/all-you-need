@@ -291,8 +291,10 @@ CATEGORY MAP (memorize):
 • Fridge / washing machine → appliances / …
 • Bicycle / e-bike (Centurion, Shimano, frame size, brakes) → hobby_sports / bikes_scooters
   (NOT electronics — Bosch motor on a bike is still a bicycle)
-• Nails / brows / lashes / cosmetologist / laser epilation / шугаринг / tattoo / piercing
+• Nails / brows / lashes SERVICE / cosmetologist / laser epilation / шугаринг / tattoo / piercing
   → services_work / beauty_health (NOT it_design_websites, NOT fashion, NOT home)
+• Selling cream / serum / BB cream / makeup / perfume / skincare products (продам крем, сыворотка…)
+  → beauty_wellness / cosmetics (GOODS — NEVER services_work, even if brand has «Beauty» in the name)
 • Plumber / electrician / appliance repair → services_work / repair_installation
 • Cleaning → services_work / cleaning
 • Website / WordPress developer offer → services_work / it_design_websites ONLY if making sites
@@ -333,8 +335,9 @@ _SCREEN_SYSTEM_PROMPT = (
     "«авто»/«товар», never price/city in title); "
     "(3) write a complete factual description in the SAME language as the post (no invention); "
     "(4) assign category/subcategory ONLY from the allowed id list "
-    "(cars → auto/cars; phones → electronics/smartphones; tattoo/nails → "
-    "services_work/beauty_health). Never invent category ids. JSON only."
+    "(cars → auto/cars; phones → electronics/smartphones; tattoo/nails SERVICE → "
+    "services_work/beauty_health; selling cream/serum/makeup → beauty_wellness/cosmetics). "
+    "Never invent category ids. JSON only."
 )
 
 

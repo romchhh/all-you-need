@@ -185,7 +185,10 @@ export const UserProfilePage = ({
       getProfileShareLink(sellerTelegramId),
       resolveSellerContactLang(language),
     );
-    openSellerTelegramChat(username, message, tg ?? undefined);
+    const result = openSellerTelegramChat(username, message, tg ?? undefined);
+    if (result.copied) {
+      showToast(t('listing.contactMessageReady'), 'info');
+    }
   }, [userData?.username, userData?.phone, sellerUsername, sellerPhone, sellerTelegramId, language, tg, showToast, t]);
 
   const loadMoreListings = async () => {

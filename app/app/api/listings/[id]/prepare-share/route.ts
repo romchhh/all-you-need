@@ -14,6 +14,38 @@ function absoluteImageUrl(path: string): string {
   return base ? `${base}${built.startsWith('/') ? built : `/${built}`}` : built;
 }
 
+/** Компактний caption для shareMessage: повний опис роздуває нативний preview. */
+function compactShareCaption(chatText: string, title: string): string {
+  const raw = (chatText || '').trim();
+  if (!raw) return (title || '').slice(0, 200);
+
+  const lines = raw
+    .split(/\n+/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const kept: string[] = [];
+  for (const line of lines) {
+    if (kept.length >= 7) break;
+    if (
+      line.length > 140 &&
+      !/^🔗/.test(line) &&
+      !/https?:\/\/t\.me\//i.test(line) &&
+      !/startapp=listing_/i.test(line)
+    ) {
+      kept.push(`${line.slice(0, 137)}…`);
+    } else {
+      kept.push(line);
+    }
+  }
+
+  let out = kept.join('\n');
+  if (out.length > 420) {
+    out = `${out.slice(0, 417)}…`;
+  }
+  return out.slice(0, 1024);
+}
+
 /**
  * Готує PreparedInlineMessage для WebApp.shareMessage (Bot API 8.0+).
  * Користувач у нативному діалозі обирає чат і натискає «Надіслати».
@@ -80,7 +112,8 @@ export async function POST(
       requested?.map((path: string) => allowed.get(path)).find((url: string | undefined): url is string => Boolean(url)) ||
       '';
     const photoUrl = picked || (images[0] ? absoluteImageUrl(images[0]) : '');
-    const caption = chatText.slice(0, 1024);
+    // Короткий caption — довгий текст роздуває нативний preview і ховає «Выбрать получателей»
+    const caption = compactShareCaption(chatText, String(listing.title || ''));
     const resultId = `dist_${listingId}_${Date.now()}`;
 
     const result = photoUrl
@@ -89,15 +122,18 @@ export async function POST(
           id: resultId,
           photo_url: photoUrl,
           thumbnail_url: photoUrl,
+          // Підказка клієнту Telegram не тягнути preview на весь екран
+          photo_width: 800,
+          photo_height: 800,
           caption,
         }
       : {
           type: 'article',
           id: resultId,
           title: listing.title.slice(0, 64) || 'Listing',
-          description: caption.slice(0, 120),
+          description: caption.slice(0, 80),
           input_message_content: {
-            message_text: chatText.slice(0, 4096),
+            message_text: caption.slice(0, 1024),
           },
         };
 

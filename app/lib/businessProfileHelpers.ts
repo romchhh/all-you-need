@@ -177,7 +177,20 @@ export async function resolveBusinessListingIds(
 ): Promise<number[]> {
   const config = parseListingDisplayConfig(linkedListingIdsRaw);
   if (config.mode === 'manual') {
-    return normalizeIdList(config.ids);
+    const wanted = normalizeIdList(config.ids);
+    if (wanted.length === 0) return [];
+
+    const placeholders = wanted.map(() => '?').join(',');
+    const rows = (await prisma.$queryRawUnsafe(
+      `SELECT id FROM Listing
+       WHERE userId = ?
+         AND id IN (${placeholders})
+       ORDER BY id DESC`,
+      userId,
+      ...wanted
+    )) as Array<{ id: unknown }>;
+
+    return normalizeIdList(rows.map((row) => row.id));
   }
 
   const rows = (await prisma.$queryRawUnsafe(
@@ -195,7 +208,27 @@ export async function resolveBusinessListingIds(
 export async function syncBusinessListingProfileTypes(userId: number): Promise<void> {
   const profile = await prisma.businessProfile.findUnique({ where: { userId } });
   if (!profile || !isBusinessProfilePubliclyVisible(profile)) return;
+
+  const config = parseListingDisplayConfig(profile.linkedListingIds);
   const ids = await resolveBusinessListingIds(userId, profile.linkedListingIds);
+
+  // Прибираємо «привиди» з manual linkedListingIds (видалені / чужі id),
+  // щоб UI не показував «вибрано N», коли серед видимих оголошень нічого не увімкнено.
+  if (config.mode === 'manual') {
+    const before = normalizeIdList(config.ids);
+    const changed =
+      before.length !== ids.length || before.some((id) => !ids.includes(id));
+    if (changed) {
+      await prisma.businessProfile.update({
+        where: { id: profile.id },
+        data: {
+          linkedListingIds: serializeListingDisplayConfig('manual', ids),
+          updatedAt: new Date(),
+        },
+      });
+    }
+  }
+
   await assignListingsToProfile(userId, ids);
 }
 

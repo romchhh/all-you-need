@@ -463,6 +463,9 @@ def fingerprint_title_desc(
         except Exception:
             pass
         s = emoji_re.sub(" ", s)
+        # «—» / «–» / «...» не повинні давати різний dedup_key
+        s = s.replace("…", " ").replace("...", " ")
+        s = re.sub(r"[\u2010-\u2015\u2212\-_/~\\|]+", " ", s)
         s = re.sub(r"https?://\S+", " ", s, flags=re.IGNORECASE)
         s = re.sub(r"@[\w\d_]{2,}", " ", s)
         s = re.sub(r"[^\w\s\u0400-\u04FF]", " ", s)

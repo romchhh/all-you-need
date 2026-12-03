@@ -105,7 +105,9 @@ export async function POST(request: NextRequest) {
 
     await executeWithRetry(() =>
       prisma.$executeRawUnsafe(
-        `INSERT INTO Favorite (userId, listingId, createdAt) VALUES (?, ?, CURRENT_TIMESTAMP)`,
+        `INSERT INTO Favorite (userId, listingId, createdAt)
+         VALUES (?, ?, CURRENT_TIMESTAMP)
+         ON CONFLICT (userId, listingId) DO NOTHING`,
         userId,
         listingIdNum
       )

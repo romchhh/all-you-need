@@ -10,6 +10,8 @@ import {
   getFavoritesFromStorage,
   addFavoriteToStorage,
   removeFavoriteFromStorage,
+  syncFavoritesWithServer,
+  favoriteSetHas,
   normalizeFavoriteId,
 } from '@/utils/favorites';
 import { getCachedData, setCachedData, invalidateCache } from '@/utils/cache';
@@ -364,10 +366,9 @@ export function useBazaarPage() {
     applyListingCategoryNavigation,
   ]);
 
-  // Завантажуємо обране з localStorage при завантаженні
+  // Локальне обране одразу
   useEffect(() => {
-    const favorites = getFavoritesFromStorage();
-    setFavorites(favorites);
+    setFavorites(getFavoritesFromStorage());
   }, []);
 
   const PAGE_SIZE = 20;
@@ -436,6 +437,18 @@ export function useBazaarPage() {
     () => resolveViewerTelegramId(profile?.telegramId, telegramUser?.id),
     [profile?.telegramId, telegramUser?.id]
   );
+
+  // Після появи telegramId — злиття з БД і досилка лайків, збережених лише локально
+  useEffect(() => {
+    if (!viewerTelegramId) return;
+    let cancelled = false;
+    void syncFavoritesWithServer(viewerTelegramId).then((merged) => {
+      if (!cancelled) setFavorites(new Set(merged));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [viewerTelegramId]);
 
   const feedMode = bazaarTabState.feedMode === 'new' ? 'new' : 'forYou';
   const isHomeFeedContext =
@@ -983,7 +996,8 @@ export function useBazaarPage() {
       const listingId = normalizeFavoriteId(id);
       if (listingId == null) return;
 
-      const isFavorite = favorites.has(listingId);
+      const isFavorite = favoriteSetHas(favorites, listingId);
+      const telegramId = viewerTelegramId || profile?.telegramId || null;
 
       setFavorites((prev) => {
         const next = new Set(prev);
@@ -1015,20 +1029,20 @@ export function useBazaarPage() {
       trackAnalytics({
         eventName: isFavorite ? ANALYTICS_EVENTS.favoriteRemove : ANALYTICS_EVENTS.favoriteAdd,
         eventGroup: ANALYTICS_EVENT_GROUPS.engagement,
-        telegramId: profile?.telegramId,
+        telegramId,
         entityType: 'listing',
         entityId: String(listingId),
       });
 
       if (isFavorite) {
-        await removeFavoriteFromStorage(listingId, profile?.telegramId);
+        await removeFavoriteFromStorage(listingId, telegramId);
         showToast(t('listing.removeFromFavorites'), 'success');
       } else {
-        await addFavoriteToStorage(listingId, profile?.telegramId);
+        await addFavoriteToStorage(listingId, telegramId);
         showToast(t('listing.addToFavorites'), 'success');
       }
     },
-    [favorites, profile?.telegramId, tg, showToast, t]
+    [favorites, viewerTelegramId, profile?.telegramId, tg, showToast, t]
   );
 
   // Покращена навігація - оновлюємо URL при зміні вибраного товару/профілю

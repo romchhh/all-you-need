@@ -1,6 +1,6 @@
-/** Solid secondary styling for «Поширити» — not transparent; distinct from lime «Рекламувати». */
+/** Outline «Поширити» — black border, no green fill; distinct from lime «Рекламувати». */
 export function listingDistributeButtonClass(isLight: boolean): string {
   return isLight
-    ? 'bg-[#3F5331] text-white hover:opacity-95 active:opacity-90 [&_svg]:text-white'
-    : 'bg-[#1e2a18] text-[#C8E6A0] border-2 border-[#4a6340] hover:bg-[#2a3820] [&_svg]:text-[#C8E6A0]';
+    ? 'bg-transparent border-2 border-black text-black hover:bg-black/5 active:bg-black/10 [&_svg]:text-black'
+    : 'bg-transparent border-2 border-white text-white hover:bg-white/10 active:bg-white/15 [&_svg]:text-white';
 }

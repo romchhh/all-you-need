@@ -329,7 +329,6 @@ export const ListingDetail = ({
 
     const contactLang = resolveSellerContactLang(language);
     const listingUrl = getListingContactUrl(listing.id);
-    const imageUrl = telegramShareImageUrl || undefined;
     const action = resolveListingContactAction(listing);
 
     trackAnalytics({
@@ -344,18 +343,16 @@ export const ListingDetail = ({
       },
     });
 
-    // Фото — перший лінк у тексті (превʼю); далі «Открыть в маркетплейс» + deep-link
-    const message = buildSellerContactMessage(listing.title, listingUrl, contactLang, {
-      imageUrl,
-    });
+    // Без довгого URL фото в ?text= — інакше Telegram відкриває чат з порожнім полем
+    const message = buildSellerContactMessage(listing.title, listingUrl, contactLang);
+    const result =
+      action.kind === 'telegram_dm'
+        ? openSellerTelegramChat(action.username, message, tg ?? undefined)
+        : openSellerContactViaTelegramShare(listingUrl, message, tg ?? undefined);
 
-    if (action.kind === 'telegram_dm') {
-      openSellerTelegramChat(action.username, message, tg ?? undefined);
-      return;
+    if (result.copied) {
+      showToast(t('listing.contactMessageReady'), 'info');
     }
-
-    // Немає @ (або parser open_url) — share із тим самим шаблоном (не відкривати «голий» пост)
-    openSellerContactViaTelegramShare(imageUrl || listingUrl, message, tg ?? undefined);
   }, [
     isOwnListing,
     listing,
@@ -363,7 +360,8 @@ export const ListingDetail = ({
     tg,
     currentUser?.id,
     profile?.telegramId,
-    telegramShareImageUrl,
+    showToast,
+    t,
   ]);
 
   const contactUsernameForDisplay = useMemo(
@@ -397,13 +395,24 @@ export const ListingDetail = ({
   );
 
   const handleBack = useCallback(() => {
+    tg?.HapticFeedback.impactOccurred('light');
+    // Розповсюдити відкрито → спочатку закриваємо (стан збереже модалка soft-close)
+    if (showDistributeModal) {
+      setShowDistributeModal(false);
+      return;
+    }
+    // Після переходу на картку з Розповсюдити — «назад» повертає в модалку з правками
+    if (peekDistributeResume(listing.id)) {
+      setShowDistributeModal(true);
+      setDistributeResumeReady(false);
+      return;
+    }
     if (onBack) {
       onBack();
     } else {
       onClose();
     }
-    tg?.HapticFeedback.impactOccurred('light');
-  }, [onBack, onClose, tg]);
+  }, [onBack, onClose, tg, showDistributeModal, listing.id]);
 
   const handleOpenCategory = useCallback(() => {
     tg?.HapticFeedback.impactOccurred('light');
@@ -993,7 +1002,7 @@ export const ListingDetail = ({
             ...(tg ? { paddingBottom: '0px' } : {})
           }}
         >
-          <div className="h-full w-full min-h-0 lg:max-h-full">
+          <div className="h-full w-full min-h-[280px] lg:max-h-full lg:min-h-[360px]">
           <ImageGallery
             images={images}
             title={listing.title}

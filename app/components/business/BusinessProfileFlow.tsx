@@ -34,7 +34,10 @@ import {
   type BusinessPlanId,
   type ServiceArea,
 } from '@/lib/businessProfileConstants';
-import { parseListingDisplayConfig } from '@/lib/businessProfileSettings';
+import {
+  parseListingDisplayConfig,
+  seedVisibleBusinessListingIds,
+} from '@/lib/businessProfileSettings';
 import { Listing } from '@/types';
 import { getResolvedImageUrl, compressImageOnClient } from '@/utils/imageUtils';
 import { BusinessBetaBadge } from '@/components/business/BusinessBetaBadge';
@@ -671,9 +674,25 @@ export default function BusinessProfileFlow({
 
   useEffect(() => {
     if (!isOpen || step !== 'step5') return;
-    fetch(`/api/listings?userId=${paymentTelegramId}&viewerId=${paymentTelegramId}&limit=50&offset=0`)
+    fetch(
+      `/api/listings?userId=${paymentTelegramId}&viewerId=${paymentTelegramId}&status=all&limit=200&offset=0`
+    )
       .then((r) => (r.ok ? r.json() : { listings: [] }))
-      .then((data) => setUserListings(data.listings || []))
+      .then((data) => {
+        const listings = (data.listings || []) as Listing[];
+        setUserListings(listings);
+        setForm((prev) => {
+          const next = seedVisibleBusinessListingIds({
+            selectedListingIds: prev.selectedListingIds,
+            listings,
+          });
+          const same =
+            next.length === prev.selectedListingIds.length &&
+            next.every((id) => prev.selectedListingIds.some((x) => Number(x) === id));
+          if (same) return prev;
+          return { ...prev, selectedListingIds: next };
+        });
+      })
       .catch(() => setUserListings([]));
   }, [isOpen, step, paymentTelegramId]);
 
@@ -1056,12 +1075,15 @@ export default function BusinessProfileFlow({
     }
   };
 
-  const toggleListing = (id: number) => {
-    patch({
-      selectedListingIds: form.selectedListingIds.includes(id)
-        ? form.selectedListingIds.filter((x) => x !== id)
-        : [...form.selectedListingIds, id],
-    });
+  const toggleListing = (rawId: number | string) => {
+    const id = Number(rawId);
+    if (!Number.isFinite(id) || id <= 0) return;
+    const selected = new Set(
+      form.selectedListingIds.map((x) => Number(x)).filter((x) => Number.isFinite(x) && x > 0)
+    );
+    if (selected.has(id)) selected.delete(id);
+    else selected.add(id);
+    patch({ selectedListingIds: Array.from(selected) });
   };
 
   if (!isOpen) return null;
@@ -1466,11 +1488,12 @@ export default function BusinessProfileFlow({
                   </div>
                 ) : (
                   userListings.map((listing) => {
-                  const checked = form.selectedListingIds.includes(listing.id);
+                  const listingId = Number(listing.id);
+                  const checked = form.selectedListingIds.some((id) => Number(id) === listingId);
                   const thumb = listing.images?.[0] || listing.image || '';
                   return (
                     <label
-                      key={listing.id}
+                      key={listingId}
                       className={`flex min-h-[3.75rem] cursor-pointer touch-manipulation items-center gap-3 rounded-2xl border p-2.5 ${
                         checked
                           ? isLight
@@ -1499,12 +1522,16 @@ export default function BusinessProfileFlow({
                       <input
                         type="checkbox"
                         checked={checked}
-                        onChange={() => toggleListing(listing.id)}
+                        onChange={() => toggleListing(listingId)}
                         className="h-5 w-5 shrink-0 rounded accent-[#3F5331]"
                       />
                       <div className="flex-1 min-w-0">
                         <p className="font-medium truncate text-sm">{listing.title}</p>
-                        <p className={`text-xs truncate ${isLight ? 'text-gray-500' : 'text-white/50'}`}>{listing.location}</p>
+                        <p className={`text-xs truncate ${isLight ? 'text-gray-500' : 'text-white/50'}`}>
+                          {checked
+                            ? t('businessProfile.settings.listingsPlaceBusiness')
+                            : t('businessProfile.settings.listingsPlacePersonal')}
+                        </p>
                       </div>
                     </label>
                   );

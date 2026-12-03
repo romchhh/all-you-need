@@ -7,6 +7,11 @@ from collections import defaultdict
 from typing import Any
 
 from parser.storage.connection import get_connection
+from parser.storage.listing_dedup import (
+    match_listing_price,
+    title_price_soft_key,
+    titles_are_near_duplicate,
+)
 from parser.storage.listing_sql import mp_dedup_cleanup_select_sql, mp_dedup_hide_sql
 from parser.storage.parsed_items import fingerprint_title_desc
 
@@ -21,14 +26,52 @@ def _row_dict(row: Any) -> dict[str, Any]:
     return dict(row)
 
 
+def _row_price_part(row: dict) -> str:
+    return match_listing_price(
+        str(row.get("price") or ""),
+        row.get("isFree") in (1, True, "1"),
+    )
+
+
+def _cluster_near_title_groups(rows: list[dict]) -> list[list[dict]]:
+    """Жадібні кластери near-title в межах однієї ціни."""
+    by_price: dict[str, list[dict]] = defaultdict(list)
+    for row in rows:
+        by_price[_row_price_part(row)].append(row)
+
+    clusters: list[list[dict]] = []
+    for price_rows in by_price.values():
+        used: set[int] = set()
+        for i, row in enumerate(price_rows):
+            rid = int(row.get("id") or 0)
+            if rid in used:
+                continue
+            group = [row]
+            used.add(rid)
+            title_i = str(row.get("title") or "")
+            for other in price_rows[i + 1 :]:
+                oid = int(other.get("id") or 0)
+                if oid in used:
+                    continue
+                if titles_are_near_duplicate(title_i, str(other.get("title") or "")):
+                    group.append(other)
+                    used.add(oid)
+            if len(group) > 1:
+                clusters.append(group)
+    return clusters
+
+
 def run_marketplace_duplicate_cleanup(
     *,
     lookback_days: int = 30,
     dry_run: bool = False,
 ) -> dict[str, Any]:
     """
-    Групує активні Listing за fingerprint(title+desc+price).
-    У кожній групі залишає запис з max(id), старіші ховає (status=hidden).
+    Групує активні Listing:
+    1) exact fingerprint(title+desc+price);
+    2) soft title_core+price;
+    3) near-title при тій самій ціні.
+    У кожній групі залишає max(id), старіші ховає (status=hidden).
     """
     days = max(7, int(lookback_days))
     conn = get_connection()
@@ -40,36 +83,48 @@ def run_marketplace_duplicate_cleanup(
     rows = [_row_dict(r) for r in cursor.fetchall()]
 
     groups: dict[str, list[dict]] = defaultdict(list)
+    soft_groups: dict[str, list[dict]] = defaultdict(list)
     no_fp = 0
     for row in rows:
-        fp = fingerprint_title_desc(
-            str(row.get("title") or ""),
-            str(row.get("description") or ""),
-            price=str(row.get("price") or ""),
-            is_free=row.get("isFree") in (1, True, "1"),
-        )
-        if not fp:
+        title = str(row.get("title") or "")
+        desc = str(row.get("description") or "")
+        price = str(row.get("price") or "")
+        is_free = row.get("isFree") in (1, True, "1")
+        fp = fingerprint_title_desc(title, desc, price=price, is_free=is_free)
+        if fp:
+            groups[fp].append(row)
+        else:
             no_fp += 1
-            continue
-        groups[fp].append(row)
+        soft = title_price_soft_key(title, price, is_free=is_free)
+        if soft:
+            soft_groups[soft].append(row)
 
-    hide_ids: list[int] = []
+    hide_ids: set[int] = set()
     duplicate_groups = 0
-    for fp, items in groups.items():
+
+    def _mark_group(items: list[dict]) -> None:
+        nonlocal duplicate_groups
         if len(items) < 2:
-            continue
+            return
         duplicate_groups += 1
-        items.sort(key=lambda r: int(r.get("id") or 0))
-        keep_id = int(items[-1]["id"])
-        for item in items[:-1]:
+        items_sorted = sorted(items, key=lambda r: int(r.get("id") or 0))
+        keep_id = int(items_sorted[-1]["id"])
+        for item in items_sorted[:-1]:
             lid = int(item.get("id") or 0)
             if lid and lid != keep_id:
-                hide_ids.append(lid)
+                hide_ids.add(lid)
+
+    for items in groups.values():
+        _mark_group(items)
+    for items in soft_groups.values():
+        _mark_group(items)
+    for cluster in _cluster_near_title_groups(rows):
+        _mark_group(cluster)
 
     hidden = 0
     if hide_ids and not dry_run:
         hide_sql = mp_dedup_hide_sql()
-        for lid in hide_ids:
+        for lid in sorted(hide_ids):
             cursor.execute(hide_sql, (lid,))
             if cursor.rowcount:
                 hidden += 1

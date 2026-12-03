@@ -77,10 +77,38 @@ export function searchTokens(search: string): string[] {
   return parts.slice(0, 6);
 }
 
-function textHasVariant(text: string, variant: string): boolean {
-  const needle = normalizeCyrillicToLower(variant).replace(/[%_]/g, '');
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Легкі відмінки іменників (работа → работу/работы), без дієслів на кшталт «работает».
+ * Лише для кириличних слів від 4 символів із закінченням а/я/о/е.
+ */
+export function expandCyrillicSearchForms(token: string): string[] {
+  const base = normalizeCyrillicToLower(token).replace(/[%_]/g, '').trim();
+  if (base.length < 4 || !/^[а-яёіїєґ]+$/u.test(base)) return [base].filter(Boolean);
+
+  const forms = new Set<string>([base]);
+  if (/[аяое]$/u.test(base)) {
+    const stem = base.slice(0, -1);
+    for (const ending of ['а', 'я', 'ы', 'и', 'у', 'ю', 'е', 'і', 'ой', 'ою', 'ей', 'ею', 'ам', 'ям', 'ами', 'ями', 'ах', 'ях']) {
+      if (stem.length + ending.length >= 3) forms.add(stem + ending);
+    }
+  }
+  return Array.from(forms);
+}
+
+/** Ціле слово: «работа» ≠ «работает» / «в рабочем состоянии». */
+export function textHasWholeWord(text: string, variant: string): boolean {
+  const needle = normalizeCyrillicToLower(variant).replace(/[%_]/g, '').trim();
   if (needle.length < 2) return false;
-  return text.includes(needle);
+  const re = new RegExp(`(^|[^\\p{L}\\p{N}_])${escapeRegExp(needle)}([^\\p{L}\\p{N}_]|$)`, 'u');
+  return re.test(text);
+}
+
+function textHasVariant(text: string, variant: string): boolean {
+  return textHasWholeWord(text, variant);
 }
 
 /** Чи оголошення реально відповідає запиту (title / location / опис без ніку автора). */
@@ -97,7 +125,12 @@ export function listingMatchesSearchQuery(
 
   return tokens.every((token) => {
     const variants = generateSearchVariantsWithCities(token);
-    return variants.some(
+    const forms = new Set<string>();
+    for (const variant of variants) {
+      for (const form of expandCyrillicSearchForms(variant)) forms.add(form);
+      forms.add(variant);
+    }
+    return Array.from(forms).some(
       (variant) =>
         textHasVariant(title, variant) ||
         textHasVariant(location, variant) ||
@@ -106,9 +139,24 @@ export function listingMatchesSearchQuery(
   });
 }
 
+/** SQL-вираз: текст із пробілами замість пунктуації, з паддингом — для LIKE цілого слова. */
+export function sqlSearchWordHaystack(columnExpr: string): string {
+  if (isPostgres()) {
+    return `(' ' || regexp_replace(lower(COALESCE(${columnExpr}, '')), '[[:space:][:punct:]]+', ' ', 'g') || ' ')`;
+  }
+  // Без літерала '?' — інакше Prisma/SQLite сприйме його як bind-плейсхолдер.
+  return `(' ' || lower(replace(replace(replace(replace(replace(replace(COALESCE(${columnExpr}, ''), ',', ' '), '.', ' '), '!', ' '), char(63), ' '), ':', ' '), ';', ' ')) || ' ')`;
+}
+
+/** LIKE-патерн цілого слова: « работа » не ловить «работает». */
+export function sqlLikeWholeWordPattern(term: string): string {
+  const clean = term.trim().replace(/[%_]/g, '');
+  return `% ${clean} %`;
+}
+
 /**
  * Додає текстовий матч до WHERE.
- * Кожне слово має бути в title, location або описі (без рядка автора).
+ * Кожне слово — ціле (з легкими відмінками), у title / location / описі без рядка автора.
  */
 export function appendListingTextSearch(
   whereClause: string,
@@ -123,17 +171,23 @@ export function appendListingTextSearch(
   }
 
   const likeOp = sqlLikeOp();
-  const searchableDesc = sqlListingSearchableDescription(alias);
+  const titleHay = sqlSearchWordHaystack(`${alias}.title`);
+  const locHay = sqlSearchWordHaystack(`${alias}.location`);
+  const descHay = sqlSearchWordHaystack(sqlListingSearchableDescription(alias));
+
   const groups = tokens.map((token) => {
     const variants = generateSearchVariantsWithCities(token);
-    const ors = variants
-      .map(
-        () =>
-          `(${alias}.title ${likeOp} ? OR ${searchableDesc} ${likeOp} ? OR ${alias}.location ${likeOp} ?)`
-      )
-      .join(' OR ');
+    const forms = new Set<string>();
     for (const variant of variants) {
-      const pattern = sqlLikeContainsPattern(variant);
+      forms.add(normalizeCyrillicToLower(variant).replace(/[%_]/g, '').trim());
+      for (const form of expandCyrillicSearchForms(variant)) forms.add(form);
+    }
+    const formList = Array.from(forms).filter((form) => form.length >= 2).slice(0, 24);
+    const ors = formList
+      .map(() => `(${titleHay} ${likeOp} ? OR ${descHay} ${likeOp} ? OR ${locHay} ${likeOp} ?)`)
+      .join(' OR ');
+    for (const form of formList) {
+      const pattern = sqlLikeWholeWordPattern(form);
       params.push(pattern, pattern, pattern);
     }
     return `(${ors})`;

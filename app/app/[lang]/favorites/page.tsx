@@ -14,9 +14,9 @@ import { Toast } from '@/components/ui/Toast';
 import { useToast } from '@/features/ui/hooks/useToast';
 import {
   getFavoritesFromStorage,
+  syncFavoritesWithServer,
   addFavoriteToStorage,
   removeFavoriteFromStorage,
-  mergeFavoritesToStorage,
   normalizeFavoriteId,
 } from '@/utils/favorites';
 import { getCachedData, setCachedData } from '@/utils/cache';
@@ -158,14 +158,7 @@ const FavoritesPage = () => {
 
         if (telegramId) {
           try {
-            const favRes = await fetch(`/api/favorites?telegramId=${encodeURIComponent(String(telegramId))}`);
-            if (favRes.ok) {
-              const favData = await favRes.json();
-              const fromDb = (favData.favorites || []) as unknown[];
-              if (fromDb.length > 0) {
-                merged = mergeFavoritesToStorage(fromDb);
-              }
-            }
+            merged = await syncFavoritesWithServer(telegramId);
           } catch (e) {
             console.error('[Favorites] Error syncing favorites from DB:', e);
           }
@@ -384,12 +377,19 @@ const FavoritesPage = () => {
 
     tg?.HapticFeedback.notificationOccurred('success');
 
+    const telegramId =
+      profile?.telegramId ||
+      (typeof window !== 'undefined'
+        ? sessionStorage.getItem('telegramId') ||
+          new URLSearchParams(window.location.search).get('telegramId')
+        : null);
+
     if (isFavorite) {
-      await removeFavoriteFromStorage(listingId, profile?.telegramId);
+      await removeFavoriteFromStorage(listingId, telegramId);
       setListings((prev) => prev.filter((listing) => Number(listing.id) !== listingId));
       showToast(t('listing.removeFromFavorites'), 'success');
     } else {
-      await addFavoriteToStorage(listingId, profile?.telegramId);
+      await addFavoriteToStorage(listingId, telegramId);
       showToast(t('listing.addToFavorites'), 'success');
 
       const existingListing = listings.find((l) => Number(l.id) === listingId);
@@ -434,14 +434,7 @@ const FavoritesPage = () => {
 
       if (telegramId) {
         try {
-          const favRes = await fetch(`/api/favorites?telegramId=${telegramId}`);
-          if (favRes.ok) {
-            const favData = await favRes.json();
-            const fromDb = (favData.favorites || []) as unknown[];
-            if (fromDb.length > 0) {
-              merged = mergeFavoritesToStorage(fromDb);
-            }
-          }
+          merged = await syncFavoritesWithServer(telegramId);
         } catch (e) {
           console.error('[Favorites] Error syncing on refresh:', e);
         }
