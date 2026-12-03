@@ -6,12 +6,12 @@ import { listingCityKeyFromLocation, foldCityKey } from '@/lib/city/cityNormaliz
 import { listShareChatsForListing } from '@/lib/share/shareChatQuery';
 import { findParserShareGroup } from '@/lib/share/parserShareGroups';
 import { ensureShareChatTables, userShareChatSavedValue } from '@/lib/share/shareChatTables';
-import { sqlNow } from '@/lib/dbSql';
+import { normalizePgBoolean, rawRowGet, sqlNow } from '@/lib/dbSql';
 
 export const dynamic = 'force-dynamic';
 
-function savedFlagOn(flag: boolean | number | string | null | undefined): boolean {
-  return flag === true || flag === 1 || flag === '1' || flag === 't' || flag === 'true';
+function savedFlagOn(flag: unknown): boolean {
+  return normalizePgBoolean(flag);
 }
 
 function normalizeInvite(link: string): string {
@@ -128,16 +128,11 @@ export async function POST(request: NextRequest) {
              WHERE userId = ? AND source = 'custom'`,
             user.id
           )
-        )) as Array<{
-          id: number;
-          isSaved: boolean | number | string;
-          inviteLink: string | null;
-          subtitle: string | null;
-        }>;
+        )) as Array<Record<string, unknown>>;
 
         const existing = customRows.find((row) => {
-          const link = String(row.inviteLink || '');
-          const sub = String(row.subtitle || '');
+          const link = String(rawRowGet(row, 'inviteLink') || '');
+          const sub = String(rawRowGet(row, 'subtitle') || '');
           if (parserKey && sub.toLowerCase() === `parser:${parserKey}`.toLowerCase()) {
             return true;
           }
@@ -145,7 +140,7 @@ export async function POST(request: NextRequest) {
         });
 
         if (existing) {
-          const currentlyOn = savedFlagOn(existing.isSaved);
+          const currentlyOn = savedFlagOn(rawRowGet(existing, 'isSaved'));
           const nextOn = !currentlyOn;
           await executeWithRetry(() =>
             prisma.$executeRawUnsafe(
@@ -157,7 +152,7 @@ export async function POST(request: NextRequest) {
               saveTitle,
               inviteLink,
               parserKey ? `parser:${parserKey}` : '',
-              existing.id
+              Number(rawRowGet(existing, 'id'))
             )
           );
           return NextResponse.json({ success: true, isSaved: nextOn });
@@ -189,16 +184,16 @@ export async function POST(request: NextRequest) {
           user.id,
           catalogChatId
         )
-      )) as Array<{ id: number; isSaved: boolean | number | string }>;
+      )) as Array<Record<string, unknown>>;
 
       if (existing[0]) {
-        const currentlyOn = savedFlagOn(existing[0].isSaved);
+        const currentlyOn = savedFlagOn(rawRowGet(existing[0], 'isSaved'));
         const nextOn = !currentlyOn;
         await executeWithRetry(() =>
           prisma.$executeRawUnsafe(
             `UPDATE UserShareChat SET isSaved = ? WHERE id = ?`,
             nextOn ? onFlag : offFlag,
-            existing[0].id
+            Number(rawRowGet(existing[0], 'id'))
           )
         );
         return NextResponse.json({ success: true, isSaved: nextOn });

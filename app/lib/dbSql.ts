@@ -132,7 +132,26 @@ export function usersLegacyTelegramIdWhere(param = '?'): string {
 
 /** SQLite stores booleans as 0/1; PostgreSQL uses true/false. */
 export function normalizePgBoolean(value: unknown): boolean {
-  return value === true || value === 1 || value === '1' || value === 'true';
+  return (
+    value === true ||
+    value === 1 ||
+    value === '1' ||
+    value === 't' ||
+    value === 'true'
+  );
+}
+
+/**
+ * Raw PG rows may expose camelCase or folded lowercase keys
+ * (ensureShareChatTables created unquoted cols → invitelink/issaved).
+ */
+export function rawRowGet(row: Record<string, unknown> | null | undefined, key: string): unknown {
+  if (!row) return undefined;
+  if (Object.prototype.hasOwnProperty.call(row, key)) return row[key];
+  const lower = key.toLowerCase();
+  if (Object.prototype.hasOwnProperty.call(row, lower)) return row[lower];
+  const found = Object.keys(row).find((k) => k.toLowerCase() === lower);
+  return found ? row[found] : undefined;
 }
 
 const PG_TIMESTAMP_COLUMNS = [
@@ -427,6 +446,7 @@ const PRISMA_PG_COLUMNS = [
   'userId',
   'rewardPaid',
 ];
+
 
 /** SELECT-аліаси, які не можна брати в лапки в ORDER BY / HAVING (PostgreSQL). */
 const PG_SELECT_OUTPUT_ALIASES = [

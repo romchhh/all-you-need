@@ -1,7 +1,7 @@
 import { prisma, executeWithRetry } from '@/lib/prisma';
 import { foldCityKey } from '@/lib/city/cityNormalization';
 import { ensureShareChatTables } from '@/lib/share/shareChatTables';
-import { sqlBooleanIsTrue } from '@/lib/dbSql';
+import { normalizePgBoolean, rawRowGet, sqlBooleanIsTrue } from '@/lib/dbSql';
 import {
   listParserShareGroupsForListing,
   shareChatMatchesCategory,
@@ -17,6 +17,18 @@ function normalizeInviteKey(link: string): string {
     .toLowerCase()
     .replace(/^https?:\/\//, '')
     .replace(/^www\./, '');
+}
+
+function rowStr(row: Record<string, unknown>, key: string): string | null {
+  const raw = rawRowGet(row, key);
+  if (raw == null) return null;
+  const s = String(raw);
+  return s ? s : null;
+}
+
+function rowNum(row: Record<string, unknown>, key: string): number {
+  const n = Number(rawRowGet(row, key));
+  return Number.isFinite(n) ? n : 0;
 }
 
 export type ShareChatItem = {
@@ -79,18 +91,15 @@ export async function listShareChatsForListing(params: {
   }
 
   const savedParserKeys = new Set<string>();
-  custom = custom.filter((row) => {
-    const flag = row.isSaved;
-    return flag === true || flag === 1 || flag === '1' || flag === 't' || flag === 'true';
-  });
+  custom = custom.filter((row) => normalizePgBoolean(rawRowGet(row, 'isSaved')));
 
   for (const row of custom) {
-    const invite = row.inviteLink ? String(row.inviteLink) : '';
+    const invite = rowStr(row, 'inviteLink') || '';
     if (invite) {
       savedInviteLinks.add(invite.toLowerCase());
       savedInviteLinks.add(normalizeInviteKey(invite));
     }
-    const subtitle = row.subtitle ? String(row.subtitle) : '';
+    const subtitle = rowStr(row, 'subtitle') || '';
     const parserMark = subtitle.match(/^parser:(.+)$/i);
     if (parserMark?.[1]) savedParserKeys.add(parserMark[1].trim().toLowerCase());
   }
@@ -154,10 +163,10 @@ export async function listShareChatsForListing(params: {
   }
 
   for (const row of catalog) {
-    const cityKey = row.cityKey ? String(row.cityKey) : null;
-    const categorySlug = row.categorySlug ? String(row.categorySlug) : null;
-    const language = String(row.language || 'ru');
-    const inviteLink = row.inviteLink ? String(row.inviteLink) : null;
+    const cityKey = rowStr(row, 'cityKey');
+    const categorySlug = rowStr(row, 'categorySlug');
+    const language = rowStr(row, 'language') || 'ru';
+    const inviteLink = rowStr(row, 'inviteLink');
 
     if (langWant && language !== langWant) continue;
     if (!shareChatMatchesCategory(categorySlug, null, catWant)) continue;
@@ -166,7 +175,7 @@ export async function listShareChatsForListing(params: {
     }
     if (inviteLink && seenLinks.has(inviteLink.toLowerCase())) continue;
 
-    let relevance = Number(row.sortOrder) || 0;
+    let relevance = rowNum(row, 'sortOrder');
     if (cityKey && params.listingCityFold && foldCityKey(cityKey) === foldCityKey(params.listingCityFold)) {
       relevance += 100;
     }
@@ -176,22 +185,22 @@ export async function listShareChatsForListing(params: {
     if (!cityKey) relevance += 10;
 
     const username = extractPublicTelegramUsername(inviteLink);
-    const storedAvatar = row.avatarUrl ? String(row.avatarUrl) : null;
+    const storedAvatar = rowStr(row, 'avatarUrl');
 
     items.push({
-      id: Number(row.id),
-      title: String(row.title),
-      subtitle: row.subtitle ? String(row.subtitle) : null,
+      id: rowNum(row, 'id'),
+      title: rowStr(row, 'title') || '',
+      subtitle: rowStr(row, 'subtitle'),
       avatarUrl:
         storedAvatar ||
         (username ? `/api/share-chats/photo?u=${encodeURIComponent(username)}` : null),
       cityKey,
       categorySlug,
       language,
-      memberCount: Number(row.memberCount) || 0,
-      postingAllowed: row.postingAllowed === 1 || row.postingAllowed === true,
+      memberCount: rowNum(row, 'memberCount'),
+      postingAllowed: normalizePgBoolean(rawRowGet(row, 'postingAllowed')),
       inviteLink,
-      isSaved: row.isSaved === 1 || row.isSaved === true,
+      isSaved: normalizePgBoolean(rawRowGet(row, 'isSaved')),
       isCustom: false,
       parserKey: null,
       relevance,
@@ -199,9 +208,9 @@ export async function listShareChatsForListing(params: {
   }
 
   for (const row of custom) {
-    const source = String(row.source || 'custom');
+    const source = rowStr(row, 'source') || 'custom';
     if (source !== 'custom') continue;
-    const inviteLink = row.inviteLink ? String(row.inviteLink) : null;
+    const inviteLink = rowStr(row, 'inviteLink');
     const inviteKey = inviteLink ? normalizeInviteKey(inviteLink) : '';
     // Не дублювати парсер/каталог з тим самим invite
     if (inviteKey && seenLinks.has(inviteKey)) continue;
@@ -212,16 +221,16 @@ export async function listShareChatsForListing(params: {
 
     const username = extractPublicTelegramUsername(inviteLink);
     items.push({
-      id: Number(row.id),
-      title: String(row.title),
-      subtitle: row.subtitle ? String(row.subtitle) : null,
+      id: rowNum(row, 'id'),
+      title: rowStr(row, 'title') || '',
+      subtitle: rowStr(row, 'subtitle'),
       avatarUrl: username
         ? `/api/share-chats/photo?u=${encodeURIComponent(username)}`
         : null,
       cityKey: null,
       categorySlug: null,
-      language: String(row.language || 'ru'),
-      memberCount: Number(row.memberCount) || 0,
+      language: rowStr(row, 'language') || 'ru',
+      memberCount: rowNum(row, 'memberCount'),
       postingAllowed: true,
       inviteLink,
       isSaved: true,
