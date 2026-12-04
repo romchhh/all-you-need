@@ -588,9 +588,7 @@ export function DistributeListingModal({
     ? 'bg-white border-gray-300 text-gray-900 caret-gray-900 placeholder:text-gray-400'
     : 'bg-[#2a2a2a] border-white/30 text-white caret-white placeholder:text-white/50';
   const footerBg = isLight ? 'bg-white border-gray-200' : 'bg-[#0d0d0d] border-white/10';
-  const selectWrapCls = `relative min-w-0 flex-1`;
-  // appearance-none + зайвий pr, щоб стрілка була лише наша справа (не системна зліва)
-  const selectCls = `w-full h-10 text-xs rounded-xl pl-3 pr-9 border appearance-none bg-none ${inputCls} [-webkit-appearance:none] [appearance:none]`;
+  const selectIconCls = isLight ? 'text-gray-700' : 'text-white/80';
 
   const modal = (
     <div
@@ -833,54 +831,31 @@ export function DistributeListingModal({
 
             {groupsTab === 'recommended' && !keyboardOpen ? (
               <div className="flex items-stretch gap-2 shrink-0 w-full">
-                <div className={selectWrapCls}>
-                  <select
-                    value={cityFilter || '__all__'}
-                    onChange={(e) =>
-                      setCityFilter(e.target.value === '__all__' ? '__all__' : e.target.value)
-                    }
-                    className={selectCls}
-                    style={{ colorScheme: isLight ? 'light' : 'dark' }}
-                  >
-                    <option value="__all__">{t('distribute.allCities')}</option>
-                    {cityOptions
+                <FilterSelect
+                  value={cityFilter || '__all__'}
+                  onChange={(value) => setCityFilter(value === '__all__' ? '__all__' : value)}
+                  faceClass={inputCls}
+                  iconClass={selectIconCls}
+                  options={[
+                    { value: '__all__', label: t('distribute.allCities') },
+                    ...cityOptions
                       .filter((c) => c && c !== '__all__')
-                      .map((c) => (
-                        <option key={`city:${c}`} value={c}>
-                          {formatCityFilterLabel(c) || c}
-                        </option>
-                      ))}
-                  </select>
-                  <ChevronDown
-                    size={16}
-                    className={`pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 opacity-80 ${
-                      isLight ? 'text-gray-700' : 'text-white/80'
-                    }`}
-                    aria-hidden
-                  />
-                </div>
-                <div className={selectWrapCls}>
-                  <select
-                    value={categoryFilter}
-                    onChange={(e) => setCategoryFilter(e.target.value)}
-                    className={selectCls}
-                    style={{ colorScheme: isLight ? 'light' : 'dark' }}
-                  >
-                    <option value="all">{t('distribute.allCategories')}</option>
-                    {categories.map((cat) => (
-                      <option key={`cat:${cat.id}`} value={cat.id}>
-                        {cat.name}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown
-                    size={16}
-                    className={`pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 opacity-80 ${
-                      isLight ? 'text-gray-700' : 'text-white/80'
-                    }`}
-                    aria-hidden
-                  />
-                </div>
+                      .map((c) => ({
+                        value: c,
+                        label: formatCityFilterLabel(c) || c,
+                      })),
+                  ]}
+                />
+                <FilterSelect
+                  value={categoryFilter}
+                  onChange={setCategoryFilter}
+                  faceClass={inputCls}
+                  iconClass={selectIconCls}
+                  options={[
+                    { value: 'all', label: t('distribute.allCategories') },
+                    ...categories.map((cat) => ({ value: cat.id, label: cat.name })),
+                  ]}
+                />
               </div>
             ) : null}
 
@@ -1148,6 +1123,48 @@ function StepDot({
     >
       {label}
     </span>
+  );
+}
+
+function FilterSelect({
+  value,
+  onChange,
+  options,
+  faceClass,
+  iconClass,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; label: string }[];
+  faceClass: string;
+  iconClass: string;
+}) {
+  const label = options.find((option) => option.value === value)?.label ?? '';
+  return (
+    <div className="relative min-w-0 flex-1">
+      <div
+        className={`pointer-events-none flex h-10 w-full items-center rounded-xl border pl-3 pr-9 text-xs ${faceClass}`}
+      >
+        <span className="min-w-0 flex-1 truncate text-left">{label}</span>
+      </div>
+      <ChevronDown
+        size={16}
+        className={`pointer-events-none absolute right-2.5 top-1/2 z-20 -translate-y-1/2 ${iconClass}`}
+        aria-hidden
+      />
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-label={label}
+        className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </div>
   );
 }
 
