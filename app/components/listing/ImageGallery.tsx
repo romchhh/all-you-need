@@ -104,7 +104,7 @@ export const ImageGallery = ({
           return (
             <div
               key={`${path}-${index}`}
-              className={`relative flex h-full min-h-[inherit] w-full shrink-0 snap-start items-center justify-center ${slideBgClass}`}
+              className={`relative flex h-full min-h-[inherit] w-full shrink-0 snap-start items-start justify-center ${slideBgClass}`}
               style={{ minWidth: '100%' }}
               onClick={() => onImageClick?.(index)}
             >

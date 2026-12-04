@@ -12,7 +12,6 @@ import {
 import {
   upsertBusinessProfileDraft,
   expireBusinessProfileIfNeeded,
-  isBusinessProfileActive,
   assignListingsToProfile,
   resolveBusinessListingIds,
   syncBusinessListingProfileTypes,
@@ -21,6 +20,7 @@ import {
 } from '@/lib/businessProfileHelpers';
 import type { ListingDisplayMode } from '@/lib/businessProfileSettings';
 import { normalizeInstagramForStorage, normalizeWebsiteForStorage } from '@/utils/socialLinks';
+import { isBusinessProfilePubliclyVisible } from '@/lib/businessCabinetState';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
@@ -361,6 +361,22 @@ export async function PUT(request: NextRequest) {
           '@/lib/business/businessProfileConsistency'
         );
         await ensureBusinessProfileConsistency(user.id);
+
+        // Після consistency ще раз застосовуємо ручний вибір власника —
+        // щоб неактивні оголошення, перенесені з особистого, гарантовано
+        // отримали profileType=business (resolve не фільтрує за status).
+        if (listingConfigTouched) {
+          const { parseListingDisplayConfig } = await import('@/lib/businessProfileSettings');
+          const fresh = await prisma.businessProfile.findUnique({ where: { id: profileId } });
+          if (fresh && isBusinessProfilePubliclyVisible(fresh)) {
+            const config = parseListingDisplayConfig(fresh.linkedListingIds);
+            if (config.mode === 'manual') {
+              await assignListingsToProfile(user.id, config.ids);
+            } else {
+              await syncBusinessListingProfileTypes(user.id);
+            }
+          }
+        }
       } catch (assignError) {
         console.error('[BusinessProfile PUT] consistency failed', assignError);
       }

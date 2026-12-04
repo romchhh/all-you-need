@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useHideBottomNav } from '@/features/ui/hooks/useHideBottomNav';
@@ -14,6 +14,15 @@ interface Promotion {
   duration: number;
   badge?: string;
 }
+
+type PromotionQuote = {
+  basePrice: number;
+  price: number;
+  discounted: boolean;
+  discountPercent: number | null;
+  kind: 'paid' | 'credit';
+  creditType?: 'highlight' | 'top';
+};
 
 interface PromotionModalProps {
   isOpen: boolean;
@@ -51,6 +60,7 @@ export default function PromotionModal({
   const [loading, setLoading] = useState(false);
   const [activePromotions, setActivePromotions] = useState<string[]>([]);
   const [activePromotionEnds, setActivePromotionEnds] = useState<string | null>(null);
+  const [quotesByType, setQuotesByType] = useState<Record<string, PromotionQuote>>({});
 
   // Завантажуємо активні реклами для оголошення
   useEffect(() => {
@@ -78,6 +88,49 @@ export default function PromotionModal({
       setActivePromotionEnds(null);
     }
   }, [isOpen, listingId, currentPromotion, promotionEnds]);
+
+  // Business-знижка / кредити — котирування для кожної картки
+  useEffect(() => {
+    if (!isOpen || !telegramId) {
+      setQuotesByType({});
+      return;
+    }
+    let cancelled = false;
+    Promise.all(
+      PROMOTIONS.map(async (promo) => {
+        const params = new URLSearchParams({
+          quote: '1',
+          telegramId: String(telegramId),
+          promotionType: promo.type,
+        });
+        const res = await fetch(`/api/listings/promotions?${params}`);
+        if (!res.ok) return [promo.type, null] as const;
+        const data = await res.json();
+        return [promo.type, (data?.quote as PromotionQuote) || null] as const;
+      })
+    )
+      .then((entries) => {
+        if (cancelled) return;
+        const next: Record<string, PromotionQuote> = {};
+        for (const [type, quote] of entries) {
+          if (quote) next[type] = quote;
+        }
+        setQuotesByType(next);
+      })
+      .catch((err) => {
+        if (!cancelled) console.error('[PromotionModal] quotes', err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, telegramId]);
+
+  const businessDiscountPercent = useMemo(() => {
+    for (const quote of Object.values(quotesByType)) {
+      if (quote.discounted && quote.discountPercent) return quote.discountPercent;
+    }
+    return null;
+  }, [quotesByType]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -222,6 +275,22 @@ export default function PromotionModal({
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto overscroll-contain p-6 space-y-4" data-scrollable>
+          {businessDiscountPercent != null && (
+            <div
+              className={
+                isLight
+                  ? 'p-3 rounded-xl bg-[#3F5331]/10 border border-[#3F5331]/30'
+                  : 'p-3 rounded-xl bg-[#C8E6A0]/10 border border-[#C8E6A0]/40'
+              }
+            >
+              <p className={`text-sm font-semibold ${accentText}`}>
+                {t('promotions.businessDiscountBanner', {
+                  percent: String(businessDiscountPercent),
+                })}
+              </p>
+            </div>
+          )}
+
           {/* Інформація про активну рекламу */}
           {activePromotions.length > 0 && (
             <div
@@ -263,6 +332,12 @@ export default function PromotionModal({
             const isDisabled = isCurrentPromotion || 
               (promo.type === 'highlighted' && hasBothHighlightedAndTop) ||
               (promo.type === 'top_category' && hasBothHighlightedAndTop);
+            const quote = quotesByType[promo.type];
+            const displayPrice = quote?.kind === 'credit' ? 0 : quote?.price ?? promo.price;
+            const showDiscount =
+              Boolean(quote?.discounted) &&
+              quote?.basePrice != null &&
+              quote.basePrice > displayPrice;
             
             return (
             <button
@@ -369,10 +444,50 @@ export default function PromotionModal({
                               : t('common.cannotBuySame') || 'Не можна купити поки активна'}
                           </p>
                         </>
+                      ) : quote?.kind === 'credit' ? (
+                        <>
+                          <p className={`text-2xl font-bold ${accentText}`}>
+                            0€
+                          </p>
+                          <p className={`text-xs ${mutedClass}`}>
+                            {t('promotions.freeWithCredit')}
+                          </p>
+                          <p className={`text-xs line-through opacity-60 ${mutedClass}`}>
+                            {t('promotions.wasPrice')}: {(quote.basePrice ?? promo.price).toFixed(1)}€
+                          </p>
+                          <p className={`text-xs ${mutedClass}`}>
+                            {t('promotions.duration')}
+                          </p>
+                        </>
+                      ) : showDiscount ? (
+                        <>
+                          <div className="flex items-baseline gap-2 flex-wrap">
+                            <p className={`text-2xl font-bold ${accentText}`}>
+                              {displayPrice.toFixed(1)}€
+                            </p>
+                            <p className={`text-sm line-through opacity-60 ${mutedClass}`}>
+                              {(quote?.basePrice ?? promo.price).toFixed(1)}€
+                            </p>
+                            {quote?.discountPercent != null && (
+                              <span
+                                className={
+                                  isLight
+                                    ? 'text-xs font-bold px-1.5 py-0.5 rounded bg-[#3F5331]/15 text-[#3F5331]'
+                                    : 'text-xs font-bold px-1.5 py-0.5 rounded bg-[#C8E6A0]/20 text-[#C8E6A0]'
+                                }
+                              >
+                                −{quote.discountPercent}%
+                              </span>
+                            )}
+                          </div>
+                          <p className={`text-xs ${mutedClass}`}>
+                            {t('promotions.priceWithDiscount')} · {t('promotions.duration')}
+                          </p>
+                        </>
                       ) : (
                         <>
                           <p className={`text-2xl font-bold ${accentText}`}>
-                            {promo.price.toFixed(1)}€
+                            {displayPrice.toFixed(1)}€
                           </p>
                           <p className={`text-xs ${mutedClass}`}>
                             {t('promotions.duration')}

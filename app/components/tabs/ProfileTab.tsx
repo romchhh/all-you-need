@@ -206,6 +206,7 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
     favoritesTotal: number;
   } | null>(null);
   const [businessListingTab, setBusinessListingTab] = useState<BusinessListingTab>('active');
+  const [listingsLoading, setListingsLoading] = useState(false);
   const [showBusinessSubscriptionSheet, setShowBusinessSubscriptionSheet] = useState(false);
   const [showBusinessStatsSheet, setShowBusinessStatsSheet] = useState(false);
   const [confirmModal, setConfirmModal] = useState<{
@@ -478,12 +479,25 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
     }
   };
 
+  const listingsRequestRef = useRef(0);
+
+  const beginListingsReload = () => {
+    listingsRequestRef.current += 1;
+    setUserListings([]);
+    setHasMore(false);
+    setListingsLoading(true);
+  };
+
   // Функція для завантаження оголошень з фільтрами (20 за раз, коректний offset і hasMore)
   const fetchListingsWithFilters = async (offset = 0, reset = false) => {
     if (!profile?.telegramId) return;
+    const requestId = reset ? ++listingsRequestRef.current : listingsRequestRef.current;
+    if (reset) setListingsLoading(true);
 
-    const businessMode = isBusinessActive && profileViewMode === 'business';
-    const personalMode = isBusinessActive && profileViewMode === 'personal';
+    // Розділяємо особисті / business за режимом кабінету, а не лише за isBusinessActive —
+    // інакше вкладка «Неактивні» показує мішанину або порожнечу після переносу.
+    const businessMode = profileViewMode === 'business' && hasBusinessProfile;
+    const personalMode = profileViewMode === 'personal' && hasBusinessProfile;
 
     let url = `/api/listings?userId=${profile.telegramId}&viewerId=${profile.telegramId}&limit=${LISTINGS_PAGE_SIZE}&offset=${offset}`;
     if (selectedStatus !== 'all') {
@@ -505,6 +519,7 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
         return { listings: [], total: 0 };
       }
       const data = await response.json();
+      if (requestId !== listingsRequestRef.current) return data;
       const list = data.listings || [];
       const total = data.total ?? 0;
 
@@ -524,6 +539,10 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
     } catch (err) {
       console.error('Error fetching user listings:', err);
       return { listings: [], total: 0 };
+    } finally {
+      if (requestId === listingsRequestRef.current) {
+        setListingsLoading(false);
+      }
     }
   };
 
@@ -531,10 +550,14 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
     if (profile && typeof profile.balance === 'number') {
       setUserBalance(profile.balance);
     }
+  }, [profile]);
+
+  useEffect(() => {
     if (profile?.telegramId) {
-      fetchListingsWithFilters(0, true);
+      void fetchListingsWithFilters(0, true);
     }
-  }, [profile, selectedStatus, selectedCategory, profileViewMode, isBusinessActive]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.telegramId, selectedStatus, selectedCategory, profileViewMode, hasBusinessProfile]);
 
   useEffect(() => {
     const telegramId = resolvePaymentTelegramId(tg, profile?.telegramId);
@@ -554,26 +577,6 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
       void fetchBusinessStats();
     }
   }, [hasBusinessProfile, profileViewMode, profile?.telegramId]);
-
-  useEffect(() => {
-    if (profileViewMode !== 'business') return;
-    setBusinessListingTab('active');
-  }, [profileViewMode]);
-
-  useEffect(() => {
-    if (!isBusinessActive || profileViewMode !== 'business') {
-      setSelectedStatus((current) => (current === 'inactive' ? 'all' : current));
-      return;
-    }
-    const status =
-      businessListingTab === 'active'
-        ? 'active'
-        : businessListingTab === 'moderation'
-          ? 'pending_moderation'
-          : 'inactive';
-    setSelectedStatus(status);
-    setSelectedCategory('all');
-  }, [businessListingTab, isBusinessActive, profileViewMode]);
 
   // Обробка пропуску реклами
   const handlePromotionSkipped = async () => {
@@ -693,22 +696,6 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
     await fetchListingsWithFilters(listingsOffset, false);
     tg?.HapticFeedback.impactOccurred('light');
   };
-
-  // При зміні фільтрів — перезавантажити оголошення з offset 0 (як у каталозі)
-  const prevFilterKeyRef = useRef<string | null>(null);
-  useEffect(() => {
-    const key = `${selectedStatus}|${selectedCategory}`;
-    if (prevFilterKeyRef.current === null) {
-      prevFilterKeyRef.current = key;
-      return;
-    }
-    if (prevFilterKeyRef.current === key) return;
-    prevFilterKeyRef.current = key;
-    if (profile?.telegramId) {
-      fetchListingsWithFilters(0, true);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedStatus, selectedCategory]);
 
   if (loading) {
     return (
@@ -836,11 +823,37 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
   const headerInitial = displayName.charAt(0).toUpperCase();
 
   const renderUserListingCards = () => {
+    if (listingsLoading && userListings.length === 0) {
+      return (
+        <div className="space-y-3" aria-hidden>
+          {[0, 1, 2].map((row) => (
+            <div
+              key={row}
+              className={`h-28 animate-pulse rounded-2xl ${isLight ? 'bg-gray-200/80' : 'bg-white/10'}`}
+            />
+          ))}
+        </div>
+      );
+    }
     if (userListings.length === 0) {
+      const emptyTitle = isBusinessView
+        ? businessListingTab === 'inactive'
+          ? t('businessProfile.owner.emptyInactive')
+          : businessListingTab === 'moderation'
+            ? t('moderation.noListings')
+            : t('businessProfile.owner.noListings')
+        : t('sales.noListings');
+      const emptyHint = isBusinessView
+        ? businessListingTab === 'inactive'
+          ? t('businessProfile.owner.emptyInactiveHint')
+          : businessListingTab === 'moderation'
+            ? ''
+            : t('sales.createFirst')
+        : t('sales.createFirst');
       return (
         <div className="py-16 text-center">
-          <p className={`mb-2 font-medium ${ac.pageHeading}`}>{t('sales.noListings')}</p>
-          <p className={`text-sm ${ac.salesEmptyHint}`}>{t('sales.createFirst')}</p>
+          <p className={`mb-2 font-medium ${ac.pageHeading}`}>{emptyTitle}</p>
+          {emptyHint ? <p className={`text-sm ${ac.salesEmptyHint}`}>{emptyHint}</p> : null}
         </div>
       );
     }
@@ -858,7 +871,7 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
                 key={listing.id}
                 listing={{ ...listing, favoritesCount: listing.favoritesCount || 0 }}
                 alwaysShowStats
-                showListingProfileSource={isBusinessView}
+                showListingProfileSource={isBusinessView || hasBusinessProfile}
                 isFavorite={favorites.has(listing.id)}
                 isSold={isSold}
                 isDeactivated={isDeactivated || isExpired}
@@ -1024,6 +1037,17 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
     tg?.HapticFeedback.impactOccurred('light');
   };
 
+  const statusForBusinessTab = (tab: BusinessListingTab) =>
+    tab === 'moderation' ? 'pending_moderation' : tab === 'inactive' ? 'inactive' : 'active';
+
+  const handleBusinessListingTabChange = (tab: BusinessListingTab) => {
+    if (tab === businessListingTab) return;
+    setBusinessListingTab(tab);
+    setSelectedStatus(statusForBusinessTab(tab));
+    beginListingsReload();
+    tg?.HapticFeedback.impactOccurred('light');
+  };
+
   const handleProfileModeChange = (mode: ProfileViewMode) => {
     if (mode === 'business' && !businessProfile) {
       setBusinessEditMode(false);
@@ -1033,10 +1057,18 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
       tg?.HapticFeedback.impactOccurred('medium');
       return;
     }
+    if (mode === profileViewMode) return;
+    if (mode === 'business') {
+      setBusinessListingTab('active');
+      setSelectedStatus('active');
+      setSelectedCategory('all');
+    } else {
+      setSelectedStatus('all');
+    }
+    beginListingsReload();
     setProfileViewMode(mode);
     if (mode === 'business' && businessProfile) {
       void fetchBusinessStats();
-      void fetchListingsWithFilters(0, true);
     }
     void refreshBusinessStatus();
     tg?.HapticFeedback.impactOccurred('light');
@@ -1056,7 +1088,8 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
 
   return (
     <>
-    <div className="min-h-screen pb-24">
+    <div className="flex min-h-[100dvh] flex-col pb-24">
+      <div className="flex-1">
       {isBusinessView ? (
         businessProfile ? (
         <>
@@ -1098,7 +1131,7 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
           onProfileModeChange={handleProfileModeChange}
           businessStatusLabel={businessSwitcherStatusLabel}
           listingTab={businessListingTab}
-          onListingTabChange={setBusinessListingTab}
+          onListingTabChange={handleBusinessListingTabChange}
           onPreviewProfile={openBusinessPreview}
           onEditBusiness={openBusinessEdit}
           onManageSubscription={openBusinessSubscription}
@@ -1395,7 +1428,10 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    setSelectedStatus(status);
+                    if (status !== selectedStatus) {
+                      setSelectedStatus(status);
+                      beginListingsReload();
+                    }
                     setIsStatusFilterOpen(false);
                     tg?.HapticFeedback.impactOccurred('light');
                   }}
@@ -1466,7 +1502,10 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
-                  setSelectedCategory('all');
+                  if (selectedCategory !== 'all') {
+                    setSelectedCategory('all');
+                    beginListingsReload();
+                  }
                   setIsCategoryFilterOpen(false);
                   tg?.HapticFeedback.impactOccurred('light');
                 }}
@@ -1494,7 +1533,10 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    setSelectedCategory(cat.id);
+                    if (cat.id !== selectedCategory) {
+                      setSelectedCategory(cat.id);
+                      beginListingsReload();
+                    }
                     setIsCategoryFilterOpen(false);
                     tg?.HapticFeedback.impactOccurred('light');
                   }}
@@ -1552,10 +1594,11 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
           <ChevronRight size={20} className={`shrink-0 ${ac.mutedText}`} />
         </button>
       </div>
+      </div>
 
-      {/* Кнопки налаштувань */}
+      {/* Кнопки налаштувань — притиснуті до низу екрана */}
       <div
-        className={`mx-4 mt-2 mb-6 space-y-3 border-t pt-5 ${
+        className={`mx-4 mt-auto mb-2 space-y-3 border-t pt-5 ${
           isLight ? 'border-gray-200' : 'border-white/10'
         }`}
       >

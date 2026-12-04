@@ -6,6 +6,7 @@ import {
   ensureTelegramViewportFullscreen,
   expandTelegramViewportIfMobile,
   isTelegramMobileClient,
+  syncTelegramHeaderInsets,
 } from '@/lib/telegram/telegramViewport';
 
 /**
@@ -37,6 +38,7 @@ export function TelegramMiniAppViewport() {
       }
 
       expandTelegramViewportIfMobile(tg);
+      syncTelegramHeaderInsets(tg);
 
       if (typeof tg.isVersionAtLeast === 'function' && tg.isVersionAtLeast('8.0')) {
         if (tg.isFullscreen === false && typeof tg.requestFullscreen === 'function') {
@@ -50,8 +52,10 @@ export function TelegramMiniAppViewport() {
     };
 
     tg.onEvent('viewportChanged', onViewport);
+    tg.onEvent('fullscreenChanged', onViewport);
     return () => {
       tg.offEvent?.('viewportChanged', onViewport);
+      tg.offEvent?.('fullscreenChanged', onViewport);
     };
   }, []);
 

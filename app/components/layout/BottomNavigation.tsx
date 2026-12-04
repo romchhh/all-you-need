@@ -15,10 +15,9 @@ import {
   peekTabReturnListing,
   readTabScroll,
 } from '@/lib/navigation/tabNavRestore';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTheme } from '@/contexts/ThemeContext';
-import { usePageTransition } from '@/contexts/PageTransitionContext';
 import { trackAnalytics } from '@/utils/analyticsClient';
 import { ANALYTICS_EVENTS, ANALYTICS_EVENT_GROUPS } from '@/constants/analyticsEvents';
 
@@ -46,7 +45,6 @@ export const BottomNavigation = ({
 }: BottomNavigationProps) => {
   const { t } = useLanguage();
   const { isLight } = useTheme();
-  const { show: showPageLoader, hide: hidePageLoader } = usePageTransition();
   const router = useRouter();
   const params = useParams();
   const pathname = usePathname();
@@ -55,18 +53,11 @@ export const BottomNavigation = ({
   const [hiddenByOverlay, setHiddenByOverlay] = useState(false);
   const [hiddenByKeyboard, setHiddenByKeyboard] = useState(false);
   const [keyboardOffset, setKeyboardOffset] = useState(0);
-  const pendingTabNavRef = useRef(false);
   const isSearchPage = Boolean(pathname?.includes('/search'));
 
   useEffect(() => {
     setMounted(true);
   }, []);
-
-  useEffect(() => {
-    if (!pendingTabNavRef.current) return;
-    pendingTabNavRef.current = false;
-    void hidePageLoader({ minMs: 350 });
-  }, [pathname, hidePageLoader]);
 
   useEffect(() => {
     const syncHiddenState = () => {
@@ -212,9 +203,6 @@ export const BottomNavigation = ({
       entityType: 'tab',
       entityId: tab,
     });
-    pendingTabNavRef.current = true;
-    showPageLoader({ minMs: 350 });
-
     const sourceTab = (leavingAdd ? routeTab() : currentActiveTab) as NavTab;
     if (typeof window !== 'undefined') {
       const scrollY = window.scrollY || document.documentElement.scrollTop;
@@ -254,13 +242,6 @@ export const BottomNavigation = ({
       const route = routeMap[tab] || 'bazaar';
       router.push(`/${lang}/${route}`);
     }
-
-    // Якщо pathname не зміниться (напр. закрили оверлей на тому ж табі) — ховаємо лоадер самі
-    window.setTimeout(() => {
-      if (!pendingTabNavRef.current) return;
-      pendingTabNavRef.current = false;
-      void hidePageLoader();
-    }, 450);
   };
 
   if (!mounted || hiddenByOverlay || isSearchPage || (!isSearchPage && hiddenByKeyboard) || typeof document === 'undefined') {

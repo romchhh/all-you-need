@@ -1023,7 +1023,11 @@
     "maxLevel": "Достигнут максимальный уровень",
     "maxLevelDesc": "Ваше объявление уже имеет лучшую рекламу",
     "comingSoon": "Функция рекламы будет доступна в ближайшее время",
-    "bothActive": "Обе рекламы уже активны"
+    "bothActive": "Обе рекламы уже активны",
+    "businessDiscountBanner": "Ваша скидка Business −{percent}% на все продвижения",
+    "priceWithDiscount": "со скидкой",
+    "wasPrice": "было",
+    "freeWithCredit": "Бесплатно (кредит тарифа)"
   },
   "moderation": {
     "title": "Модерация объявлений",
@@ -1563,7 +1567,10 @@
       "allListings": "Все объявления",
       "tabActive": "Активные",
       "tabModeration": "На проверке",
-      "tabInactive": "Неактивные"
+      "tabInactive": "Неактивные",
+      "noListings": "Пока нет активных объявлений",
+      "emptyInactive": "Нет неактивных объявлений",
+      "emptyInactiveHint": "Здесь появятся деактивированные, просроченные, проданные и отклонённые объявления Business-витрины."
     },
     "settings": {
       "title": "Настройки Business",

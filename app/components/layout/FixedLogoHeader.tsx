@@ -39,11 +39,11 @@ export function remeasureAppHeader() {
  * Дублюйте ці ж calc у STICKY_BELOW_APP_HEADER_CLASS, щоб sticky-панелі не заходили під лого.
  */
 export const FIXED_LOGO_SPACER_CLASS =
-  'w-full shrink-0 max-lg:h-[calc(max(env(safe-area-inset-top,0px),10px)+2.25rem+2.25rem+0.625rem)] lg:h-[calc(max(env(safe-area-inset-top,0px),2px)+0.5rem+2.25rem+0.625rem)]';
+  'w-full shrink-0 max-lg:h-[calc(var(--app-safe-top)+var(--app-header-extra-top)+2.25rem+0.625rem)] lg:h-[calc(max(env(safe-area-inset-top,0px),2px)+0.5rem+2.25rem+0.625rem)]';
 
 /** Sticky-елементи під фіксованим AppHeader (базар, категорії тощо) */
 export const STICKY_BELOW_APP_HEADER_CLASS =
-  'sticky z-[40] max-lg:top-[calc(max(env(safe-area-inset-top,0px),10px)+2.25rem+2.25rem+0.625rem)] lg:top-[calc(max(env(safe-area-inset-top,0px),2px)+0.5rem+2.25rem+0.625rem)]';
+  'sticky z-[40] max-lg:top-[calc(var(--app-safe-top)+var(--app-header-extra-top)+2.25rem+0.625rem)] lg:top-[calc(max(env(safe-area-inset-top,0px),2px)+0.5rem+2.25rem+0.625rem)]';
 
 function headerFrostStyle(isLight: boolean): React.CSSProperties {
   return {
@@ -65,7 +65,7 @@ export const stickySubheaderFrostClass = (isLight: boolean) =>
 
 /** Фіксована кнопка «Назад» під лого в оверлеях (ListingDetail, профіль продавця). */
 export const OVERLAY_BACK_BUTTON_TOP_CLASS =
-  'max-lg:top-[calc(max(env(safe-area-inset-top,0px),10px)+2.25rem+2.25rem+0.625rem+1.25rem)] lg:top-[calc(max(env(safe-area-inset-top,0px),2px)+0.5rem+2.25rem+0.625rem+1.25rem)]';
+  'max-lg:top-[calc(var(--app-safe-top)+var(--app-header-extra-top)+2.25rem+0.625rem+1.25rem)] lg:top-[calc(max(env(safe-area-inset-top,0px),2px)+0.5rem+2.25rem+0.625rem+1.25rem)]';
 
 /** Напівпрозорий стиль круглої кнопки «Назад» (як на сторінці товару). */
 export const overlayHeaderActionClass = (isLight: boolean) =>
@@ -74,10 +74,10 @@ export const overlayHeaderActionClass = (isLight: boolean) =>
     : 'border-white/25 bg-black/45 text-white backdrop-blur-md hover:bg-black/60';
 
 const safeTopShellClass =
-  'max-lg:pt-[max(env(safe-area-inset-top,0px),10px)] lg:pt-[max(env(safe-area-inset-top,0px),2px)]';
+  'max-lg:pt-[var(--app-safe-top)] lg:pt-[max(env(safe-area-inset-top,0px),2px)]';
 
 const innerContentClass =
-  'mx-auto w-full max-w-2xl pb-2.5 max-lg:pt-9 lg:pt-2 lg:max-w-5xl xl:max-w-6xl';
+  'mx-auto w-full max-w-2xl pb-2.5 max-lg:pt-[var(--app-header-extra-top)] lg:pt-2 lg:max-w-5xl xl:max-w-6xl';
 
 export type FixedLogoHeaderMode = 'window-fixed' | 'sticky';
 

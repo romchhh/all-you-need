@@ -75,6 +75,12 @@ html[data-theme="dark"] .app-header-shell .app-header-scroll-veil {
   background: linear-gradient(180deg, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0.28));
 }
 
+:root {
+  /* Мобільна шапка. У Telegram без fullscreen JS ставить 0 / 0.35rem, щоб не дублювати відступ клієнта. */
+  --app-safe-top: max(env(safe-area-inset-top, 0px), 10px);
+  --app-header-extra-top: 2.25rem;
+}
+
 html {
   /* Viewport — єдиний вертикальний скрол. clip не форсує overflow-y:auto (на відміну від hidden). */
   overflow-x: clip;

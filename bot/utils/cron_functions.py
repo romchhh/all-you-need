@@ -485,10 +485,38 @@ async def unpin_expired_pinned_telegram_listings(bot: Optional[Bot] = None):
         traceback.print_exc()
 
 
+async def _post_next_cron(path: str) -> None:
+    """Тригерить Next.js cron (та сама БД + сповіщення в бот)."""
+    base = (os.getenv("WEBAPP_URL") or os.getenv("NEXT_PUBLIC_BASE_URL") or "").strip().rstrip("/")
+    secret = (
+        os.getenv("CRON_SECRET")
+        or os.getenv("BOT_API_KEY")
+        or os.getenv("INTERNAL_API_SECRET")
+        or ""
+    ).strip()
+    if not base or not secret:
+        print(f"[cron] skip {path}: WEBAPP_URL or CRON_SECRET missing")
+        return
+    url = f"{base}{path}"
+    try:
+        import aiohttp
+
+        timeout = aiohttp.ClientTimeout(total=90)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.post(url, headers={"Authorization": f"Bearer {secret}"}) as resp:
+                body = await resp.text()
+                print(f"[cron] POST {path} -> {resp.status} {body[:240]}")
+    except Exception as e:
+        print(f"[cron] POST {path} failed: {e}")
+
+
 async def run_scheduled_tasks():
     bot = Bot(token=token)
     
     try:
+        # Next.js: прострочені Listing + кінець Business PRO, зі сповіщенням у бот
+        await _post_next_cron("/api/cron/expire-listings")
+        await _post_next_cron("/api/cron/expire-business-subscriptions")
         await deactivate_old_listings(bot)
         await deactivate_old_telegram_listings(bot)
         await unpin_expired_pinned_telegram_listings(bot)

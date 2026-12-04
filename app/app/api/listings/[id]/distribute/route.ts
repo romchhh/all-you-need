@@ -3,19 +3,18 @@ import { prisma, executeWithRetry } from '@/lib/prisma';
 import { findUserByTelegramId } from '@/utils/userHelpers';
 import { trackUserActivity } from '@/utils/trackActivity';
 import { sendTelegramMessage } from '@/lib/telegram/telegramNotifications';
-import { buildListingImageUrl } from '@/lib/listings/imageUrl';
 import { ensureShareChatTables } from '@/lib/share/shareChatTables';
 import { findParserShareGroup } from '@/lib/share/parserShareGroups';
-import { sqlNow } from '@/lib/dbSql';
+import { resolveListingSharePhotoUrls } from '@/lib/share/listingSharePhotos';
+import { rawRowGet, sqlNow } from '@/lib/dbSql';
 
 export const dynamic = 'force-dynamic';
 
-function absoluteImageUrl(path: string): string {
-  const built = buildListingImageUrl(path);
-  if (!built) return '';
-  if (built.startsWith('http')) return built;
-  const base = (process.env.WEBAPP_URL || process.env.NEXT_PUBLIC_BASE_URL || '').replace(/\/$/, '');
-  return base ? `${base}${built.startsWith('/') ? built : `/${built}`}` : built;
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 }
 
 async function fetchGroupLines(
@@ -28,7 +27,7 @@ async function fetchGroupLines(
   for (const key of parserGroupKeys) {
     const g = findParserShareGroup(key);
     if (g) {
-      groupLines.push(`• ${g.title} — ${g.inviteLink}`);
+      groupLines.push(`• ${escapeHtml(g.title)} — ${escapeHtml(g.inviteLink)}`);
     }
   }
   if (catalogChatIds.length > 0) {
@@ -37,9 +36,11 @@ async function fetchGroupLines(
         `SELECT id, title, inviteLink FROM ShareChatCatalog WHERE id IN (${catalogChatIds.map(() => '?').join(',')})`,
         ...catalogChatIds
       )
-    )) as Array<{ id: number; title: string; inviteLink: string | null }>;
+    )) as Array<Record<string, unknown>>;
     for (const c of cats) {
-      groupLines.push(`• ${c.title}${c.inviteLink ? ` — ${c.inviteLink}` : ''}`);
+      const title = String(rawRowGet(c, 'title') || '');
+      const invite = rawRowGet(c, 'inviteLink');
+      groupLines.push(`• ${escapeHtml(title)}${invite ? ` — ${escapeHtml(String(invite))}` : ''}`);
     }
   }
   if (customChatIds.length > 0) {
@@ -49,31 +50,14 @@ async function fetchGroupLines(
         userId,
         ...customChatIds
       )
-    )) as Array<{ id: number; title: string; inviteLink: string | null }>;
+    )) as Array<Record<string, unknown>>;
     for (const c of customs) {
-      groupLines.push(`• ${c.title}${c.inviteLink ? ` — ${c.inviteLink}` : ''}`);
+      const title = String(rawRowGet(c, 'title') || '');
+      const invite = rawRowGet(c, 'inviteLink');
+      groupLines.push(`• ${escapeHtml(title)}${invite ? ` — ${escapeHtml(String(invite))}` : ''}`);
     }
   }
   return groupLines;
-}
-
-function selectedAbsolutePhotos(stored: string[], requested: unknown): string[] {
-  const byKey = new Map<string, string>();
-  for (const raw of stored) {
-    const abs = absoluteImageUrl(raw);
-    if (!abs) continue;
-    byKey.set(raw, abs);
-    byKey.set(abs, abs);
-  }
-  if (!Array.isArray(requested)) {
-    return [...new Set(byKey.values())].slice(0, 10);
-  }
-  const out: string[] = [];
-  for (const item of requested) {
-    const abs = byKey.get(String(item));
-    if (abs && !out.includes(abs)) out.push(abs);
-  }
-  return out.slice(0, 10);
 }
 
 async function sendPhotoCaption(
@@ -99,7 +83,13 @@ async function sendPhotoCaption(
         }),
       });
       if (!response.ok) {
-        return sendTelegramMessage(chatId, caption, { disable_web_page_preview: true });
+        // URL може бути недоступним для Telegram — відправляємо текст окремо
+        const err = await response.text().catch(() => '');
+        console.error('[distribute sendPhoto]', response.status, err.slice(0, 200));
+        return sendTelegramMessage(chatId, caption, {
+          parse_mode: 'HTML',
+          disable_web_page_preview: true,
+        });
       }
       return true;
     }
@@ -121,7 +111,10 @@ async function sendPhotoCaption(
     }
     return true;
   } catch {
-    return sendTelegramMessage(chatId, caption, { disable_web_page_preview: true });
+    return sendTelegramMessage(chatId, caption, {
+      parse_mode: 'HTML',
+      disable_web_page_preview: true,
+    });
   }
 }
 
@@ -162,10 +155,17 @@ export async function POST(
 
     const rows = (await executeWithRetry(() =>
       prisma.$queryRawUnsafe(
-        `SELECT id, userId, title, status, images FROM Listing WHERE id = ?`,
+        `SELECT id, userId, title, status, images, optimizedImages FROM Listing WHERE id = ?`,
         listingId
       )
-    )) as Array<{ id: number; userId: number; title: string; status: string; images: string }>;
+    )) as Array<{
+      id: number;
+      userId: number;
+      title: string;
+      status: string;
+      images: string;
+      optimizedImages: string | null;
+    }>;
 
     const listing = rows[0];
     if (!listing || listing.userId !== user.id) {
@@ -175,13 +175,12 @@ export async function POST(
       return NextResponse.json({ error: 'not_active' }, { status: 400 });
     }
 
-    let images: string[] = [];
-    try {
-      images = JSON.parse(listing.images || '[]');
-    } catch {
-      images = [];
-    }
-    const photoUrls = selectedAbsolutePhotos(images, body.photoPaths);
+    const photoUrls = resolveListingSharePhotoUrls({
+      imagesJson: listing.images,
+      optimizedImagesJson: listing.optimizedImages,
+      requestedPaths: body.photoPaths,
+      requestedIndexes: body.photoIndexes,
+    });
 
     const lang = body.lang === 'ru' ? 'ru' : 'uk';
     const hasGroups =
@@ -193,17 +192,18 @@ export async function POST(
 
     const forwardHint = hasGroups
       ? lang === 'ru'
-        ? '\n\n<i>Перешлите это сообщение в выбранные группы (список — отдельным сообщением ниже).</i>'
-        : '\n\n<i>Перешліть це повідомлення в обрані групи (список — окремим повідомленням нижче).</i>'
+        ? '\n\nПерешлите это сообщение в выбранные группы (список — отдельным сообщением ниже).'
+        : '\n\nПерешліть це повідомлення в обрані групи (список — окремим повідомленням нижче).'
       : lang === 'ru'
-        ? '\n\n<i>Перешлите это сообщение в нужные чаты.</i>'
-        : '\n\n<i>Перешліть це повідомлення в потрібні чати.</i>';
+        ? '\n\nПерешлите это сообщение в нужные чаты.'
+        : '\n\nПерешліть це повідомлення в потрібні чати.';
 
     if (mode === 'groups' && !hasGroups) {
       return NextResponse.json({ error: 'no_groups_selected' }, { status: 400 });
     }
 
-    const listingPayload = `<pre>${chatText.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>${forwardHint}`;
+    // Без <pre> — інакше моноширинний «дивний» текст у боті
+    const listingPayload = `${escapeHtml(chatText)}${escapeHtml(forwardHint)}`;
 
     const okListing = await sendPhotoCaption(telegramId, photoUrls, listingPayload);
     if (!okListing) {
@@ -213,10 +213,11 @@ export async function POST(
     if (hasGroups) {
       await ensureShareChatTables();
       const groupLines = await fetchGroupLines(user.id, catalogChatIds, customChatIds, parserGroupKeys);
+      const safeTitle = escapeHtml(String(listing.title || ''));
       const groupsHeader =
         lang === 'ru'
-          ? `📋 <b>Группы для публикации</b> («${listing.title}»)\n\nОткройте чат и перешлите объявление из сообщения выше:\n\n${groupLines.join('\n')}`
-          : `📋 <b>Групи для публікації</b> («${listing.title}»)\n\nВідкрийте чат і перешліть оголошення з повідомлення вище:\n\n${groupLines.join('\n')}`;
+          ? `📋 <b>Группы для публикации</b> («${safeTitle}»)\n\nОткройте чат и перешлите объявление из сообщения выше:\n\n${groupLines.join('\n')}`
+          : `📋 <b>Групи для публікації</b> («${safeTitle}»)\n\nВідкрийте чат і перешліть оголошення з повідомлення вище:\n\n${groupLines.join('\n')}`;
 
       const okGroups = await sendTelegramMessage(telegramId, groupsHeader, {
         disable_web_page_preview: true,

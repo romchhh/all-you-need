@@ -27,7 +27,10 @@ import {
   parseOptionalInt,
 } from '@/lib/listings/catalogFilters';
 import { appendListingTextSearch, listingMatchesSearchQuery } from '@/lib/listings/searchVariants';
-import { sendListingAutoRenewedNotification } from '@/lib/telegram/telegramNotifications';
+import {
+  sendListingAutoRenewedNotification,
+  sendListingExpiredNotification,
+} from '@/lib/telegram/telegramNotifications';
 
 // force-dynamic: Next route cache off; каталог прискорюємо in-memory bazaarCatalogServerCache
 export const dynamic = 'force-dynamic';
@@ -373,6 +376,19 @@ export async function GET(request: NextRequest) {
             await executeInClause(
               `UPDATE Listing SET status = 'expired', updatedAt = datetime('now') WHERE id IN (?)`,
               userExpiredIds
+            );
+            const expiredIdSet = new Set(userExpiredIds);
+            await Promise.allSettled(
+              dueListings
+                .filter((listing: any) => expiredIdSet.has(listing.id))
+                .map(async (listing: any) => {
+                  if (!listing.sellerTelegramId) return;
+                  await sendListingExpiredNotification(
+                    listing.sellerTelegramId,
+                    listing.title,
+                    listing.id
+                  );
+                })
             );
           }
         } catch (e) {

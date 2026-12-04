@@ -19,6 +19,33 @@ type TgLike = {
   enableVerticalSwipes?: () => void;
 };
 
+/**
+ * Відкриття з inline-кнопки (сповіщення підписки) лишає Mini App не в fullscreen:
+ * WebView уже під шапкою Telegram, а env(safe-area-inset-top) + pt-9 зсувають лого і фото вниз.
+ * У fullscreen лишаємо звичайні відступи.
+ */
+export function syncTelegramHeaderInsets(tg?: TgLike | null): void {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  if (!tg || !isTelegramMobileClient(tg)) {
+    delete root.dataset.tgMobile;
+    delete root.dataset.tgFullscreen;
+    root.style.removeProperty('--app-safe-top');
+    root.style.removeProperty('--app-header-extra-top');
+    return;
+  }
+  root.dataset.tgMobile = '1';
+  if (tg.isFullscreen) {
+    root.dataset.tgFullscreen = '1';
+    root.style.removeProperty('--app-safe-top');
+    root.style.removeProperty('--app-header-extra-top');
+    return;
+  }
+  delete root.dataset.tgFullscreen;
+  root.style.setProperty('--app-safe-top', '0px');
+  root.style.setProperty('--app-header-extra-top', '0.35rem');
+}
+
 /** Чи це мобільний клієнт Telegram (єдиний випадок для fullscreen). */
 export function isTelegramMobileClient(tg?: TgLike | null): boolean {
   const platform = (tg?.platform || '').toLowerCase().trim();
@@ -73,10 +100,12 @@ export function ensureTelegramViewportFullscreen(): void {
     // Комп / веб: ніколи не expand і не requestFullscreen
     if (!isTelegramMobileClient(tg)) {
       exitDesktopFullscreen(tg);
+      syncTelegramHeaderInsets(tg);
       return;
     }
 
     tg.expand?.();
+    syncTelegramHeaderInsets(tg);
 
     // Зменшує конфлікт жестів зі згортанням шита (Bot API 7.7+)
     if (typeof tg.disableVerticalSwipes === 'function') {

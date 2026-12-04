@@ -258,11 +258,18 @@ export const ProfileListingCard = ({
           </div>
         )}
         
-        {/* Бейдж "Деактивовано" - у верхньому лівому куті картки */}
-        {isDeactivated && !isPendingModeration && !isRejected && (
+        {/* Бейдж "Деактивовано" / "Прострочено" */}
+        {isDeactivated && !isExpired && !isPendingModeration && !isRejected && !isSold && (
           <div className="absolute top-3 left-3 z-10">
             <div className="px-3 py-1.5 bg-orange-600/90 text-white text-xs font-bold rounded-full shadow-lg border border-orange-400">
               {t('sales.deactivated')}
+            </div>
+          </div>
+        )}
+        {isExpired && !isPendingModeration && !isRejected && !isSold && (
+          <div className="absolute top-3 left-3 z-10">
+            <div className="px-3 py-1.5 bg-orange-600/90 text-white text-xs font-bold rounded-full shadow-lg border border-orange-400">
+              {t('sales.expired')}
             </div>
           </div>
         )}
@@ -417,7 +424,9 @@ export const ProfileListingCard = ({
                   isLight ? 'text-[#3F5331]' : 'text-[#C8E6A0]'
                 }`}
               >
-                {t('businessProfile.owner.listingSourceBusiness')}
+                {listing.profileType === 'business'
+                  ? t('businessProfile.owner.listingSourceBusiness')
+                  : t('businessProfile.owner.listingSourcePersonal')}
               </p>
             )}
             <div className={`font-bold mt-1 min-w-0 ${

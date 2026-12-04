@@ -151,7 +151,10 @@ def clean_channel_post_text(text: str, channel: str) -> str:
 
     pattern = CHANNELS_STRIP_TRAILING_LINK.get(username)
     if pattern:
-        text = pattern.sub("", text).rstrip()
+        prev = None
+        while prev != text:
+            prev = text
+            text = pattern.sub("", text).rstrip()
     return text
 
 

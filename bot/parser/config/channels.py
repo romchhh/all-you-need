@@ -82,12 +82,14 @@ SERVICE_CHANNELS: frozenset[str] = BEAUTY_SERVICE_CHANNELS | SERVICE_ONLY_CHANNE
 
 CHANNELS_STRIP_TRAILING_LINK: dict[str, re.Pattern] = {
     normalize_channel_key(g.key): re.compile(
-        rf"(?:\n\s*|\s+)"
+        rf"(?:^|\n)\s*"
+        rf"(?:[^\n]{{0,60}}?)?"
         rf"(?:"
-        rf"https?://(?:www\.)?t\.me/{re.escape(g.key)}"
-        rf"|(?:www\.)?t\.me/{re.escape(g.key)}"
+        rf"https?://(?:www\.)?t\.me/{re.escape(g.key)}(?:/\d+)?"
+        rf"|(?:www\.)?t\.me/{re.escape(g.key)}(?:/\d+)?"
         rf"|@{re.escape(g.key)}"
-        rf")\s*$",
+        rf")"
+        rf"[^\n]*\s*$",
         re.IGNORECASE,
     )
     for g in enabled_groups()

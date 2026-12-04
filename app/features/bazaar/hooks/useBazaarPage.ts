@@ -451,6 +451,7 @@ export function useBazaarPage() {
   }, [viewerTelegramId]);
 
   const feedMode = bazaarTabState.feedMode === 'new' ? 'new' : 'forYou';
+  const previousFeedModeRef = useRef(feedMode);
   const isHomeFeedContext =
     !bazaarTabState.selectedCategory &&
     !bazaarTabState.selectedSubcategory &&
@@ -873,6 +874,7 @@ export function useBazaarPage() {
     if (forceListingsReloadRef.current) {
       forceListingsReloadRef.current = false;
       previousFilterKey.current = key;
+      previousFeedModeRef.current = feedMode;
       if (typeof window !== 'undefined') {
         invalidateCache(BAZAAR_LISTINGS_CACHE_KEY);
       }
@@ -892,7 +894,18 @@ export function useBazaarPage() {
     if (typeof window !== 'undefined') {
       invalidateCache(BAZAAR_LISTINGS_CACHE_KEY);
     }
+    const feedChanged = previousFeedModeRef.current !== feedMode;
+    previousFeedModeRef.current = feedMode;
     setListingsOffset(0);
+    if (feedChanged) {
+      listingsCountRef.current = 0;
+      setListings([]);
+      setHasMore(false);
+      setInitialLoading(true);
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      }
+    }
     fetchListings(true);
   }, [
     filterKey,
@@ -907,6 +920,7 @@ export function useBazaarPage() {
     bazaarTabState.selectedCurrency,
     debouncedSearchQuery,
     fetchListings,
+    feedMode,
   ]);
 
   // Функція для оновлення даних (pull-to-refresh)
