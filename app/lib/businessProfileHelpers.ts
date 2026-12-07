@@ -812,14 +812,36 @@ export type BusinessPromotionPricing =
       discountPercent: number | null;
     };
 
-/** Ціна просування з урахуванням Business-кредитів або знижки тарифу. */
+/** Ціна просування з урахуванням Business-кредитів або знижки тарифу.
+ * Знижка/кредити лише для оголошень Business-профілю, не для особистих. */
 export async function resolveBusinessPromotionPricing(
   userId: number,
-  promotionType: 'highlighted' | 'top_category' | 'vip'
+  promotionType: 'highlighted' | 'top_category' | 'vip',
+  options?: {
+    listingId?: number | null;
+    /** Коли оголошення ще не створене (флоу публікації). */
+    listingProfileType?: 'personal' | 'business' | null;
+  }
 ): Promise<BusinessPromotionPricing | null> {
   const { PROMOTION_PRICES } = await import('@/lib/payments/paymentConstants');
   const basePrice = PROMOTION_PRICES[promotionType]?.price;
   if (basePrice == null) return null;
+
+  let isBusinessListing = false;
+  const listingId = options?.listingId;
+  if (listingId != null && Number.isFinite(listingId) && listingId > 0) {
+    const rows = (await prisma.$queryRawUnsafe(
+      `SELECT COALESCE(profileType, 'personal') as profileType
+       FROM Listing WHERE id = ? AND userId = ? LIMIT 1`,
+      listingId,
+      userId
+    )) as Array<{ profileType: string }>;
+    isBusinessListing = rows[0]?.profileType === 'business';
+  } else if (options?.listingProfileType === 'business') {
+    isBusinessListing = true;
+  }
+
+  if (!isBusinessListing) return null;
 
   await expireBusinessProfileIfNeeded(userId);
   const profile = await prisma.businessProfile.findUnique({ where: { userId } });

@@ -748,6 +748,12 @@ export default function CreateListingFlow({ isOpen, onClose, tg, telegramId, onS
           }}
           onSelectPromotion={handlePromotionSelect}
           listingId={null}
+          listingProfileType={
+            pendingListingData?.profileType === 'business' ||
+            pendingListingDataRef.current?.profileType === 'business'
+              ? 'business'
+              : 'personal'
+          }
           telegramId={getTelegramId() || undefined}
         />
       )}
@@ -759,6 +765,12 @@ export default function CreateListingFlow({ isOpen, onClose, tg, telegramId, onS
           onConfirm={handlePaymentConfirm}
           packageType={selectedPackageType}
           promotionType={selectedPromotionType}
+          listingProfileType={
+            pendingListingData?.profileType === 'business' ||
+            pendingListingDataRef.current?.profileType === 'business'
+              ? 'business'
+              : 'personal'
+          }
           userBalance={userBalance}
           telegramId={getTelegramId() || undefined}
           tg={tg}

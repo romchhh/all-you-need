@@ -67,6 +67,10 @@ export const stickySubheaderFrostClass = (isLight: boolean) =>
 export const OVERLAY_BACK_BUTTON_TOP_CLASS =
   'max-lg:top-[calc(var(--app-safe-top)+var(--app-header-extra-top)+2.25rem+0.625rem+1.25rem)] lg:top-[calc(max(env(safe-area-inset-top,0px),2px)+0.5rem+2.25rem+0.625rem+1.25rem)]';
 
+/** Кнопка «Назад» на окремих сторінках (підписки, FAQ…) — на одній лінії з логотипом. */
+export const PAGE_BACK_BUTTON_TOP_CLASS =
+  'max-lg:top-[calc(var(--app-safe-top)+var(--app-header-extra-top))] lg:top-[calc(max(env(safe-area-inset-top,0px),2px)+0.5rem)]';
+
 /** Напівпрозорий стиль круглої кнопки «Назад» (як на сторінці товару). */
 export const overlayHeaderActionClass = (isLight: boolean) =>
   isLight

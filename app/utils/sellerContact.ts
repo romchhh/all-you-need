@@ -11,34 +11,40 @@ export function resolveSellerContactLang(lang: string | undefined): SellerContac
 }
 
 export type BuildSellerContactMessageOptions = {
-  /**
-   * @deprecated Не додавати довгі URL фото в текст для ?text= —
-   * Telegram відкриває чат без повідомлення. Фото передавайте в share `url`.
-   */
+  /** Абсолютний URL першого фото оголошення (якщо є). */
   imageUrl?: string | null;
 };
 
-/** Компактна заготовка «Написати продавцю» (коротка — щоб ?text= не відвалився). */
+/** Заготовка «Написати продавцю» у форматі маркетплейсу. */
 export function buildSellerContactMessage(
   listingTitle: string,
   listingUrl: string,
   lang: SellerContactLang = 'ru',
-  _options?: BuildSellerContactMessageOptions,
+  options?: BuildSellerContactMessageOptions,
 ): string {
   const titleRaw = listingTitle.trim() || (lang === 'uk' ? 'Оголошення' : 'Объявление');
-  const title = titleRaw.length > 100 ? `${titleRaw.slice(0, 97)}…` : titleRaw;
+  const title = titleRaw.length > 120 ? `${titleRaw.slice(0, 117)}…` : titleRaw;
   const link = listingUrl.trim();
+  const imageUrl = String(options?.imageUrl || '').trim();
 
   const lines: string[] =
     lang === 'uk'
-      ? ['Вітаю!', `Знайшов(ла) ваше оголошення: ${title}`]
-      : ['Здравствуйте!', `Нашел(а) ваше объявление: ${title}`];
+      ? ['Вітаю!', 'Знайшов(ла) ваше оголошення:', title]
+      : ['Здравствуйте!', 'Нашел(а) ваше объявление:', title];
 
-  if (link) {
-    lines.push(link);
+  if (imageUrl) {
+    lines.push('', imageUrl);
   }
 
-  lines.push(lang === 'uk' ? 'Пропозиція ще актуальна?' : 'Предложение ещё актуально?');
+  if (link) {
+    lines.push(
+      '',
+      lang === 'uk' ? 'Відкрити в маркетплейсі' : 'Открыть в маркетплейс',
+      link
+    );
+  }
+
+  lines.push('', lang === 'uk' ? 'Пропозиція ще актуальна?' : 'Предложение ещё актуально?');
 
   return lines.join('\n');
 }

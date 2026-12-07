@@ -21,6 +21,8 @@ interface PaymentSummaryModalProps {
   packageType?: string | null;
   promotionType?: string | null;
   businessPlan?: 'business' | 'business_pro' | null;
+  listingId?: number | null;
+  listingProfileType?: 'personal' | 'business' | null;
   userBalance?: number;
   telegramId?: string | null;
   tg: TelegramWebApp | null;
@@ -65,6 +67,8 @@ export const PaymentSummaryModal = ({
   packageType,
   promotionType,
   businessPlan,
+  listingId = null,
+  listingProfileType = null,
   userBalance = 0,
   telegramId: telegramIdProp,
   tg,
@@ -161,6 +165,10 @@ export const PaymentSummaryModal = ({
       telegramId: paymentTelegramId,
       promotionType,
     });
+    if (listingId != null) params.set('listingId', String(listingId));
+    if (listingProfileType === 'business' || listingProfileType === 'personal') {
+      params.set('profileType', listingProfileType);
+    }
     fetch(`/api/listings/promotions?${params}`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
@@ -177,7 +185,7 @@ export const PaymentSummaryModal = ({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, promotionType, paymentTelegramId]);
+  }, [isOpen, promotionType, paymentTelegramId, listingId, listingProfileType]);
 
   useEffect(() => {
     if (!isOpen || balanceLoading) return;

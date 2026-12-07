@@ -26,7 +26,9 @@ export type ListingDraft = {
 
 const STORAGE_PREFIX = 'ayn-listing-drafts:v1:';
 const MAX_DRAFTS = 20;
-const MAX_IMAGE_CHARS = 400_000;
+/** Після стиснення; ~180–250 KB JPEG у base64. */
+const MAX_IMAGE_CHARS = 350_000;
+const DRAFT_IMAGE_MAX_EDGE = 960;
 const memoryDrafts = new Map<string, ListingDraft[]>();
 
 function storageKey(ownerKey: string) {
@@ -60,17 +62,47 @@ function readAll(ownerKey: string): ListingDraft[] {
 function writeAll(ownerKey: string, drafts: ListingDraft[]) {
   memoryDrafts.set(ownerKey, drafts);
   if (!canStore()) return;
-  const payload = JSON.stringify(drafts);
+
+  const tryWrite = (rows: ListingDraft[]) => {
+    localStorage.setItem(storageKey(ownerKey), JSON.stringify(rows));
+  };
+
   try {
-    localStorage.setItem(storageKey(ownerKey), payload);
+    tryWrite(drafts);
+    return;
   } catch {
-    const slim = drafts.map((draft) => ({ ...draft, images: [] as ListingDraftImage[] }));
-    memoryDrafts.set(ownerKey, slim);
-    try {
-      localStorage.setItem(storageKey(ownerKey), JSON.stringify(slim));
-    } catch {
-      /* лишається в пам'яті сесії */
-    }
+    /* quota — зменшуємо фото, повний знімок лишається в memoryDrafts */
+  }
+
+  const slimmed = drafts.map((draft, index) => ({
+    ...draft,
+    images: index === 0 ? draft.images.slice(0, 3) : draft.images.slice(0, 1),
+  }));
+  try {
+    tryWrite(slimmed);
+    memoryDrafts.set(ownerKey, slimmed);
+    return;
+  } catch {
+    /* ще менше */
+  }
+
+  const thumbsOnly = drafts.map((draft) => ({
+    ...draft,
+    images: draft.images.slice(0, 1),
+  }));
+  try {
+    tryWrite(thumbsOnly);
+    memoryDrafts.set(ownerKey, thumbsOnly);
+    return;
+  } catch {
+    /* без фото — лише текст чернетки */
+  }
+
+  const textOnly = drafts.map((draft) => ({ ...draft, images: [] as ListingDraftImage[] }));
+  try {
+    tryWrite(textOnly);
+  } catch {
+    /* лишається в пам'яті сесії з фото */
   }
 }
 
@@ -122,15 +154,79 @@ export function filesFromListingDraft(draft: ListingDraft | null | undefined): {
   return { previews, files };
 }
 
-function trimImages(images: ListingDraftImage[]): ListingDraftImage[] {
+function loadImageFromDataUrl(dataUrl: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('draft_image_load_failed'));
+    img.src = dataUrl;
+  });
+}
+
+/** Стискає фото чернетки, щоб воно вміщалось у localStorage (не відкидає великі файли). */
+async function shrinkDataUrlForDraft(dataUrl: string): Promise<string | null> {
+  if (!dataUrl?.startsWith('data:')) return null;
+  if (dataUrl.length <= MAX_IMAGE_CHARS) return dataUrl;
+  if (typeof document === 'undefined') return null;
+
+  try {
+    const img = await loadImageFromDataUrl(dataUrl);
+    let width = img.width || 1;
+    let height = img.height || 1;
+    const maxEdge = DRAFT_IMAGE_MAX_EDGE;
+    if (width > maxEdge || height > maxEdge) {
+      if (width > height) {
+        height = Math.round((height / width) * maxEdge);
+        width = maxEdge;
+      } else {
+        width = Math.round((width / height) * maxEdge);
+        height = maxEdge;
+      }
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, width);
+    canvas.height = Math.max(1, height);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+    let quality = 0.72;
+    let next = canvas.toDataURL('image/jpeg', quality);
+    while (next.length > MAX_IMAGE_CHARS && quality > 0.35) {
+      quality -= 0.1;
+      next = canvas.toDataURL('image/jpeg', quality);
+    }
+
+    if (next.length > MAX_IMAGE_CHARS) {
+      const scale = Math.sqrt(MAX_IMAGE_CHARS / next.length) * 0.92;
+      canvas.width = Math.max(1, Math.round(canvas.width * scale));
+      canvas.height = Math.max(1, Math.round(canvas.height * scale));
+      const resizedCtx = canvas.getContext('2d');
+      if (!resizedCtx) return next || null;
+      resizedCtx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      next = canvas.toDataURL('image/jpeg', 0.5);
+    }
+
+    return next || null;
+  } catch {
+    return null;
+  }
+}
+
+async function prepareDraftImages(images: ListingDraftImage[]): Promise<ListingDraftImage[]> {
   const out: ListingDraftImage[] = [];
   for (const image of images) {
     if (!image?.dataUrl?.startsWith('data:')) continue;
-    if (image.dataUrl.length > MAX_IMAGE_CHARS) continue;
+    const dataUrl =
+      image.dataUrl.length <= MAX_IMAGE_CHARS
+        ? image.dataUrl
+        : (await shrinkDataUrlForDraft(image.dataUrl)) || '';
+    if (!dataUrl) continue;
     out.push({
       name: image.name || `photo-${out.length + 1}.jpg`,
-      type: image.type || 'image/jpeg',
-      dataUrl: image.dataUrl,
+      type: 'image/jpeg',
+      dataUrl,
     });
     if (out.length >= 10) break;
   }
@@ -145,7 +241,7 @@ export async function saveListingDraft(ownerKey: string, draft: ListingDraft): P
   if (!ownerKey) return;
   const record: ListingDraft = {
     ...draft,
-    images: trimImages(draft.images),
+    images: await prepareDraftImages(draft.images),
   };
   const existing = readAll(ownerKey).filter((row) => row.id !== record.id);
   const next = [record, ...existing]

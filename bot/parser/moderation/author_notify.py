@@ -37,8 +37,7 @@ NOTIFY_AUTHOR_GOODS_NEW_RU = (
     "Публикуйте свои товары на TradeGround и находите новых покупателей "
     "по всей Германии.\n\n"
     '➕ <a href="{create_url}">Разместить объявление</a>\n\n'
-    "Если хотите изменить или удалить объявление — просто напишите нам.\n\n"
-    "{preview_url}"
+    "Если хотите изменить или удалить объявление — просто напишите нам."
 )
 
 NOTIFY_AUTHOR_SERVICES_NEW_RU = (
@@ -52,8 +51,7 @@ NOTIFY_AUTHOR_SERVICES_NEW_RU = (
     "профессиональную страницу с вашими услугами, контактами, портфолио "
     "и отзывами.\n\n"
     '🚀 <a href="{business_url}">Создать Business-профиль бесплатно</a>\n\n'
-    "Если хотите изменить или удалить объявление — просто напишите нам.\n\n"
-    "{preview_url}"
+    "Если хотите изменить или удалить объявление — просто напишите нам."
 )
 
 # ── Вже зареєстровані ─────────────────────────────────────────────────
@@ -66,8 +64,7 @@ NOTIFY_AUTHOR_GOODS_KNOWN_RU = (
     "✨ Размещайте объявления бесплатно!\n\n"
     "Публикуйте свои товары и находите новых покупателей по всей Германии.\n\n"
     '➕ <a href="{create_url}">Разместить объявление</a>\n\n'
-    "Если хотите изменить или удалить объявление — просто напишите нам.\n\n"
-    "{preview_url}"
+    "Если хотите изменить или удалить объявление — просто напишите нам."
 )
 
 NOTIFY_AUTHOR_SERVICES_KNOWN_RU = (
@@ -79,8 +76,7 @@ NOTIFY_AUTHOR_SERVICES_KNOWN_RU = (
     "Размещайте услуги бесплатно или создайте Business-профиль с портфолио, "
     "контактами и отзывами.\n\n"
     '🚀 <a href="{business_url}">Создать Business-профиль бесплатно</a>\n\n'
-    "Если хотите изменить или удалить объявление — просто напишите нам.\n\n"
-    "{preview_url}"
+    "Если хотите изменить или удалить объявление — просто напишите нам."
 )
 
 NOTIFY_AUTHOR_CHANNEL_TEXT_RU = (
@@ -251,10 +247,6 @@ def _build_notify_text(
         channel_url=channel_url,
         include_channel=bool(services_marketplace and channel_url),
     )
-    preview_url = html.escape(
-        author_notify_listing_preview_url(listing_id, lang="ru"),
-        quote=False,
-    )
     known = author_is_registered_user(item)
 
     if services_marketplace:
@@ -271,7 +263,6 @@ def _build_notify_text(
             title=title,
             open_links=open_links,
             business_url=business_url,
-            preview_url=preview_url,
         )
 
     create_url = html.escape(
@@ -283,7 +274,6 @@ def _build_notify_text(
         title=title,
         open_links=open_links,
         create_url=create_url,
-        preview_url=preview_url,
     )
 
 

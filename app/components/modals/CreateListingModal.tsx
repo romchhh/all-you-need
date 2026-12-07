@@ -25,7 +25,6 @@ import {
 } from '@/features/listing-form/lib/constants';
 import { useListingImageUpload } from '@/features/listing-form/hooks/useListingImageUpload';
 import { ListingFormPhotoGrid } from '@/features/listing-form/components/ListingFormPhotoGrid';
-import { BusinessBetaBadge } from '@/components/business/BusinessBetaBadge';
 import {
   filesFromListingDraft,
   type ListingDraft,
@@ -720,8 +719,10 @@ export const CreateListingModal = ({
           style={{ paddingBottom: 'calc(8rem + env(safe-area-inset-bottom, 0px))' }}
         >
           {/* Заголовок */}
-          <div className="flex items-center justify-center px-4 pb-2 max-lg:pb-3">
-            <h2 className={`text-xl font-bold ${ac.pageHeading}`}>{t('createListing.title')}</h2>
+          <div className="pb-1">
+            <h2 className={`text-lg font-bold leading-tight ${ac.pageHeading}`}>
+              {t('createListing.title')}
+            </h2>
           </div>
           {isBusinessActive && (
             <div
@@ -787,7 +788,6 @@ export const CreateListingModal = ({
                 >
                   <Briefcase size={14} className="shrink-0" />
                   <span>{t('createListing.publishAs.business')}</span>
-                  <BusinessBetaBadge />
                 </button>
               </div>
             </div>

@@ -506,6 +506,7 @@ export default function ReactivateListingFlow({ isOpen, onClose, listingId, tg, 
         <PaymentSummaryModal
           isOpen={true}
           onClose={onClose}
+          listingId={listingId}
           onConfirm={handlePaymentConfirm}
           packageType={selectedPackageType}
           promotionType={selectedPromotionType}

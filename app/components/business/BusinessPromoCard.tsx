@@ -4,7 +4,6 @@ import { ChevronRight } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { getAppearanceClasses } from '@/utils/appearanceClasses';
-import { BusinessBetaBadge } from '@/components/business/BusinessBetaBadge';
 import { BusinessBrandIcon } from '@/components/business/BusinessBrandIcon';
 
 interface BusinessPromoCardProps {
@@ -39,7 +38,6 @@ export function BusinessPromoCard({ onCreate, variant = 'create' }: BusinessProm
                 ? t('businessProfile.draft.title')
                 : t('businessProfile.promo.title')}
             </p>
-            <BusinessBetaBadge />
           </div>
           <p className={`truncate text-xs ${ac.mutedText}`}>
             {variant === 'continue'

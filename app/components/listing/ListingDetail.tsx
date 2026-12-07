@@ -343,8 +343,9 @@ export const ListingDetail = ({
       },
     });
 
-    // Без довгого URL фото в ?text= — інакше Telegram відкриває чат з порожнім полем
-    const message = buildSellerContactMessage(listing.title, listingUrl, contactLang);
+    const message = buildSellerContactMessage(listing.title, listingUrl, contactLang, {
+      imageUrl: telegramShareImageUrl || undefined,
+    });
     const result =
       action.kind === 'telegram_dm'
         ? openSellerTelegramChat(action.username, message, tg ?? undefined)
@@ -362,6 +363,7 @@ export const ListingDetail = ({
     profile?.telegramId,
     showToast,
     t,
+    telegramShareImageUrl,
   ]);
 
   const contactUsernameForDisplay = useMemo(
@@ -1623,6 +1625,7 @@ export const ListingDetail = ({
           isOpen={showPromotionModal}
           onClose={() => setShowPromotionModal(false)}
           listingId={listing.id}
+          listingProfileType={listing.profileType === 'business' ? 'business' : 'personal'}
           currentPromotion={listing.promotionEnds && new Date(listing.promotionEnds) > new Date() ? listing.promotionType : null}
           promotionEnds={listing.promotionEnds && new Date(listing.promotionEnds) > new Date() ? listing.promotionEnds : null}
           telegramId={String(currentUser?.id || profile?.telegramId || '')}
@@ -1653,6 +1656,8 @@ export const ListingDetail = ({
           }}
           onConfirm={handlePaymentConfirm}
           promotionType={selectedPromotionType}
+          listingId={listing.id}
+          listingProfileType={listing.profileType === 'business' ? 'business' : 'personal'}
           userBalance={userBalance}
           telegramId={String(currentUser?.id || profile?.telegramId || '')}
           tg={tg}

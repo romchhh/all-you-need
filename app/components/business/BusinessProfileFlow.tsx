@@ -40,7 +40,6 @@ import {
 } from '@/lib/businessProfileSettings';
 import { Listing } from '@/types';
 import { getResolvedImageUrl, compressImageOnClient } from '@/utils/imageUtils';
-import { BusinessBetaBadge } from '@/components/business/BusinessBetaBadge';
 import { BusinessBrandIcon } from '@/components/business/BusinessBrandIcon';
 import {
   BusinessPortfolioEditor,
@@ -1199,7 +1198,6 @@ export default function BusinessProfileFlow({
             <span className="flex items-center gap-1.5 font-semibold text-sm">
               <BusinessBrandIcon size={20} className={accentIcon} />
               <span>{flowHeaderTitle}</span>
-              <BusinessBetaBadge />
             </span>
             <div className="w-10" />
           </div>

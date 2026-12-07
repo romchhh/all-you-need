@@ -5,17 +5,43 @@ import {
 } from '@/utils/sellerContact';
 
 describe('buildSellerContactMessage', () => {
-  it('keeps a compact message without stuffing image urls into text', () => {
+  it('formats marketplace contact message with photo and deep link', () => {
+    const message = buildSellerContactMessage(
+      'Электросамокат 0,35 kW, колеса 10"',
+      'https://t.me/TradeGroundBot?startapp=listing_37111',
+      'ru',
+      {
+        imageUrl:
+          'https://tradegrnd.com/api/images/listings/originals/pi206523_8f2f23798c3d_0.jpg',
+      }
+    );
+
+    expect(message).toBe(
+      [
+        'Здравствуйте!',
+        'Нашел(а) ваше объявление:',
+        'Электросамокат 0,35 kW, колеса 10"',
+        '',
+        'https://tradegrnd.com/api/images/listings/originals/pi206523_8f2f23798c3d_0.jpg',
+        '',
+        'Открыть в маркетплейс',
+        'https://t.me/TradeGroundBot?startapp=listing_37111',
+        '',
+        'Предложение ещё актуально?',
+      ].join('\n')
+    );
+  });
+
+  it('keeps ukrainian wording', () => {
     const message = buildSellerContactMessage(
       'BMW 3 F30',
       'https://t.me/TradeGroundBot?startapp=listing_1',
-      'ru',
-      { imageUrl: `https://cdn.example.com/${'x'.repeat(800)}.jpg` }
+      'uk'
     );
-    expect(message).toContain('BMW 3 F30');
-    expect(message).toContain('startapp=listing_1');
-    expect(message).not.toContain('cdn.example.com');
-    expect(message).toContain('Предложение ещё актуально?');
+    expect(message).toContain('Вітаю!');
+    expect(message).toContain('Знайшов(ла) ваше оголошення:');
+    expect(message).toContain('Відкрити в маркетплейсі');
+    expect(message).toContain('Пропозиція ще актуальна?');
   });
 });
 
@@ -25,7 +51,8 @@ describe('buildSellerTelegramLink', () => {
     const message = buildSellerContactMessage(
       longTitle,
       'https://t.me/TradeGroundBot?startapp=listing_99',
-      'ru'
+      'ru',
+      { imageUrl: `https://tradegrnd.com/api/images/${'x'.repeat(200)}.jpg` }
     );
     const link = buildSellerTelegramLink('seller_user', message);
     expect(link.startsWith('https://t.me/seller_user?text=')).toBe(true);

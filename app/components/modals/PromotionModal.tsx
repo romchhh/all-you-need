@@ -29,6 +29,8 @@ interface PromotionModalProps {
   onClose: () => void;
   onSelectPromotion: (promotionType: string | null, paymentMethod?: 'balance' | 'direct') => void;
   listingId?: number | null;
+  /** personal — без Business-знижки; business — з тарифом. */
+  listingProfileType?: 'personal' | 'business' | null;
   telegramId?: string;
   // Опціональні пропси для сумісності (не використовуються, але дозволяють передавати)
   currentPromotion?: string | null;
@@ -47,6 +49,7 @@ export default function PromotionModal({
   onClose,
   onSelectPromotion,
   listingId,
+  listingProfileType = null,
   telegramId,
   currentPromotion,
   promotionEnds,
@@ -89,7 +92,7 @@ export default function PromotionModal({
     }
   }, [isOpen, listingId, currentPromotion, promotionEnds]);
 
-  // Business-знижка / кредити — котирування для кожної картки
+  // Business-знижка / кредити — лише для оголошень Business-профілю
   useEffect(() => {
     if (!isOpen || !telegramId) {
       setQuotesByType({});
@@ -103,6 +106,10 @@ export default function PromotionModal({
           telegramId: String(telegramId),
           promotionType: promo.type,
         });
+        if (listingId != null) params.set('listingId', String(listingId));
+        if (listingProfileType === 'business' || listingProfileType === 'personal') {
+          params.set('profileType', listingProfileType);
+        }
         const res = await fetch(`/api/listings/promotions?${params}`);
         if (!res.ok) return [promo.type, null] as const;
         const data = await res.json();
@@ -123,7 +130,7 @@ export default function PromotionModal({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, telegramId]);
+  }, [isOpen, telegramId, listingId, listingProfileType]);
 
   const businessDiscountPercent = useMemo(() => {
     for (const quote of Object.values(quotesByType)) {

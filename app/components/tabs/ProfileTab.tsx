@@ -1946,6 +1946,9 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
             setPromotionOpenSource(null);
           }}
           listingId={selectedListingForPromotion.id}
+          listingProfileType={
+            selectedListingForPromotion.profileType === 'business' ? 'business' : 'personal'
+          }
           currentPromotion={selectedListingForPromotion.promotionEnds && new Date(selectedListingForPromotion.promotionEnds) > new Date() ? selectedListingForPromotion.promotionType : null}
           promotionEnds={selectedListingForPromotion.promotionEnds && new Date(selectedListingForPromotion.promotionEnds) > new Date() ? selectedListingForPromotion.promotionEnds : null}
           telegramId={profile?.telegramId}
@@ -1976,6 +1979,10 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
           }}
           onConfirm={handlePaymentConfirm}
           promotionType={selectedPromotionType}
+          listingId={selectedListingForPromotion.id}
+          listingProfileType={
+            selectedListingForPromotion.profileType === 'business' ? 'business' : 'personal'
+          }
           userBalance={userBalance}
           telegramId={String(profile?.telegramId || '')}
           tg={tg}

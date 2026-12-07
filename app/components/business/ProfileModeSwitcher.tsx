@@ -2,8 +2,6 @@
 
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useTheme } from '@/contexts/ThemeContext';
-import { BusinessBetaBadge } from '@/components/business/BusinessBetaBadge';
-
 export type ProfileViewMode = 'personal' | 'business';
 
 interface ProfileModeSwitcherProps {
@@ -46,7 +44,6 @@ export function ProfileModeSwitcher({ mode, onChange, hasBusinessProfile }: Prof
         onClick={() => onChange('business')}
       >
         <span>{t('businessProfile.switcher.business')}</span>
-        <BusinessBetaBadge />
       </button>
     </div>
   );

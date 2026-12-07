@@ -11,7 +11,7 @@ import { useTheme } from '@/contexts/ThemeContext';
 import { getAppearanceClasses } from '@/utils/appearanceClasses';
 import { AppHeader } from '@/components/layout/AppHeader';
 import {
-  OVERLAY_BACK_BUTTON_TOP_CLASS,
+  PAGE_BACK_BUTTON_TOP_CLASS,
   overlayHeaderActionClass,
 } from '@/components/layout/FixedLogoHeader';
 import { MySubscriptionsView } from '@/components/subscriptions/MySubscriptionsView';
@@ -238,7 +238,7 @@ export default function SubscriptionsPage() {
           tg?.HapticFeedback?.impactOccurred?.('light');
         }}
         aria-label={t('common.back') || 'Назад'}
-        className={`fixed left-4 z-[60] flex h-10 w-10 items-center justify-center rounded-full border transition-colors ${OVERLAY_BACK_BUTTON_TOP_CLASS} ${overlayHeaderActionClass(isLight)}`}
+        className={`fixed left-4 z-[60] flex h-10 w-10 items-center justify-center rounded-full border transition-colors ${PAGE_BACK_BUTTON_TOP_CLASS} ${overlayHeaderActionClass(isLight)}`}
       >
         <ArrowLeft size={20} />
       </button>

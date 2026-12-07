@@ -59,6 +59,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid listingId' }, { status: 400 });
     }
 
+    const listingProfileType =
+      body.profileType === 'business' || body.listingProfileType === 'business'
+        ? ('business' as const)
+        : body.profileType === 'personal' || body.listingProfileType === 'personal'
+          ? ('personal' as const)
+          : null;
+
+    const businessPricingOpts = {
+      listingId: parsedListingId ?? null,
+      listingProfileType,
+    };
+
     // Оплата з балансу
     if (paymentMethod === 'balance') {
       console.log('[Promotions API] Balance payment selected');
@@ -89,7 +101,8 @@ export async function POST(request: NextRequest) {
       if (promotionType === 'highlighted' || promotionType === 'top_category' || promotionType === 'vip') {
         const businessPricing = await resolveBusinessPromotionPricing(
           user.id,
-          promotionType as 'highlighted' | 'top_category' | 'vip'
+          promotionType as 'highlighted' | 'top_category' | 'vip',
+          businessPricingOpts
         );
         if (businessPricing?.kind === 'credit' && parsedListingId) {
           const consumed = await consumeBusinessPromotionCredit(user.id, businessPricing.creditType);
@@ -155,10 +168,13 @@ export async function POST(request: NextRequest) {
       if (promotionType === 'highlighted' || promotionType === 'top_category' || promotionType === 'vip') {
         const businessPricing = await resolveBusinessPromotionPricing(
           user.id,
-          promotionType as 'highlighted' | 'top_category' | 'vip'
+          promotionType as 'highlighted' | 'top_category' | 'vip',
+          businessPricingOpts
         );
         if (businessPricing?.kind === 'paid') {
           directAmount = businessPricing.price;
+        } else if (businessPricing?.kind === 'credit') {
+          directAmount = 0;
         }
       }
 
@@ -237,10 +253,26 @@ export async function GET(request: NextRequest) {
       if (!user) {
         return NextResponse.json({ error: 'User not found' }, { status: 404 });
       }
+      const quoteListingIdRaw = searchParams.get('listingId');
+      const quoteListingId =
+        quoteListingIdRaw != null && String(quoteListingIdRaw).trim() !== ''
+          ? parseInt(String(quoteListingIdRaw), 10)
+          : null;
+      const quoteProfileRaw = searchParams.get('profileType') || searchParams.get('listingProfileType');
+      const quoteProfileType =
+        quoteProfileRaw === 'business'
+          ? ('business' as const)
+          : quoteProfileRaw === 'personal'
+            ? ('personal' as const)
+            : null;
       const basePrice = PROMOTION_PRICES[promotionTypeRaw as PromotionType].price;
       const businessPricing = await resolveBusinessPromotionPricing(
         user.id,
-        promotionTypeRaw as 'highlighted' | 'top_category' | 'vip'
+        promotionTypeRaw as 'highlighted' | 'top_category' | 'vip',
+        {
+          listingId: Number.isFinite(quoteListingId as number) ? quoteListingId : null,
+          listingProfileType: quoteProfileType,
+        }
       );
       if (!businessPricing) {
         return NextResponse.json({
