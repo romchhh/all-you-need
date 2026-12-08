@@ -458,11 +458,13 @@ model PromotionPurchase {
   userId            Int
   listingId         Int?     // Якщо прив'язано до конкретного оголошення
   promotionType     String   // "highlighted", "top_category", "vip"
-  price             Float    // Ціна в EUR
+  price             Float    // Фактична сплачена ціна в EUR (0 для кредиту)
   duration          Int      @default(7) // Тривалість в днях
   paymentMethod     String   // "balance", "direct"
   status            String   @default("pending") // pending, paid, active, completed, refunded
   invoiceId         String?  // ID інвойсу від Monobank (для direct payment)
+  /** catalog | business_discount | business_credit — для блоку переносу в personal */
+  pricingSource     String   @default("catalog")
   startsAt          DateTime?
   endsAt            DateTime?
   createdAt         DateTime @default(now())
@@ -475,6 +477,7 @@ model PromotionPurchase {
   @@index([promotionType])
   @@index([createdAt])
   @@index([invoiceId])
+  @@index([pricingSource])
 }
 
 // Посилання (реферальні посилання)

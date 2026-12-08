@@ -11,6 +11,7 @@ import {
   resolveBusinessPromotionPricing,
   consumeBusinessPromotionCredit,
 } from '@/lib/businessProfileHelpers';
+import { pricingSourceFromBusinessQuote } from '@/lib/business/businessPersonalRules';
 import type { PromotionType } from '@/lib/payments/paymentConstants';
 import { createMonobankInvoice } from '@/lib/monobank';
 import { sqlDatetimeCompare } from '@/lib/dbSql';
@@ -97,6 +98,7 @@ export async function POST(request: NextRequest) {
 
       let effectivePrice: number = promotionInfo.price;
       let usedBusinessCredit = false;
+      let pricingSource = pricingSourceFromBusinessQuote(null);
 
       if (promotionType === 'highlighted' || promotionType === 'top_category' || promotionType === 'vip') {
         const businessPricing = await resolveBusinessPromotionPricing(
@@ -109,9 +111,14 @@ export async function POST(request: NextRequest) {
           if (consumed) {
             effectivePrice = 0;
             usedBusinessCredit = true;
+            pricingSource = pricingSourceFromBusinessQuote('credit');
           }
         } else if (businessPricing?.kind === 'paid') {
           effectivePrice = businessPricing.price;
+          pricingSource = pricingSourceFromBusinessQuote(
+            'paid',
+            Boolean(businessPricing.discounted)
+          );
         }
       }
 
@@ -134,7 +141,8 @@ export async function POST(request: NextRequest) {
           balance,
           promotionType as PromotionType,
           parsedListingId,
-          effectivePrice
+          effectivePrice,
+          pricingSource
         );
 
         console.log('[Promotions API] Balance payment successful');
@@ -165,6 +173,7 @@ export async function POST(request: NextRequest) {
       const promotionName = promotionNames[promotionType] || promotionType;
 
       let directAmount: number = promotionInfo.price;
+      let directPricingSource = pricingSourceFromBusinessQuote(null);
       if (promotionType === 'highlighted' || promotionType === 'top_category' || promotionType === 'vip') {
         const businessPricing = await resolveBusinessPromotionPricing(
           user.id,
@@ -173,8 +182,13 @@ export async function POST(request: NextRequest) {
         );
         if (businessPricing?.kind === 'paid') {
           directAmount = businessPricing.price;
+          directPricingSource = pricingSourceFromBusinessQuote(
+            'paid',
+            Boolean(businessPricing.discounted)
+          );
         } else if (businessPricing?.kind === 'credit') {
           directAmount = 0;
+          directPricingSource = pricingSourceFromBusinessQuote('credit');
         }
       }
 
@@ -200,7 +214,11 @@ export async function POST(request: NextRequest) {
           'direct',
           parsedListingId,
           'pending',
-          invoiceId
+          invoiceId,
+          {
+            price: directAmount,
+            pricingSource: directPricingSource,
+          }
         );
 
         // Не змінюємо статус оголошення - залишаємо як є

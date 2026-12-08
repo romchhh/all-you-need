@@ -14,6 +14,7 @@ import {
   Share2,
   Users,
   Bookmark,
+  ExternalLink,
 } from 'lucide-react';
 import { formatMemberCount } from '@/lib/share/formatMemberCount';
 import { Listing } from '@/types';
@@ -31,7 +32,11 @@ import { buildListingImageUrl, resolveListingCardImageUrl } from '@/lib/listings
 import { CachedListingImage } from '@/components/listing/CachedListingImage';
 import { getCurrencySymbol } from '@/utils/currency';
 import type { ShareChatItem } from '@/lib/share/shareChatQuery';
-import { formatCityFilterLabel } from '@/lib/city/cityNormalization';
+import {
+  foldCityKey,
+  formatCityFilterLabel,
+  listingCityKeyFromLocation,
+} from '@/lib/city/cityNormalization';
 import { getCategories } from '@/constants/categories';
 import {
   canUseShareMessage,
@@ -227,7 +232,7 @@ export function DistributeListingModal({
       setIncludeListingLink(true);
       setSelectedPhotoPath(listingPhotoPaths[0] || null);
       setGroupsTab('recommended');
-      setCategoryFilter('all');
+      setCategoryFilter(listing.category || 'all');
       setCityFilter('');
     }
     setShowAddChat(false);
@@ -337,13 +342,44 @@ export function DistributeListingModal({
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [chats, cityFilter]);
 
+  const listingCityFold = useMemo(() => {
+    const fromFilter =
+      cityFilter && cityFilter !== '__all__' ? foldCityKey(cityFilter) : '';
+    if (fromFilter) return fromFilter;
+    const fromListing = listingCityKeyFromLocation(listing.location || '');
+    return fromListing ? foldCityKey(fromListing) : '';
+  }, [cityFilter, listing.location]);
+
+  const listingCategoryId = useMemo(
+    () => String(listing.category || categoryFilter || '').trim(),
+    [listing.category, categoryFilter]
+  );
+
   const visibleChats = useMemo(() => {
     const list =
       groupsTab === 'mine'
         ? chats.filter((c) => c.isSaved || c.isCustom)
         : chats.filter((c) => !c.isCustom);
-    return [...list].sort((a, b) => (b.relevance || 0) - (a.relevance || 0));
-  }, [chats, groupsTab]);
+
+    const score = (c: ShareChatItem) => {
+      let s = Number(c.relevance) || 0;
+      const chatCity = c.cityKey ? foldCityKey(c.cityKey) : '';
+      if (listingCityFold && chatCity && chatCity === listingCityFold) s += 500;
+      if (
+        listingCategoryId &&
+        listingCategoryId !== 'all' &&
+        c.categorySlug &&
+        c.categorySlug === listingCategoryId
+      ) {
+        s += 200;
+      }
+      if (c.isSaved) s += 40;
+      s += Math.min(80, Math.log10((c.memberCount || 0) + 1) * 20);
+      return s;
+    };
+
+    return [...list].sort((a, b) => score(b) - score(a) || a.title.localeCompare(b.title));
+  }, [chats, groupsTab, listingCityFold, listingCategoryId]);
 
   const toggleListingLink = (on: boolean) => {
     setIncludeListingLink(on);
@@ -490,30 +526,40 @@ export function DistributeListingModal({
     }
   };
 
-  const openGroup = async (item: ShareChatItem) => {
+  /** Лише відкрити групу (вступ / перегляд) — без вікна пересилання. */
+  const openGroupOnly = async (item: ShareChatItem) => {
     if (!item.inviteLink) {
       showToast(t('distribute.noInviteLink'), 'error');
       return;
     }
     tg?.HapticFeedback?.impactOccurred('light');
+    const result = openShareGroupChat(item.inviteLink, '', tg);
+    if (result.mode === 'prefill') {
+      showToast(t('distribute.groupOpened'), 'success');
+      return;
+    }
+    showToast(t('distribute.groupOpened'), 'info');
+  };
 
-    // t.me/?text= не прикріплює фото. Нативне вікно Telegram відправляє фото і підпис.
+  /** Переслати оголошення: нативне вікно або бот + підказка обрати цю групу. */
+  const forwardToGroup = async (item: ShareChatItem) => {
+    if (!item.inviteLink) {
+      showToast(t('distribute.noInviteLink'), 'error');
+      return;
+    }
+    tg?.HapticFeedback?.impactOccurred('light');
+    showToast(t('distribute.pickGroupInShare', { name: item.title }), 'info');
+
     if (shareMessageReady) {
-      showToast(t('distribute.pickGroupInShare', { name: item.title }), 'info');
       await shareViaTelegramNative();
       return;
     }
 
     if (selectedPhotoPath) {
       await sendToBot();
+    } else {
+      await copyText();
     }
-    const result = openShareGroupChat(item.inviteLink, chatText, tg);
-    if (result.mode === 'prefill') {
-      showToast(t('distribute.openedWithText'), 'success');
-      return;
-    }
-    await copyText();
-    showToast(t('distribute.openedInviteCopied'), 'info');
   };
 
   const addCustomChat = async () => {
@@ -931,22 +977,12 @@ export function DistributeListingModal({
                     {visibleChats.map((chat) => {
                       const rowKey = chatRowKey(chat);
                       const saving = savingChatKey === rowKey;
+                      const btnCls = isLight
+                        ? 'border-gray-200 bg-white text-gray-800 hover:bg-gray-50'
+                        : 'border-white/15 bg-white/5 text-white hover:bg-white/10';
                       return (
-                        <li key={rowKey}>
-                          <div
-                            role="button"
-                            tabIndex={0}
-                            onClick={() => void openGroup(chat)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault();
-                                void openGroup(chat);
-                              }
-                            }}
-                            className={`flex items-center gap-3 p-3.5 cursor-pointer ${
-                              isLight ? 'hover:bg-white' : 'hover:bg-white/[0.06]'
-                            }`}
-                          >
+                        <li key={rowKey} className="p-3.5">
+                          <div className="flex items-start gap-3">
                             <ChatRowAvatar title={chat.title} avatarUrl={chat.avatarUrl} />
                             <div className="flex-1 min-w-0">
                               <div
@@ -957,7 +993,7 @@ export function DistributeListingModal({
                                 {chat.title}
                               </div>
                               <div
-                                className={`flex items-center gap-2 text-xs min-w-0 ${
+                                className={`flex items-center gap-2 text-xs min-w-0 mt-0.5 ${
                                   isLight ? 'text-gray-600' : 'text-white/70'
                                 }`}
                               >
@@ -971,36 +1007,56 @@ export function DistributeListingModal({
                                   {chat.subtitle || chat.cityKey || ''}
                                 </span>
                               </div>
+                              <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => void openGroupOnly(chat)}
+                                  className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold ${btnCls}`}
+                                >
+                                  <ExternalLink size={14} />
+                                  {t('distribute.openGroup')}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={sharingNative || sending}
+                                  onClick={() => void forwardToGroup(chat)}
+                                  className="inline-flex items-center gap-1.5 rounded-xl border border-transparent bg-[#C8E6A0] px-2.5 py-1.5 text-xs font-semibold text-[#1a1a1a] disabled:opacity-60"
+                                >
+                                  {sharingNative || sending ? (
+                                    <Loader2 size={14} className="animate-spin" />
+                                  ) : (
+                                    <Share2 size={14} />
+                                  )}
+                                  {t('distribute.forwardToGroup')}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={saving}
+                                  onClick={(e) => void toggleSaved(chat, e)}
+                                  className={`ml-auto p-2 rounded-full disabled:opacity-60 ${
+                                    chat.isSaved
+                                      ? isLight
+                                        ? 'text-gray-900'
+                                        : 'text-white'
+                                      : isLight
+                                        ? 'text-gray-400 hover:text-gray-700'
+                                        : 'text-white/40 hover:text-white/80'
+                                  }`}
+                                  aria-label={
+                                    chat.isSaved
+                                      ? t('distribute.unsaveChat')
+                                      : t('distribute.saveChat')
+                                  }
+                                  aria-pressed={chat.isSaved}
+                                >
+                                  <Bookmark
+                                    size={18}
+                                    fill={chat.isSaved ? 'currentColor' : 'none'}
+                                    strokeWidth={chat.isSaved ? 2.25 : 2}
+                                  />
+                                </button>
+                              </div>
                             </div>
-                            <button
-                              type="button"
-                              disabled={saving}
-                              onPointerDown={(e) => e.stopPropagation()}
-                              onMouseDown={(e) => e.stopPropagation()}
-                              onTouchStart={(e) => e.stopPropagation()}
-                              onClick={(e) => void toggleSaved(chat, e)}
-                              className={`p-2.5 rounded-full shrink-0 relative z-[2] disabled:opacity-60 ${
-                                chat.isSaved
-                                  ? isLight
-                                    ? 'text-gray-900'
-                                    : 'text-white'
-                                  : isLight
-                                    ? 'text-gray-400 hover:text-gray-700'
-                                    : 'text-white/40 hover:text-white/80'
-                              }`}
-                              aria-label={
-                                chat.isSaved
-                                  ? t('distribute.unsaveChat')
-                                  : t('distribute.saveChat')
-                              }
-                              aria-pressed={chat.isSaved}
-                            >
-                              <Bookmark
-                                size={18}
-                                fill={chat.isSaved ? 'currentColor' : 'none'}
-                                strokeWidth={chat.isSaved ? 2.25 : 2}
-                              />
-                            </button>
                           </div>
                         </li>
                       );

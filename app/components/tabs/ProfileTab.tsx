@@ -431,7 +431,15 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
       const hasProfile = Boolean(data.hasProfile);
       const isActive = Boolean(data.isActive);
       const isSuspended = Boolean(data.isSuspended);
-      const nextProfile = (data.profile || null) as BusinessProfileData | null;
+      const nextProfile = data.profile
+        ? ({
+            ...data.profile,
+            isPublished:
+              typeof data.isPublished === 'boolean'
+                ? data.isPublished
+                : data.profile.isPublished,
+          } as BusinessProfileData)
+        : null;
       setIsBusinessActive(isActive);
       setHasBusinessProfile(hasProfile);
       setIsBusinessSuspended(isSuspended);

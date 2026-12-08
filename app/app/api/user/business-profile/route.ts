@@ -99,12 +99,25 @@ export async function GET(request: NextRequest) {
     /** Перемикач особистий / business — для будь-якого збереженого профілю. */
     const canAccessBusinessCabinet = true;
 
+    const businessListingRows = (await prisma.$queryRawUnsafe(
+      `SELECT id FROM Listing
+       WHERE userId = ? AND COALESCE(profileType, 'personal') = 'business'`,
+      user.id
+    )) as Array<{ id: unknown }>;
+    const businessListingIds = businessListingRows
+      .map((row) => Number(row.id))
+      .filter((id) => Number.isFinite(id) && id > 0);
+    const { getLockedListingIdSet } = await import('@/lib/business/businessPersonalRules');
+    const lockedSet = await getLockedListingIdSet(businessListingIds);
+
     return NextResponse.json({
       hasProfile: true,
       isActive,
       isSuspended,
       cabinetState,
       canAccessBusinessCabinet,
+      isPublished: consistency.isPublic,
+      promotionLockedListingIds: Array.from(lockedSet),
       profile: {
         ...profile,
         subscriptionAutoRenew,
@@ -365,17 +378,40 @@ export async function PUT(request: NextRequest) {
         // Після consistency ще раз застосовуємо ручний вибір власника —
         // щоб неактивні оголошення, перенесені з особистого, гарантовано
         // отримали profileType=business (resolve не фільтрує за status).
+        let forcedLockedIds: number[] = [];
         if (listingConfigTouched) {
-          const { parseListingDisplayConfig } = await import('@/lib/businessProfileSettings');
+          const { parseListingDisplayConfig, serializeListingDisplayConfig } = await import(
+            '@/lib/businessProfileSettings'
+          );
           const fresh = await prisma.businessProfile.findUnique({ where: { id: profileId } });
           if (fresh && isBusinessProfilePubliclyVisible(fresh)) {
             const config = parseListingDisplayConfig(fresh.linkedListingIds);
             if (config.mode === 'manual') {
-              await assignListingsToProfile(user.id, config.ids);
+              const assignResult = await assignListingsToProfile(user.id, config.ids);
+              forcedLockedIds = assignResult.forcedLockedIds;
+              if (forcedLockedIds.length > 0) {
+                const mergedIds = Array.from(new Set([...config.ids, ...forcedLockedIds]));
+                await prisma.businessProfile.update({
+                  where: { id: profileId },
+                  data: {
+                    linkedListingIds: serializeListingDisplayConfig('manual', mergedIds),
+                    updatedAt: new Date(),
+                  },
+                });
+              }
             } else {
               await syncBusinessListingProfileTypes(user.id);
             }
           }
+        }
+
+        if (listingConfigTouched && forcedLockedIds.length > 0) {
+          return NextResponse.json({
+            success: true,
+            profile: await prisma.businessProfile.findUnique({ where: { id: profileId } }),
+            forcedLockedIds,
+            warning: 'business_promo_lock',
+          });
         }
       } catch (assignError) {
         console.error('[BusinessProfile PUT] consistency failed', assignError);

@@ -358,8 +358,15 @@ export default function BusinessSettingsFlow({
   const [cityQuery, setCityQuery] = useState('');
   const [cityPickerOpen, setCityPickerOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [lockedListingIds, setLockedListingIds] = useState<number[]>([]);
+  const [profilePublished, setProfilePublished] = useState(
+    existingProfile.isPublished !== false
+  );
+  const [deactivateMoveIds, setDeactivateMoveIds] = useState<number[]>([]);
   const bodyScrollRef = useRef<HTMLDivElement>(null);
   const openedRef = useRef(false);
+
+  const lockedListingIdSet = useMemo(() => new Set(lockedListingIds), [lockedListingIds]);
 
   useHideBottomNav(isOpen);
   useBodyScrollLock(isOpen);
@@ -444,6 +451,24 @@ export default function BusinessSettingsFlow({
 
   useEffect(() => {
     if (!isOpen || !telegramId) return;
+    fetch(`/api/user/business-profile?telegramId=${encodeURIComponent(telegramId)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data) return;
+        const locked = Array.isArray(data.promotionLockedListingIds)
+          ? data.promotionLockedListingIds
+              .map((id: unknown) => Number(id))
+              .filter((id: number) => Number.isFinite(id) && id > 0)
+          : [];
+        setLockedListingIds(locked);
+        if (typeof data.isPublished === 'boolean') {
+          setProfilePublished(data.isPublished);
+        } else if (data.profile && 'isPublished' in data.profile) {
+          setProfilePublished(Boolean(data.profile.isPublished));
+        }
+      })
+      .catch(() => undefined);
+
     fetch(`/api/listings?userId=${telegramId}&viewerId=${telegramId}&status=all&limit=200&offset=0`)
       .then((r) => (r.ok ? r.json() : { listings: [] }))
       .then((data) => setUserListings(data.listings || []))
@@ -557,6 +582,22 @@ export default function BusinessSettingsFlow({
       }
 
       const data = await res.json();
+      const forcedLocked = Array.isArray(data.forcedLockedIds)
+        ? data.forcedLockedIds
+            .map((id: unknown) => Number(id))
+            .filter((id: number) => Number.isFinite(id) && id > 0)
+        : [];
+      if (forcedLocked.length > 0) {
+        setLockedListingIds((prev) => Array.from(new Set([...prev, ...forcedLocked])));
+        patch({
+          selectedListingIds: normalizeListingIds([
+            ...form.selectedListingIds,
+            ...forcedLocked,
+          ]),
+        });
+        showToast(t('businessProfile.settings.listingPromoLockHint'), 'info');
+      }
+
       patch({
         savedLogoPath: data.profile?.logo || form.savedLogoPath,
         savedCoverPath: data.profile?.coverImage || form.savedCoverPath,
@@ -675,23 +716,64 @@ export default function BusinessSettingsFlow({
     });
   };
 
+  useEffect(() => {
+    if (screen !== 'deactivate') return;
+    const businessIds = userListings
+      .map((listing) => toListingId(listing.id))
+      .filter((id): id is number => id != null && selectedListingIdSet.has(id));
+    const unlocked = businessIds.filter((id) => !lockedListingIdSet.has(id));
+    setDeactivateMoveIds(unlocked);
+  }, [screen, userListings, selectedListingIdSet, lockedListingIdSet]);
+
   const handleDeactivate = async () => {
     setLoading(true);
     try {
       const res = await fetch('/api/user/business-profile/deactivate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ telegramId }),
+        body: JSON.stringify({
+          telegramId,
+          moveListingIds: deactivateMoveIds,
+        }),
       });
       if (!res.ok) {
         showToast(t('common.error'), 'error');
         return;
       }
+      const data = await res.json().catch(() => ({}));
+      if (Array.isArray(data.forcedLockedIds) && data.forcedLockedIds.length > 0) {
+        showToast(t('businessProfile.settings.deactivateLockedKeptToast'), 'info');
+      }
       showToast(t('businessProfile.settings.deactivatedToast'), 'success');
       tg?.HapticFeedback.notificationOccurred('success');
+      setProfilePublished(false);
       onDeactivated?.();
       onSuccess();
       onClose();
+    } catch (error) {
+      console.error(error);
+      showToast(t('common.error'), 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRepublish = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/user/business-profile/deactivate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ telegramId, republish: true }),
+      });
+      if (!res.ok) {
+        showToast(t('common.error'), 'error');
+        return;
+      }
+      showToast(t('businessProfile.settings.reactivatedToast'), 'success');
+      tg?.HapticFeedback.notificationOccurred('success');
+      setProfilePublished(true);
+      onSuccess();
     } catch (error) {
       console.error(error);
       showToast(t('common.error'), 'error');
@@ -1013,22 +1095,37 @@ export default function BusinessSettingsFlow({
                   ))}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setScreen('deactivate');
-                    tg?.HapticFeedback.impactOccurred('light');
-                  }}
-                  className={`${ui.btnDangerOutline} items-start gap-3 px-4 py-3.5 text-left`}
-                >
-                  <MinusCircle size={18} className="mt-0.5 shrink-0" />
-                  <span className="text-left">
-                    <span className="block font-semibold">{t('businessProfile.settings.deactivateTitle')}</span>
-                    <span className={`mt-0.5 block text-xs font-normal ${ac.mutedText}`}>
-                      {t('businessProfile.settings.deactivateSubtitle')}
+                {!profilePublished ? (
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => void handleRepublish()}
+                    className={`${ui.btnSolid} w-full disabled:opacity-50`}
+                  >
+                    {loading
+                      ? t('common.loading')
+                      : t('businessProfile.settings.reactivateTitle')}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setScreen('deactivate');
+                      tg?.HapticFeedback.impactOccurred('light');
+                    }}
+                    className={`${ui.btnDangerOutline} items-start gap-3 px-4 py-3.5 text-left`}
+                  >
+                    <MinusCircle size={18} className="mt-0.5 shrink-0" />
+                    <span className="text-left">
+                      <span className="block font-semibold">
+                        {t('businessProfile.settings.deactivateTitle')}
+                      </span>
+                      <span className={`mt-0.5 block text-xs font-normal ${ac.mutedText}`}>
+                        {t('businessProfile.settings.deactivateSubtitle')}
+                      </span>
                     </span>
-                  </span>
-                </button>
+                  </button>
+                )}
               </div>
             )}
 
@@ -1399,10 +1496,23 @@ export default function BusinessSettingsFlow({
                                 : t('businessProfile.settings.listingsPlacePersonal')}
                               {statusLabel ? ` · ${statusLabel}` : ''}
                             </p>
+                            {enabled && lockedListingIdSet.has(listingId) ? (
+                              <p className={`mt-0.5 text-[11px] ${ui.limeText}`}>
+                                {t('businessProfile.settings.listingPromoLockShort')}
+                              </p>
+                            ) : null}
                           </div>
                           <ToggleSwitch
                             checked={enabled}
+                            disabled={enabled && lockedListingIdSet.has(listingId)}
                             onChange={(checked) => {
+                              if (!checked && lockedListingIdSet.has(listingId)) {
+                                showToast(
+                                  t('businessProfile.settings.listingPromoLockHint'),
+                                  'info'
+                                );
+                                return;
+                              }
                               const next = checked
                                 ? normalizeListingIds([...selectedListingIdSet, listingId])
                                 : [...selectedListingIdSet].filter((id) => id !== listingId);
@@ -1427,6 +1537,11 @@ export default function BusinessSettingsFlow({
                     })}
                   </div>
                 )}
+                {lockedListingIds.length > 0 ? (
+                  <p className={`text-xs leading-relaxed ${ac.mutedText}`}>
+                    {t('businessProfile.settings.listingPromoLockHint')}
+                  </p>
+                ) : null}
               </div>
             )}
 
@@ -1634,6 +1749,52 @@ export default function BusinessSettingsFlow({
                 <div className={`flex items-start gap-2 rounded-xl px-3 py-3 text-xs ${ui.limeBgSoft} ${ui.limeText}`}>
                   <Info size={14} className="mt-0.5 shrink-0" />
                   <span>{t('businessProfile.settings.deactivateSubscriptionNote')}</span>
+                </div>
+
+                <div className="space-y-2">
+                  <p className={`text-sm font-semibold ${ac.pageHeading}`}>
+                    {t('businessProfile.settings.deactivateMoveTitle')}
+                  </p>
+                  <p className={`text-xs leading-relaxed ${ac.mutedText}`}>
+                    {t('businessProfile.settings.deactivateMoveHint')}
+                  </p>
+                  <div className={`${ui.cardShell} divide-y ${ui.divider}`}>
+                    {pickerListings
+                      .filter((listing) => {
+                        const id = toListingId(listing.id);
+                        return id != null && selectedListingIdSet.has(id);
+                      })
+                      .map((listing) => {
+                        const listingId = toListingId(listing.id);
+                        if (listingId == null) return null;
+                        const locked = lockedListingIdSet.has(listingId);
+                        const checked = deactivateMoveIds.includes(listingId);
+                        return (
+                          <div key={listingId} className="flex items-center gap-3 px-4 py-3.5">
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-medium">{listing.title}</p>
+                              <p className={`text-xs ${ac.mutedText}`}>
+                                {locked
+                                  ? t('businessProfile.settings.listingPromoLockHint')
+                                  : t('businessProfile.settings.deactivateMoveToPersonal')}
+                              </p>
+                            </div>
+                            <ToggleSwitch
+                              checked={locked ? false : checked}
+                              disabled={locked}
+                              onChange={(next) => {
+                                if (locked) return;
+                                setDeactivateMoveIds((prev) =>
+                                  next
+                                    ? normalizeListingIds([...prev, listingId])
+                                    : prev.filter((id) => id !== listingId)
+                                );
+                              }}
+                            />
+                          </div>
+                        );
+                      })}
+                  </div>
                 </div>
 
                 <button

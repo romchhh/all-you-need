@@ -232,11 +232,33 @@ export async function syncBusinessListingProfileTypes(userId: number): Promise<v
   await assignListingsToProfile(userId, ids);
 }
 
+export type AssignListingsResult = {
+  assignedBusinessIds: number[];
+  forcedLockedIds: number[];
+};
+
+/**
+ * Синхронізує profileType. Оголошення з активним business-промо
+ * (знижка/кредит) не знімаються з business навіть якщо їх немає в ids.
+ */
 export async function assignListingsToProfile(
   userId: number,
-  businessListingIds: number[]
-): Promise<void> {
-  const ids = normalizeIdList(businessListingIds);
+  businessListingIds: number[],
+  opts?: { respectPromoLocks?: boolean }
+): Promise<AssignListingsResult> {
+  const respectLocks = opts?.respectPromoLocks !== false;
+  let ids = normalizeIdList(businessListingIds);
+  let forcedLockedIds: number[] = [];
+
+  if (respectLocks) {
+    const { mergeBusinessIdsWithPromoLocks } = await import(
+      '@/lib/business/businessPersonalRules'
+    );
+    const merged = await mergeBusinessIdsWithPromoLocks(userId, ids);
+    ids = merged.finalBusinessIds;
+    forcedLockedIds = merged.forcedLockedIds;
+  }
+
   const nowStr = nowSQLite();
 
   if (ids.length === 0) {
@@ -247,7 +269,7 @@ export async function assignListingsToProfile(
       nowStr,
       userId
     );
-    return;
+    return { assignedBusinessIds: [], forcedLockedIds };
   }
 
   const placeholders = ids.map(() => '?').join(',');
@@ -260,6 +282,7 @@ export async function assignListingsToProfile(
     nowStr,
     userId
   );
+  return { assignedBusinessIds: ids, forcedLockedIds };
 }
 
 /** Позначає нове оголошення як business і додає його до вітрини, якщо підписка активна. */
@@ -306,8 +329,31 @@ export async function linkListingToBusinessIfAllowed(
   return true;
 }
 
-export async function pauseBusinessProfile(userId: number, businessProfileId: number): Promise<void> {
-  await assignListingsToProfile(userId, []);
+/**
+ * Soft-pause: ховає публічну сторінку. Без сліпого demote усіх оголошень —
+ * перенос у personal робить deactivate API за вибором користувача;
+ * locked (business-промо) лишаються business.
+ */
+export async function pauseBusinessProfile(
+  userId: number,
+  businessProfileId: number,
+  opts?: { moveListingIdsToPersonal?: number[] }
+): Promise<{ movedToPersonal: number[]; forcedLockedIds: number[] }> {
+  const moveIds = normalizeIdList(opts?.moveListingIdsToPersonal ?? []);
+
+  const currentBusiness = (await prisma.$queryRawUnsafe(
+    `SELECT id FROM Listing
+     WHERE userId = ? AND COALESCE(profileType, 'personal') = 'business'`,
+    userId
+  )) as Array<{ id: unknown }>;
+  const currentIds = normalizeIdList(currentBusiness.map((row) => Number(row.id)));
+
+  // Залишаємо на business: (поточні − обрані до переносу) ∪ locked
+  const keepDesired = currentIds.filter((id) => !moveIds.includes(id));
+  const result = await assignListingsToProfile(userId, keepDesired, {
+    respectPromoLocks: true,
+  });
+
   await prisma.businessProfile.update({
     where: { id: businessProfileId },
     data: {
@@ -315,9 +361,38 @@ export async function pauseBusinessProfile(userId: number, businessProfileId: nu
       updatedAt: new Date(),
     },
   });
+
+  const movedToPersonal = currentIds.filter(
+    (id) =>
+      !result.assignedBusinessIds.includes(id) && !result.forcedLockedIds.includes(id)
+  );
+
+  return {
+    movedToPersonal,
+    forcedLockedIds: result.forcedLockedIds,
+  };
 }
 
-/** After PRO period ends — keep the free Business profile public. Date of the ended PRO stays for the cabinet. */
+/** Повторна публікація після паузи — дані профілю вже на місці. */
+export async function republishBusinessProfile(
+  userId: number,
+  businessProfileId: number
+): Promise<void> {
+  await prisma.businessProfile.update({
+    where: { id: businessProfileId },
+    data: {
+      isPublished: true,
+      updatedAt: new Date(),
+    },
+  });
+  await syncBusinessListingProfileTypes(userId);
+}
+
+/**
+ * Кінець PRO → безкоштовний Business.
+ * Оголошення та активні промо зберігаються; обнуляються лише кредити PRO.
+ * @see app/lib/business/businessPersonalRules.ts
+ */
 export async function downgradeProToFreeBusiness(
   userId: number,
   businessProfileId: number,
@@ -423,7 +498,10 @@ export async function expireDueBusinessSubscriptions(limit = 200): Promise<numbe
   return due.length;
 }
 
-/** Free Business tier must stay active/published; fix legacy expired/suspended states after PRO. */
+/**
+ * Free Business: полагодити legacy expired після PRO.
+ * Не форсить isPublished=true якщо кабінет уже active — це навмисна пауза власника.
+ */
 export async function repairFreeBusinessProfileIfNeeded(userId: number): Promise<void> {
   const profile = await prisma.businessProfile.findUnique({ where: { userId } });
   if (!profile?.businessName?.trim()) return;
@@ -439,8 +517,8 @@ export async function repairFreeBusinessProfileIfNeeded(userId: number): Promise
     return;
   }
 
-  const needsRepair = profile.subscriptionStatus !== 'active' || !profile.isPublished;
-  if (!needsRepair) return;
+  // Active + unpublished = пауза через deactivate — не чіпаємо.
+  if (profile.subscriptionStatus === 'active') return;
 
   await prisma.businessProfile.update({
     where: { id: profile.id },
@@ -456,14 +534,13 @@ export async function repairFreeBusinessProfileIfNeeded(userId: number): Promise
   await syncBusinessListingProfileTypes(userId);
 }
 
-/** Free Business: відновити active + isPublished перед пошуком (legacy / після PRO). */
+/** Free Business: відновити active перед пошуком (legacy / після PRO). Без force-publish пауз. */
 export async function repairStaleFreeBusinessProfilesForSearch(limit = 80): Promise<void> {
   const rows = (await prisma.$queryRawUnsafe(
     `SELECT userId FROM BusinessProfile
      WHERE TRIM(COALESCE(businessName, '')) != ''
        AND (
          subscriptionStatus != 'active'
-         OR isPublished = false
          OR (
            LOWER(COALESCE(plan, 'business')) = 'business_pro'
            AND subscriptionEndsAt IS NOT NULL

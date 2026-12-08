@@ -54,7 +54,8 @@ export async function ensureBusinessProfileConsistency(
     if (action === 'sync_vitrine') {
       await syncBusinessListingProfileTypes(userId);
     } else {
-      await assignListingsToProfile(userId, []);
+      // Не demote оголошення з активним business-промо (знижка/кредит).
+      await assignListingsToProfile(userId, [], { respectPromoLocks: true });
     }
   } catch (err) {
     console.error('[ensureBusinessProfileConsistency] listing sync failed', { userId, err });

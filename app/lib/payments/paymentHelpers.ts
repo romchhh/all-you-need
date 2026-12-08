@@ -13,6 +13,7 @@ import type {
   PromotionType, 
   PaymentMethod
 } from './paymentConstants';
+import type { PromotionPricingSource } from '@/lib/business/businessPersonalRules';
 
 // Re-export for backward compatibility
 export { 
@@ -216,8 +217,8 @@ export async function grantAdminPromotionForListing(
   const endsIso = endsAt.toISOString();
 
   await prisma.$executeRawUnsafe(
-    `INSERT INTO PromotionPurchase (userId, listingId, promotionType, price, duration, paymentMethod, status, startsAt, endsAt, createdAt)
-     VALUES (?, ?, ?, 0, ?, 'admin', 'completed', ?, ?, CURRENT_TIMESTAMP)`,
+    `INSERT INTO PromotionPurchase (userId, listingId, promotionType, price, duration, paymentMethod, status, pricingSource, startsAt, endsAt, createdAt)
+     VALUES (?, ?, ?, 0, ?, 'admin', 'completed', 'catalog', ?, ?, CURRENT_TIMESTAMP)`,
     listingUserId,
     listingId,
     promotionType,
@@ -238,10 +239,12 @@ export async function processPromotionPurchaseFromBalance(
   currentBalance: number,
   promotionType: PromotionType,
   listingId?: number,
-  priceOverride?: number
+  priceOverride?: number,
+  pricingSource: PromotionPricingSource = 'catalog'
 ): Promise<{ newBalance: number; promotionEnds: Date }> {
   const promotionInfo = PROMOTION_PRICES[promotionType];
   const price = priceOverride ?? promotionInfo.price;
+  const priceOverridePricingSource = pricingSource;
   const balanceBefore = Number(currentBalance);
 
   if (price > 0 && (!Number.isFinite(balanceBefore) || balanceBefore < price)) {
@@ -295,7 +298,12 @@ export async function processPromotionPurchaseFromBalance(
       promotionType,
       'balance',
       listingId || undefined,
-      'completed'
+      'completed',
+      undefined,
+      {
+        price,
+        pricingSource: priceOverridePricingSource,
+      }
     );
 
     if (listingId) {
@@ -371,41 +379,50 @@ export async function createPromotionPurchaseRecord(
   paymentMethod: PaymentMethod,
   listingId?: number,
   status: 'pending' | 'completed' = 'pending',
-  invoiceId?: string
+  invoiceId?: string,
+  opts?: {
+    price?: number;
+    pricingSource?: PromotionPricingSource;
+  }
 ): Promise<void> {
   await ensurePromotionPurchaseTable();
   const promotionInfo = PROMOTION_PRICES[promotionType];
   const now = new Date();
   const endsAt = new Date();
   endsAt.setDate(endsAt.getDate() + promotionInfo.duration);
+  const price =
+    opts?.price != null && Number.isFinite(opts.price) ? Number(opts.price) : promotionInfo.price;
+  const pricingSource = opts?.pricingSource || 'catalog';
 
   // Якщо є invoiceId, додаємо його до запиту
   if (invoiceId) {
     await prisma.$executeRawUnsafe(
-      `INSERT INTO PromotionPurchase (userId, listingId, promotionType, price, duration, paymentMethod, status, invoiceId, startsAt, endsAt, createdAt)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
+      `INSERT INTO PromotionPurchase (userId, listingId, promotionType, price, duration, paymentMethod, status, invoiceId, pricingSource, startsAt, endsAt, createdAt)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
       userId,
       listingId || null,
       promotionType,
-      promotionInfo.price,
+      price,
       promotionInfo.duration,
       paymentMethod,
       status,
       invoiceId,
+      pricingSource,
       now.toISOString(),
       endsAt.toISOString()
     );
   } else {
     await prisma.$executeRawUnsafe(
-      `INSERT INTO PromotionPurchase (userId, listingId, promotionType, price, duration, paymentMethod, status, startsAt, endsAt, createdAt)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
+      `INSERT INTO PromotionPurchase (userId, listingId, promotionType, price, duration, paymentMethod, status, pricingSource, startsAt, endsAt, createdAt)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
       userId,
       listingId || null,
       promotionType,
-      promotionInfo.price,
+      price,
       promotionInfo.duration,
       paymentMethod,
       status,
+      pricingSource,
       now.toISOString(),
       endsAt.toISOString()
     );

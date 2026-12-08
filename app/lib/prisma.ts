@@ -911,6 +911,29 @@ export async function ensurePromotionPurchaseTable(): Promise<void> {
       CREATE INDEX IF NOT EXISTS idx_promotion_invoiceId ON PromotionPurchase(invoiceId)
     `);
 
+    try {
+      await executeWithRetry(() =>
+        prisma.$executeRawUnsafe(
+          `ALTER TABLE PromotionPurchase ADD COLUMN pricingSource TEXT NOT NULL DEFAULT 'catalog'`
+        )
+      );
+    } catch (error: any) {
+      const msg = String(error?.message || '');
+      if (
+        !msg.includes('duplicate column') &&
+        !msg.includes('already exists') &&
+        !msg.includes('Execute returned results')
+      ) {
+        if (process.env.NODE_ENV === 'development') {
+          console.log('Note: Could not add PromotionPurchase.pricingSource:', msg);
+        }
+      }
+    }
+
+    await createIndexSafely('idx_promotion_pricingSource', `
+      CREATE INDEX IF NOT EXISTS idx_promotion_pricingSource ON PromotionPurchase(pricingSource)
+    `);
+
     promotionPurchaseTableChecked = true;
   } catch (error: any) {
     if (process.env.NODE_ENV === 'development') {

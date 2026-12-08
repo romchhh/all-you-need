@@ -52,6 +52,7 @@ export type BusinessProfileData = {
   hasProPaymentHistory?: boolean;
   highlightCreditsRemaining?: number;
   topCreditsRemaining?: number;
+  isPublished?: boolean | null;
 };
 
 interface BusinessOwnerProfileViewProps {
