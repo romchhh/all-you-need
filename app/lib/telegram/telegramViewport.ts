@@ -2,6 +2,10 @@
  * Viewport Telegram Mini App:
  * - мобільні (ios / android / android_x): expand + fullscreen;
  * - десктоп / веб / macOS / будь-що інше: без expand/fullscreen.
+ *
+ * Відкриття з web_app-кнопки в DM (підписка на пошук) часто дає «фальшивий»
+ * fullscreen: isFullscreen=true, але WebView уже під шапкою Telegram.
+ * Тоді env(safe-area)+pt-9 дублюють відступ → лого і фото їдуть вниз.
  */
 
 const MOBILE_PLATFORMS = new Set(['ios', 'android', 'android_x']);
@@ -29,39 +33,108 @@ function pxInset(value: number | undefined): string {
   return `${Math.max(0, Number(value) || 0)}px`;
 }
 
+function notifyHeaderRemeasure(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.dispatchEvent(new Event('tg-header-insets'));
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Прапорець cold-open з DM (живе в модулі — URL telegramId прибирають одразу після mount). */
+let notificationListingEntry = false;
+
+/** Холодний вхід з DM-кнопки: ?listing=&telegramId= (підписка на пошук/місто тощо). */
+export function isTelegramNotificationListingEntry(): boolean {
+  if (notificationListingEntry) return true;
+  if (typeof window === 'undefined') return false;
+  try {
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.has('listing') && sp.has('telegramId')) {
+      notificationListingEntry = true;
+      return true;
+    }
+  } catch {
+    /* ignore */
+  }
+  return false;
+}
+
+function collapseHeaderInsets(root: HTMLElement): void {
+  delete root.dataset.tgFullscreen;
+  root.style.setProperty('--app-safe-top', '0px');
+  root.style.setProperty('--app-header-extra-top', '0.35rem');
+}
+
 /**
- * Відкриття з inline-кнопки (сповіщення підписки) лишає Mini App не в fullscreen:
- * WebView уже під шапкою Telegram, а env(safe-area-inset-top) + pt-9 зсувають лого і фото вниз.
- * У fullscreen беремо insets від Telegram (якщо є), інакше CSS-дефолти.
+ * Синхрон відступів шапки під стан Mini App.
+ * Не fullscreen / фальшивий fullscreen / insets=0 → згортаємо.
+ * Справжній fullscreen → лише цифри від Telegram (safe + content).
  */
 export function syncTelegramHeaderInsets(tg?: TgLike | null): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  if (!tg || !isTelegramMobileClient(tg)) {
+
+  // WebApp ще немає — не чіпаємо boot data-tg-mobile
+  if (!tg) {
+    notifyHeaderRemeasure();
+    return;
+  }
+
+  const platform = (tg.platform || '').toLowerCase().trim();
+
+  // Відомий десктоп/веб — прибираємо мобільні оверрайди
+  if (platform && !MOBILE_PLATFORMS.has(platform)) {
     delete root.dataset.tgMobile;
     delete root.dataset.tgFullscreen;
     root.style.removeProperty('--app-safe-top');
     root.style.removeProperty('--app-header-extra-top');
+    notifyHeaderRemeasure();
     return;
   }
+
+  // Порожній platform або мобільний: тримаємо tg-mobile (boot уже міг виставити)
   root.dataset.tgMobile = '1';
-  if (tg.isFullscreen) {
-    root.dataset.tgFullscreen = '1';
-    const safeTop = tg.safeAreaInset?.top;
-    const contentTop = tg.contentSafeAreaInset?.top;
-    // Якщо Telegram віддав insets — використовуємо їх (не env + pt-9 «наосліп»).
-    if (typeof safeTop === 'number' || typeof contentTop === 'number') {
-      root.style.setProperty('--app-safe-top', pxInset(safeTop));
-      root.style.setProperty('--app-header-extra-top', pxInset(contentTop));
-    } else {
-      root.style.removeProperty('--app-safe-top');
-      root.style.removeProperty('--app-header-extra-top');
-    }
+
+  // Вхід з повідомлення підписки — ніколи не роздуваємо safe-area
+  if (isTelegramNotificationListingEntry()) {
+    collapseHeaderInsets(root);
+    notifyHeaderRemeasure();
     return;
   }
-  delete root.dataset.tgFullscreen;
-  root.style.setProperty('--app-safe-top', '0px');
-  root.style.setProperty('--app-header-extra-top', '0.35rem');
+
+  const safeTop = tg.safeAreaInset?.top;
+  const contentTop = tg.contentSafeAreaInset?.top;
+  const hasSafe = typeof safeTop === 'number';
+  const hasContent = typeof contentTop === 'number';
+
+  if (tg.isFullscreen === true) {
+    if (hasSafe || hasContent) {
+      const s = hasSafe ? Number(safeTop) : 0;
+      const c = hasContent ? Number(contentTop) : 0;
+      // «Fullscreen», але Telegram каже 0+0 — WebView уже під хром, не дублюємо
+      if (s <= 0 && c <= 0) {
+        collapseHeaderInsets(root);
+        notifyHeaderRemeasure();
+        return;
+      }
+      root.dataset.tgFullscreen = '1';
+      root.style.setProperty('--app-safe-top', pxInset(s));
+      root.style.setProperty('--app-header-extra-top', pxInset(c));
+      notifyHeaderRemeasure();
+      return;
+    }
+    // Fullscreen без Bot API insets: лише notch, без вгаданого pt-9 (2.25rem)
+    root.dataset.tgFullscreen = '1';
+    root.style.setProperty('--app-safe-top', 'max(env(safe-area-inset-top, 0px), 10px)');
+    root.style.setProperty('--app-header-extra-top', '0.35rem');
+    notifyHeaderRemeasure();
+    return;
+  }
+
+  collapseHeaderInsets(root);
+  notifyHeaderRemeasure();
 }
 
 /** Чи це мобільний клієнт Telegram (єдиний випадок для fullscreen). */
@@ -128,6 +201,12 @@ export function ensureTelegramViewportFullscreen(): void {
     // Зменшує конфлікт жестів зі згортанням шита (Bot API 7.7+)
     if (typeof tg.disableVerticalSwipes === 'function') {
       tg.disableVerticalSwipes();
+    }
+
+    // З DM web_app (?listing=&telegramId=) НЕ просимо fullscreen —
+    // інакше isFullscreen=true при вже зсунутому WebView → подвійний inset.
+    if (isTelegramNotificationListingEntry()) {
+      return;
     }
 
     // Справжній fullscreen без верхньої/нижньої панелі Telegram (Bot API 8.0+)

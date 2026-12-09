@@ -61,11 +61,23 @@ export const getListingShareLink = (listingId: number): string => {
 };
 
 /**
- * Deep link для відкриття оголошення в Mini App (t.me/bot?startapp=listing_ID)
+ * Deep link для відкриття оголошення в Mini App.
+ * Формат t.me/Bot/app?startapp=… — коректний cold-open (на відміну від web_app HTTPS URL).
  */
 export const getListingMiniAppLink = (listingId: number): string => {
-  const baseUrl = getBotBaseUrl();
-  return `${baseUrl}?startapp=listing_${listingId}`;
+  const botUsername = (
+    process.env.NEXT_PUBLIC_BOT_USERNAME ||
+    process.env.BOT_USERNAME ||
+    ''
+  ).replace(/^@/, '');
+  if (botUsername) {
+    return `https://t.me/${botUsername}/app?startapp=listing_${listingId}`;
+  }
+  const baseUrl = getBotBaseUrl().replace(/\/$/, '');
+  if (/\/app$/i.test(baseUrl)) {
+    return `${baseUrl}?startapp=listing_${listingId}`;
+  }
+  return `${baseUrl}/app?startapp=listing_${listingId}`;
 };
 
 /** Публічний base URL сайту (для коротких /p/{id} тощо). */

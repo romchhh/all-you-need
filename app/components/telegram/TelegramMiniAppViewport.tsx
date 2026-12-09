@@ -6,6 +6,7 @@ import {
   ensureTelegramViewportFullscreen,
   expandTelegramViewportIfMobile,
   isTelegramMobileClient,
+  isTelegramNotificationListingEntry,
   syncTelegramHeaderInsets,
 } from '@/lib/telegram/telegramViewport';
 
@@ -82,7 +83,12 @@ function attachViewportListeners(tg: {
     expandTelegramViewportIfMobile(tg);
     syncTelegramHeaderInsets(tg);
 
-    if (typeof tg.isVersionAtLeast === 'function' && tg.isVersionAtLeast('8.0')) {
+    // Не форсуємо fullscreen на вході з DM (?listing=&telegramId=)
+    if (
+      !isTelegramNotificationListingEntry() &&
+      typeof tg.isVersionAtLeast === 'function' &&
+      tg.isVersionAtLeast('8.0')
+    ) {
       if (tg.isFullscreen === false && typeof tg.requestFullscreen === 'function') {
         try {
           tg.requestFullscreen();

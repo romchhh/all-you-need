@@ -583,7 +583,14 @@ export function useBazaarPage() {
     const urlParams = new URLSearchParams(window.location.search);
     const listingParam = urlParams.get('listing');
     const userParam = urlParams.get('user');
-    
+    // telegramId лише маркер входу з DM web_app — прибираємо після cold-open,
+    // щоб не блокувати нормальний fullscreen на весь сеанс.
+    if (urlParams.has('telegramId')) {
+      const clean = new URL(window.location.href);
+      clean.searchParams.delete('telegramId');
+      window.history.replaceState({}, '', clean.toString());
+    }
+
     if (listingParam) {
       const listingId = parseInt(listingParam);
       if (!isNaN(listingId) && (!selectedListing || selectedListing.id !== listingId)) {

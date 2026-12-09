@@ -27,7 +27,7 @@ const AYNMarketplace = () => {
 
       sessionStorage.setItem(START_PARAM_APPLIED_KEY, sp || '');
       if (action.type === 'listing') {
-        router.replace(`/${lang}/listing/${action.id}`);
+        router.replace(`/${lang}/bazaar?listing=${action.id}`);
         return true;
       }
       if (action.type === 'business') {

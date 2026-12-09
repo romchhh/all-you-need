@@ -8,7 +8,7 @@ describe('buildSellerContactMessage', () => {
   it('formats canonical contact message with short photo link', () => {
     const message = buildSellerContactMessage(
       'Электросамокат 0,35 kW, колеса 10',
-      'https://t.me/TradeGroundBot?startapp=listing_37111',
+      'https://t.me/TradeGroundBot/app?startapp=listing_37111',
       'ru',
       { listingId: 37111 }
     );
@@ -26,7 +26,7 @@ describe('buildSellerContactMessage', () => {
         'https://tradegrnd.com/p/37111',
         '',
         '🔗 Открыть объявление:',
-        'https://t.me/TradeGroundBot?startapp=listing_37111',
+        'https://t.me/TradeGroundBot/app?startapp=listing_37111',
       ].join('\n')
     );
   });
@@ -34,7 +34,7 @@ describe('buildSellerContactMessage', () => {
   it('keeps ukrainian wording', () => {
     const message = buildSellerContactMessage(
       'BMW 3 F30',
-      'https://t.me/TradeGroundBot?startapp=listing_1',
+      'https://t.me/TradeGroundBot/app?startapp=listing_1',
       'uk',
       { listingId: 1 }
     );
@@ -52,7 +52,7 @@ describe('buildSellerTelegramLink', () => {
     const longTitle = 'A'.repeat(400);
     const message = buildSellerContactMessage(
       longTitle,
-      'https://t.me/TradeGroundBot?startapp=listing_99',
+      'https://t.me/TradeGroundBot/app?startapp=listing_99',
       'ru',
       { listingId: 99 }
     );

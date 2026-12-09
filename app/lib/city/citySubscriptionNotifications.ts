@@ -3,6 +3,7 @@ import { ensureCitySubscriptionTable } from '@/lib/prisma';
 import { listingCityKeyFromLocation } from '@/lib/city/cityNormalization';
 import { sendTelegramMessage } from '@/lib/telegram/telegramNotifications';
 import { getUserLanguage } from '@/utils/userHelpers';
+import { getListingMiniAppLink } from '@/utils/botLinks';
 
 function escapeHtmlTelegram(text: string): string {
   return text
@@ -50,7 +51,6 @@ export async function notifyCitySubscribersOfNewMarketplaceListing(params: {
     return;
   }
 
-  const webappUrl = process.env.WEBAPP_URL || 'http://localhost:3000';
   const safeTitle = escapeHtmlTelegram(params.title);
   const safeCity = escapeHtmlTelegram(cityKey);
 
@@ -65,7 +65,7 @@ export async function notifyCitySubscribersOfNewMarketplaceListing(params: {
     if (!tid || !Number.isFinite(tid)) continue;
 
     const lang = await getUserLanguage(tid);
-    const listingUrl = `${webappUrl}/${lang}/bazaar?listing=${params.listingId}&telegramId=${tid}`;
+    const openUrl = getListingMiniAppLink(params.listingId);
 
     const message =
       lang === 'ru'
@@ -80,7 +80,7 @@ export async function notifyCitySubscribersOfNewMarketplaceListing(params: {
             [
               {
                 text: lang === 'ru' ? '🔗 Открыть' : '🔗 Відкрити',
-                web_app: { url: listingUrl },
+                url: openUrl,
               },
             ],
           ],

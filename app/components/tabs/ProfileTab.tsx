@@ -491,6 +491,18 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
   const profileDockRef = useRef<HTMLDivElement>(null);
   const [profileDockHeight, setProfileDockHeight] = useState(0);
 
+  // Хуки лише до early return — інакше Rules of Hooks → ErrorBoundary «Щось пішло не так»
+  useLayoutEffect(() => {
+    const el = profileDockRef.current;
+    if (!el) return;
+    const sync = () => setProfileDockHeight(el.offsetHeight);
+    sync();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [profileViewMode, language, loading, profile]);
+
   const beginListingsReload = () => {
     listingsRequestRef.current += 1;
     setUserListings([]);
@@ -828,16 +840,6 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
   const businessDisplayName =
     businessProfile?.businessName?.trim() || t('businessProfile.switcher.business');
   const isBusinessView = profileViewMode === 'business' && Boolean(businessProfile);
-
-  useLayoutEffect(() => {
-    const el = profileDockRef.current;
-    if (!el) return;
-    const sync = () => setProfileDockHeight(el.offsetHeight);
-    sync();
-    const ro = new ResizeObserver(sync);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [isBusinessView, language]);
   const headerPhoto = profile.avatar || null;
   const headerPhotoUrl = headerPhoto ? getResolvedImageUrl(headerPhoto) : null;
   const headerInitial = displayName.charAt(0).toUpperCase();

@@ -4,6 +4,7 @@ import { listingMatchesSearchQuery } from '@/lib/listings/searchVariants';
 import { sendTelegramMessage, sendTelegramPhoto } from '@/lib/telegram/telegramNotifications';
 import { getUserLanguage } from '@/utils/userHelpers';
 import { buildListingImageUrl } from '@/lib/listings/imageUrl';
+import { getListingMiniAppLink } from '@/utils/botLinks';
 
 function parseImageList(raw: string | null | undefined): string[] {
   if (!raw) return [];
@@ -90,8 +91,8 @@ export async function notifySearchSubscribersOfNewMarketplaceListing(params: {
   }
 
   const photoUrl = await firstListingPhotoUrl(params.listingId);
-  const webappUrl = process.env.WEBAPP_URL || 'http://localhost:3000';
   const safeTitle = escapeHtmlTelegram(params.title);
+  const openUrl = getListingMiniAppLink(params.listingId);
 
   for (const sub of matched) {
     const rawTid = sub.telegramId;
@@ -104,7 +105,6 @@ export async function notifySearchSubscribersOfNewMarketplaceListing(params: {
     if (!tid || !Number.isFinite(tid)) continue;
 
     const lang = await getUserLanguage(tid);
-    const listingUrl = `${webappUrl}/${lang}/bazaar?listing=${params.listingId}&telegramId=${tid}`;
     const safeQuery = escapeHtmlTelegram(sub.queryText);
 
     const message =
@@ -117,7 +117,7 @@ export async function notifySearchSubscribersOfNewMarketplaceListing(params: {
         [
           {
             text: lang === 'ru' ? '🔗 Открыть' : '🔗 Відкрити',
-            web_app: { url: listingUrl },
+            url: openUrl,
           },
         ],
       ],

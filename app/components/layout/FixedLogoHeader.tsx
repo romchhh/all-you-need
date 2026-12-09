@@ -150,10 +150,16 @@ export function FixedLogoHeader({
         : null;
     if (slot && mo) mo.observe(slot, { childList: true, subtree: false });
 
+    // Після syncTelegramHeaderInsets CSS-змінні міняються без resize — переміряємо spacer
+    window.addEventListener('tg-header-insets', measure);
+    window.addEventListener('resize', measure);
+
     return () => {
       if (remeasureHeader === measure) remeasureHeader = null;
       ro?.disconnect();
       mo?.disconnect();
+      window.removeEventListener('tg-header-insets', measure);
+      window.removeEventListener('resize', measure);
     };
   }, [mode, isLight, extrasSlot, theme]);
 
@@ -211,7 +217,7 @@ export function FixedLogoHeader({
       </header>
       <div
         className={FIXED_LOGO_SPACER_CLASS}
-        style={withSearchFrost && spacerPx != null ? { height: spacerPx } : undefined}
+        style={spacerPx != null ? { height: spacerPx } : undefined}
         aria-hidden
       />
     </>
