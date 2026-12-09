@@ -1096,7 +1096,7 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
 
   return (
     <>
-    <div className="flex flex-col pb-[calc(3.75rem+max(env(safe-area-inset-bottom,0px),0.5rem)+0.75rem)]">
+    <div className="flex flex-col">
       <div>
       {isBusinessView ? (
         businessProfile ? (
@@ -1576,11 +1576,15 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
 
       </div>
 
-      {/* Звичайний кінець сторінки: після «Політика» далі скролити нікуди */}
+      {/* Кінець сторінки на «Політика» — лише відступ під fixed BottomNavigation */}
       <div
         className={`mx-4 mt-6 space-y-2.5 border-t pt-5 ${
           isLight ? 'border-gray-200' : 'border-white/10'
         }`}
+        style={{
+          paddingBottom:
+            'calc(3.75rem + max(env(safe-area-inset-bottom, 0px), 0.5rem) + 0.5rem)',
+        }}
       >
         <button
           type="button"
