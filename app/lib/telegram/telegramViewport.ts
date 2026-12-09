@@ -6,6 +6,8 @@
 
 const MOBILE_PLATFORMS = new Set(['ios', 'android', 'android_x']);
 
+type TgSafeInsets = { top?: number; bottom?: number; left?: number; right?: number };
+
 type TgLike = {
   platform?: string;
   ready?: () => void;
@@ -17,12 +19,20 @@ type TgLike = {
   setHeaderColor?: (color: string) => void;
   disableVerticalSwipes?: () => void;
   enableVerticalSwipes?: () => void;
+  /** Bot API 8+: системний safe-area (виріз). */
+  safeAreaInset?: TgSafeInsets;
+  /** Bot API 8+: додатковий відступ під UI Telegram у fullscreen. */
+  contentSafeAreaInset?: TgSafeInsets;
 };
+
+function pxInset(value: number | undefined): string {
+  return `${Math.max(0, Number(value) || 0)}px`;
+}
 
 /**
  * Відкриття з inline-кнопки (сповіщення підписки) лишає Mini App не в fullscreen:
  * WebView уже під шапкою Telegram, а env(safe-area-inset-top) + pt-9 зсувають лого і фото вниз.
- * У fullscreen лишаємо звичайні відступи.
+ * У fullscreen беремо insets від Telegram (якщо є), інакше CSS-дефолти.
  */
 export function syncTelegramHeaderInsets(tg?: TgLike | null): void {
   if (typeof document === 'undefined') return;
@@ -37,8 +47,16 @@ export function syncTelegramHeaderInsets(tg?: TgLike | null): void {
   root.dataset.tgMobile = '1';
   if (tg.isFullscreen) {
     root.dataset.tgFullscreen = '1';
-    root.style.removeProperty('--app-safe-top');
-    root.style.removeProperty('--app-header-extra-top');
+    const safeTop = tg.safeAreaInset?.top;
+    const contentTop = tg.contentSafeAreaInset?.top;
+    // Якщо Telegram віддав insets — використовуємо їх (не env + pt-9 «наосліп»).
+    if (typeof safeTop === 'number' || typeof contentTop === 'number') {
+      root.style.setProperty('--app-safe-top', pxInset(safeTop));
+      root.style.setProperty('--app-header-extra-top', pxInset(contentTop));
+    } else {
+      root.style.removeProperty('--app-safe-top');
+      root.style.removeProperty('--app-header-extra-top');
+    }
     return;
   }
   delete root.dataset.tgFullscreen;

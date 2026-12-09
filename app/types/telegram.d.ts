@@ -24,6 +24,10 @@ export interface TelegramWebApp {
   exitFullscreen?(): void;
   isFullscreen?: boolean;
   isVersionAtLeast?(version: string): boolean;
+  /** Bot API 8+: системний safe-area */
+  safeAreaInset?: { top: number; bottom: number; left: number; right: number };
+  /** Bot API 8+: відступ під chrome Telegram у fullscreen */
+  contentSafeAreaInset?: { top: number; bottom: number; left: number; right: number };
   setHeaderColor?(color: string): void;
   setBackgroundColor?(color: string): void;
   /** Bot API 7.7+ — щоб жест «вниз» не згортав додаток */

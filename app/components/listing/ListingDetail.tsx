@@ -25,7 +25,11 @@ import { resolveListingContactAction, resolveListingContactUsername } from '@/li
 import { trackAnalytics } from '@/utils/analyticsClient';
 import { ANALYTICS_EVENTS, ANALYTICS_EVENT_GROUPS } from '@/constants/analyticsEvents';
 import { useTelegram } from '@/features/telegram/hooks/useTelegram';
-import { expandTelegramViewportIfMobile } from '@/lib/telegram/telegramViewport';
+import {
+  ensureTelegramViewportFullscreen,
+  expandTelegramViewportIfMobile,
+  syncTelegramHeaderInsets,
+} from '@/lib/telegram/telegramViewport';
 import { useUser } from '@/features/user/hooks/useUser';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useSwipeBack } from '@/features/ui/hooks/useSwipeBack';
@@ -344,6 +348,7 @@ export const ListingDetail = ({
     });
 
     const message = buildSellerContactMessage(listing.title, listingUrl, contactLang, {
+      listingId: listing.id,
       imageUrl: telegramShareImageUrl || undefined,
     });
     const result =
@@ -508,12 +513,22 @@ export const ListingDetail = ({
     setTimeout(checkAndFixScroll, 100);
   }, [listing.id]);
 
-  // На мобільних — розгортаємо; на десктопі лишаємо вікно Telegram
+  // На мобільних — розгортаємо; з web_app-сповіщення синхронимо insets (лого/фото без зсуву)
   useEffect(() => {
     if (!tg) return;
 
     expandTelegramViewportIfMobile(tg);
+    syncTelegramHeaderInsets(tg);
+    ensureTelegramViewportFullscreen();
     tg.disableClosingConfirmation?.();
+
+    const timers = [80, 250, 700].map((ms) =>
+      setTimeout(() => {
+        expandTelegramViewportIfMobile(tg);
+        syncTelegramHeaderInsets(tg);
+      }, ms)
+    );
+    return () => timers.forEach(clearTimeout);
   }, [tg, listing.id]);
 
   // Повні дані оголошення (опис, parser-поля) + фіксація перегляду
@@ -893,7 +908,7 @@ export const ListingDetail = ({
       {/* Покращений pull-to-refresh індикатор */}
       {isPulling && (
         <div 
-          className="fixed left-0 right-0 z-40 flex items-center justify-center pointer-events-none max-lg:top-[calc(max(env(safe-area-inset-top,0px),10px)+2.25rem+2.25rem+0.625rem+0.35rem)] lg:top-[calc(max(env(safe-area-inset-top,0px),2px)+0.5rem+2.25rem+0.625rem+0.35rem)]"
+          className="fixed left-0 right-0 z-40 flex items-center justify-center pointer-events-none max-lg:top-[calc(var(--app-safe-top)+var(--app-header-extra-top)+2.25rem+0.625rem+0.35rem)] lg:top-[calc(max(env(safe-area-inset-top,0px),2px)+0.5rem+2.25rem+0.625rem+0.35rem)]"
           style={{
             height: `${Math.min(pullDistance * 0.8, 100)}px`,
             opacity: Math.min(pullProgress * 1.2, 1),

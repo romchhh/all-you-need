@@ -76,9 +76,19 @@ html[data-theme="dark"] .app-header-shell .app-header-scroll-veil {
 }
 
 :root {
-  /* Мобільна шапка. У Telegram без fullscreen JS ставить 0 / 0.35rem, щоб не дублювати відступ клієнта. */
+  /* Мобільна шапка. У Telegram без fullscreen — згортаємо (див. html[data-tg-mobile]). */
   --app-safe-top: max(env(safe-area-inset-top, 0px), 10px);
   --app-header-extra-top: 2.25rem;
+}
+
+/*
+ * Сповіщення / web_app-кнопка відкриває Mini App НЕ в fullscreen: WebView уже під
+ * шапкою Telegram. Поки немає data-tg-fullscreen — не додаємо env(safe-area)+pt-9,
+ * інакше лого і фото з’їжджають вниз ще до гідрації React.
+ */
+html[data-tg-mobile='1']:not([data-tg-fullscreen='1']) {
+  --app-safe-top: 0px;
+  --app-header-extra-top: 0.35rem;
 }
 
 html {

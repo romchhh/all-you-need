@@ -1,4 +1,7 @@
-import { getListingMiniAppLink } from '@/utils/botLinks';
+import {
+  getListingMiniAppLink,
+  getListingPhotoShortLink,
+} from '@/utils/botLinks';
 import type { TelegramWebApp } from '@/types/telegram';
 
 export type SellerContactLang = 'ru' | 'uk';
@@ -11,11 +14,30 @@ export function resolveSellerContactLang(lang: string | undefined): SellerContac
 }
 
 export type BuildSellerContactMessageOptions = {
-  /** Абсолютний URL першого фото оголошення (якщо є). */
+  /**
+   * Абсолютний URL фото (fallback).
+   * Якщо передано listingId — у текст іде коротке /p/{id}.
+   */
   imageUrl?: string | null;
+  /** Для короткого посилання на фото /p/{id}. */
+  listingId?: number | null;
 };
 
-/** Заготовка «Написати продавцю» у форматі маркетплейсу. */
+/**
+ * Канонічний шаблон «Написати продавцю» (зафіксовано 2026-12):
+ *
+ * 👋 Здравствуйте!
+ * Меня заинтересовало ваше объявление:
+ *
+ * {title}
+ *
+ * Предложение ещё актуально?
+ *
+ * 📷 Фото:
+ * https://tradegrnd.com/p/{id}
+ * 🔗 Открыть объявление:
+ * https://t.me/TradeGroundBot?startapp=listing_{id}
+ */
 export function buildSellerContactMessage(
   listingTitle: string,
   listingUrl: string,
@@ -25,26 +47,36 @@ export function buildSellerContactMessage(
   const titleRaw = listingTitle.trim() || (lang === 'uk' ? 'Оголошення' : 'Объявление');
   const title = titleRaw.length > 120 ? `${titleRaw.slice(0, 117)}…` : titleRaw;
   const link = listingUrl.trim();
-  const imageUrl = String(options?.imageUrl || '').trim();
+  const listingId =
+    options?.listingId != null && Number.isFinite(Number(options.listingId))
+      ? Number(options.listingId)
+      : null;
+  const imageUrl =
+    listingId != null && listingId > 0
+      ? getListingPhotoShortLink(listingId)
+      : String(options?.imageUrl || '').trim();
 
   const lines: string[] =
     lang === 'uk'
-      ? ['Вітаю!', 'Знайшов(ла) ваше оголошення:', title]
-      : ['Здравствуйте!', 'Нашел(а) ваше объявление:', title];
+      ? ['👋 Вітаю!', 'Мене зацікавило ваше оголошення:', '', title]
+      : ['👋 Здравствуйте!', 'Меня заинтересовало ваше объявление:', '', title];
+
+  lines.push(
+    '',
+    lang === 'uk' ? 'Пропозиція ще актуальна?' : 'Предложение ещё актуально?'
+  );
 
   if (imageUrl) {
-    lines.push('', imageUrl);
+    lines.push('', '📷 Фото:', imageUrl);
   }
 
   if (link) {
     lines.push(
       '',
-      lang === 'uk' ? 'Відкрити в маркетплейсі' : 'Открыть в маркетплейс',
+      lang === 'uk' ? '🔗 Відкрити оголошення:' : '🔗 Открыть объявление:',
       link
     );
   }
-
-  lines.push('', lang === 'uk' ? 'Пропозиція ще актуальна?' : 'Предложение ещё актуально?');
 
   return lines.join('\n');
 }

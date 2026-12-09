@@ -12,7 +12,7 @@ import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { TopUpBalanceModal } from '@/components/modals/TopUpBalanceModal';
 import dynamic from 'next/dynamic';
 import { Listing, Category } from '@/types';
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import { getCategories } from '@/constants/categories';
 import { SUPPORT_MANAGER_URL } from '@/constants/support';
 import { useToast } from '@/features/ui/hooks/useToast';
@@ -488,6 +488,8 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
   };
 
   const listingsRequestRef = useRef(0);
+  const profileDockRef = useRef<HTMLDivElement>(null);
+  const [profileDockHeight, setProfileDockHeight] = useState(0);
 
   const beginListingsReload = () => {
     listingsRequestRef.current += 1;
@@ -826,6 +828,16 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
   const businessDisplayName =
     businessProfile?.businessName?.trim() || t('businessProfile.switcher.business');
   const isBusinessView = profileViewMode === 'business' && Boolean(businessProfile);
+
+  useLayoutEffect(() => {
+    const el = profileDockRef.current;
+    if (!el) return;
+    const sync = () => setProfileDockHeight(el.offsetHeight);
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [isBusinessView, language]);
   const headerPhoto = profile.avatar || null;
   const headerPhotoUrl = headerPhoto ? getResolvedImageUrl(headerPhoto) : null;
   const headerInitial = displayName.charAt(0).toUpperCase();
@@ -1097,7 +1109,14 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
   return (
     <>
     <div className="flex min-h-[100dvh] flex-col pb-24">
-      <div className="flex-1">
+      <div
+        className="flex-1"
+        style={
+          profileDockHeight > 0
+            ? { paddingBottom: profileDockHeight + 12 }
+            : { paddingBottom: '18rem' }
+        }
+      >
       {isBusinessView ? (
         businessProfile ? (
         <>
@@ -1574,88 +1593,101 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
       </>
       )}
 
-      {/* Мої підписки — окремий блок перед нижніми налаштуваннями */}
-      <div className="px-4 pt-6 pb-2">
-        <button
-          type="button"
-          onClick={() => {
-            router.push(`/${lang}/subscriptions`);
-            tg?.HapticFeedback?.impactOccurred?.('light');
-          }}
-          className={`w-full flex items-center justify-between gap-3 px-4 py-4 rounded-2xl border transition-colors ${
-            isLight
-              ? 'border-[#3F5331]/20 bg-white hover:bg-[#E8F0E0]/50 shadow-sm'
-              : 'border-[#C8E6A0]/25 bg-white/[0.04] hover:bg-white/10'
-          }`}
-        >
-          <div className="flex min-w-0 items-center gap-3">
-            <Bell
-              size={22}
-              className={`shrink-0 ${isLight ? 'text-[#3F5331]' : 'text-[#C8E6A0]'}`}
-              strokeWidth={2}
-            />
-            <div className="min-w-0 text-left">
-              <p className={`font-semibold ${ac.pageHeading}`}>{t('subscriptions.title')}</p>
-              <p className={`text-sm ${ac.mutedText}`}>{t('subscriptions.profileHint')}</p>
-            </div>
-          </div>
-          <ChevronRight size={20} className={`shrink-0 ${ac.mutedText}`} />
-        </button>
-      </div>
       </div>
 
-      {/* Кнопки налаштувань — притиснуті до низу екрана */}
+      {/* Підписки + мова / підтримка / FAQ / політика — закріплені над нижньою навігацією */}
       <div
-        className={`mx-4 mt-auto mb-2 space-y-3 border-t pt-5 ${
-          isLight ? 'border-gray-200' : 'border-white/10'
+        ref={profileDockRef}
+        className={`fixed inset-x-0 z-[45] mx-auto w-full max-w-2xl border-t px-4 pt-3 pb-2 backdrop-blur-xl ${
+          isLight
+            ? 'border-gray-200/90 bg-[#f3f4f6]/92'
+            : 'border-white/10 bg-black/85'
         }`}
+        style={{
+          bottom: 'calc(3.75rem + max(env(safe-area-inset-bottom, 0px), 0.5rem))',
+        }}
       >
-        <LanguageSwitcher tg={tg} fullWidth />
-        
-        <button
-          onClick={() => {
-            const supportManager = SUPPORT_MANAGER_URL;
-            if (tg && tg.openTelegramLink) {
-              tg.openTelegramLink(supportManager);
-              tg.HapticFeedback?.impactOccurred('medium');
-            } else {
-              window.location.href = supportManager;
-            }
-            tg?.HapticFeedback.impactOccurred('light');
-          }}
-          className={`w-full flex items-center justify-between px-4 py-3 bg-transparent rounded-xl border transition-colors ${
-            isLight ? 'border-gray-200 hover:bg-gray-100' : 'border-white/20 hover:bg-white/10'
-          }`}
-        >
-          <span className={`font-medium ${ac.pageHeading}`}>{t('menu.support') || 'Підтримка'}</span>
-          <ChevronRight size={20} className={ac.mutedText} />
-        </button>
-        
-        <button
-          onClick={() => {
-            router.push(`/${language}/faq`);
-            tg?.HapticFeedback.impactOccurred('light');
-          }}
-          className={`w-full flex items-center justify-between px-4 py-3 bg-transparent rounded-xl border transition-colors ${
-            isLight ? 'border-gray-200 hover:bg-gray-100' : 'border-white/20 hover:bg-white/10'
-          }`}
-        >
-          <span className={`font-medium ${ac.pageHeading}`}>{t('navigation.faq')}</span>
-          <ChevronRight size={20} className={ac.mutedText} />
-        </button>
+        <div className="space-y-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              router.push(`/${lang}/subscriptions`);
+              tg?.HapticFeedback?.impactOccurred?.('light');
+            }}
+            className={`w-full flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl border transition-colors ${
+              isLight
+                ? 'border-[#3F5331]/20 bg-white hover:bg-[#E8F0E0]/50 shadow-sm'
+                : 'border-[#C8E6A0]/25 bg-white/[0.04] hover:bg-white/10'
+            }`}
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <Bell
+                size={20}
+                className={`shrink-0 ${isLight ? 'text-[#3F5331]' : 'text-[#C8E6A0]'}`}
+                strokeWidth={2}
+              />
+              <div className="min-w-0 text-left">
+                <p className={`text-sm font-semibold ${ac.pageHeading}`}>
+                  {t('subscriptions.title')}
+                </p>
+                <p className={`text-xs ${ac.mutedText}`}>{t('subscriptions.profileHint')}</p>
+              </div>
+            </div>
+            <ChevronRight size={18} className={`shrink-0 ${ac.mutedText}`} />
+          </button>
 
-        <button
-          onClick={() => {
-            router.push(`/${language}/privacy`);
-            tg?.HapticFeedback.impactOccurred('light');
-          }}
-          className={`w-full flex items-center justify-between px-4 py-3 bg-transparent rounded-xl border transition-colors ${
-            isLight ? 'border-gray-200 hover:bg-gray-100' : 'border-white/20 hover:bg-white/10'
-          }`}
-        >
-          <span className={`font-medium ${ac.pageHeading}`}>{t('privacy.title')}</span>
-          <ChevronRight size={20} className={ac.mutedText} />
-        </button>
+          <LanguageSwitcher tg={tg} fullWidth />
+
+          <button
+            type="button"
+            onClick={() => {
+              const supportManager = SUPPORT_MANAGER_URL;
+              if (tg && tg.openTelegramLink) {
+                tg.openTelegramLink(supportManager);
+                tg.HapticFeedback?.impactOccurred('medium');
+              } else {
+                window.location.href = supportManager;
+              }
+              tg?.HapticFeedback.impactOccurred('light');
+            }}
+            className={`w-full flex items-center justify-between px-4 py-3 bg-transparent rounded-xl border transition-colors ${
+              isLight ? 'border-gray-200 hover:bg-gray-100' : 'border-white/20 hover:bg-white/10'
+            }`}
+          >
+            <span className={`font-medium ${ac.pageHeading}`}>
+              {t('menu.support') || 'Підтримка'}
+            </span>
+            <ChevronRight size={20} className={ac.mutedText} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              router.push(`/${language}/faq`);
+              tg?.HapticFeedback.impactOccurred('light');
+            }}
+            className={`w-full flex items-center justify-between px-4 py-3 bg-transparent rounded-xl border transition-colors ${
+              isLight ? 'border-gray-200 hover:bg-gray-100' : 'border-white/20 hover:bg-white/10'
+            }`}
+          >
+            <span className={`font-medium ${ac.pageHeading}`}>{t('navigation.faq')}</span>
+            <ChevronRight size={20} className={ac.mutedText} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              router.push(`/${language}/privacy`);
+              tg?.HapticFeedback.impactOccurred('light');
+            }}
+            className={`w-full flex items-center justify-between px-4 py-3 bg-transparent rounded-xl border transition-colors ${
+              isLight ? 'border-gray-200 hover:bg-gray-100' : 'border-white/20 hover:bg-white/10'
+            }`}
+          >
+            <span className={`font-medium ${ac.pageHeading}`}>{t('privacy.title')}</span>
+            <ChevronRight size={20} className={ac.mutedText} />
+          </button>
+        </div>
       </div>
     </div>
 

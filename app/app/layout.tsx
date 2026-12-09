@@ -74,7 +74,7 @@ export default function RootLayout({
       <body className={`${montserrat.variable} antialiased`}>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var k='appAppearanceTheme',t=localStorage.getItem(k);document.documentElement.setAttribute('data-theme',t==='light'||t==='dark'?t:'dark');}catch(e){document.documentElement.setAttribute('data-theme','dark');}try{var L=document.getElementById('app-boot-splash-logo');if(L){var th=document.documentElement.getAttribute('data-theme');L.src=th==='light'?'/images/Group-1000007086-light.svg':'/images/Group%201000007086.svg';}}catch(e2){}})();`,
+            __html: `(function(){try{var k='appAppearanceTheme',t=localStorage.getItem(k);document.documentElement.setAttribute('data-theme',t==='light'||t==='dark'?t:'dark');}catch(e){document.documentElement.setAttribute('data-theme','dark');}try{var L=document.getElementById('app-boot-splash-logo');if(L){var th=document.documentElement.getAttribute('data-theme');L.src=th==='light'?'/images/Group-1000007086-light.svg':'/images/Group%201000007086.svg';}}catch(e2){}try{var q=location.search||'',h=location.hash||'',ua=navigator.userAgent||'';if(/Telegram/i.test(ua)||/tgWebApp/i.test(q+h)||/[?&]telegramId=/.test(q)){document.documentElement.setAttribute('data-tg-mobile','1');}}catch(e3){}})();`,
           }}
         />
         {/* Cold-start splash до гідрації React (той самий вигляд, що page-transition) */}

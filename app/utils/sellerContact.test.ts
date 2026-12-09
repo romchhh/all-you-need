@@ -5,29 +5,28 @@ import {
 } from '@/utils/sellerContact';
 
 describe('buildSellerContactMessage', () => {
-  it('formats marketplace contact message with photo and deep link', () => {
+  it('formats canonical contact message with short photo link', () => {
     const message = buildSellerContactMessage(
-      'Электросамокат 0,35 kW, колеса 10"',
+      'Электросамокат 0,35 kW, колеса 10',
       'https://t.me/TradeGroundBot?startapp=listing_37111',
       'ru',
-      {
-        imageUrl:
-          'https://tradegrnd.com/api/images/listings/originals/pi206523_8f2f23798c3d_0.jpg',
-      }
+      { listingId: 37111 }
     );
 
     expect(message).toBe(
       [
-        'Здравствуйте!',
-        'Нашел(а) ваше объявление:',
-        'Электросамокат 0,35 kW, колеса 10"',
+        '👋 Здравствуйте!',
+        'Меня заинтересовало ваше объявление:',
         '',
-        'https://tradegrnd.com/api/images/listings/originals/pi206523_8f2f23798c3d_0.jpg',
-        '',
-        'Открыть в маркетплейс',
-        'https://t.me/TradeGroundBot?startapp=listing_37111',
+        'Электросамокат 0,35 kW, колеса 10',
         '',
         'Предложение ещё актуально?',
+        '',
+        '📷 Фото:',
+        'https://tradegrnd.com/p/37111',
+        '',
+        '🔗 Открыть объявление:',
+        'https://t.me/TradeGroundBot?startapp=listing_37111',
       ].join('\n')
     );
   });
@@ -36,12 +35,15 @@ describe('buildSellerContactMessage', () => {
     const message = buildSellerContactMessage(
       'BMW 3 F30',
       'https://t.me/TradeGroundBot?startapp=listing_1',
-      'uk'
+      'uk',
+      { listingId: 1 }
     );
-    expect(message).toContain('Вітаю!');
-    expect(message).toContain('Знайшов(ла) ваше оголошення:');
-    expect(message).toContain('Відкрити в маркетплейсі');
+    expect(message).toContain('👋 Вітаю!');
+    expect(message).toContain('Мене зацікавило ваше оголошення:');
     expect(message).toContain('Пропозиція ще актуальна?');
+    expect(message).toContain('📷 Фото:');
+    expect(message).toContain('/p/1');
+    expect(message).toContain('🔗 Відкрити оголошення:');
   });
 });
 
@@ -52,7 +54,7 @@ describe('buildSellerTelegramLink', () => {
       longTitle,
       'https://t.me/TradeGroundBot?startapp=listing_99',
       'ru',
-      { imageUrl: `https://tradegrnd.com/api/images/${'x'.repeat(200)}.jpg` }
+      { listingId: 99 }
     );
     const link = buildSellerTelegramLink('seller_user', message);
     expect(link.startsWith('https://t.me/seller_user?text=')).toBe(true);
