@@ -3,11 +3,15 @@
  * - мобільні (ios / android / android_x): expand + fullscreen;
  * - десктоп / веб / macOS / будь-що інше: без expand/fullscreen.
  *
- * Відступи шапки: у fullscreen — safeAreaInset + contentSafeAreaInset від Telegram;
- * якщо insets 0 (WebView ще під хром) — згортаємо, щоб не зсунути лого/фото.
+ * Шапка: той самий відступ, що на вітрині (notch + ≤ pt-9).
+ * Не сумуємо safeAreaInset + contentSafeAreaInset — Telegram часто віддає
+ * content уже з notch, і сума сильно опускає лого (особливо з DM-підписки).
  */
 
 const MOBILE_PLATFORMS = new Set(['ios', 'android', 'android_x']);
+
+/** Класичний запас під кнопки Telegram у fullscreen (колишній pt-9). */
+const HEADER_CHROME_MAX_PX = 36;
 
 type TgSafeInsets = { top?: number; bottom?: number; left?: number; right?: number };
 
@@ -26,8 +30,8 @@ type TgLike = {
   contentSafeAreaInset?: TgSafeInsets;
 };
 
-function pxInset(value: number | undefined): string {
-  return `${Math.max(0, Number(value) || 0)}px`;
+function pxInset(value: number): string {
+  return `${Math.max(0, value)}px`;
 }
 
 function notifyHeaderRemeasure(): void {
@@ -46,9 +50,41 @@ function collapseHeaderInsets(root: HTMLElement): void {
 }
 
 /**
+ * Top-inset як на вітрині: notch + ≤36px під chrome.
+ * Усе в --app-safe-top (без другої полиці --app-header-extra-top),
+ * бо сума safe+content з DM сильно опускає лого.
+ */
+function applyFullscreenHeaderInsets(root: HTMLElement, tg: TgLike): void {
+  root.dataset.tgFullscreen = '1';
+
+  const s = typeof tg.safeAreaInset?.top === 'number' ? Math.max(0, tg.safeAreaInset.top) : 0;
+  const c =
+    typeof tg.contentSafeAreaInset?.top === 'number'
+      ? Math.max(0, tg.contentSafeAreaInset.top)
+      : 0;
+
+  if (s > 0 || c > 0) {
+    let topPx: number;
+    if (s > 0 && c > 0) {
+      // Не сумуємо: content часто вже містить notch. Кап = notch + pt-9.
+      topPx = Math.min(Math.max(s, c), s + HEADER_CHROME_MAX_PX);
+    } else if (c > 0) {
+      topPx = Math.min(c, 59 + HEADER_CHROME_MAX_PX);
+    } else {
+      topPx = s + HEADER_CHROME_MAX_PX;
+    }
+    root.style.setProperty('--app-safe-top', pxInset(topPx));
+    root.style.setProperty('--app-header-extra-top', '0px');
+    return;
+  }
+
+  // Немає Bot API insets — класика вітрини: env(safe-area) + pt-9
+  root.style.setProperty('--app-safe-top', 'max(env(safe-area-inset-top, 0px), 10px)');
+  root.style.setProperty('--app-header-extra-top', '2.25rem');
+}
+
+/**
  * Синхрон відступів шапки під стан Mini App.
- * Fullscreen з реальними insets Telegram → застосовуємо їх.
- * Інакше згортаємо (не дублюємо env(safe-area) поверх уже зсунутого WebView).
  */
 export function syncTelegramHeaderInsets(tg?: TgLike | null): void {
   if (typeof document === 'undefined') return;
@@ -72,29 +108,8 @@ export function syncTelegramHeaderInsets(tg?: TgLike | null): void {
 
   root.dataset.tgMobile = '1';
 
-  const safeTop = tg.safeAreaInset?.top;
-  const contentTop = tg.contentSafeAreaInset?.top;
-  const hasSafe = typeof safeTop === 'number';
-  const hasContent = typeof contentTop === 'number';
-
   if (tg.isFullscreen === true) {
-    if (hasSafe || hasContent) {
-      const s = hasSafe ? Number(safeTop) : 0;
-      const c = hasContent ? Number(contentTop) : 0;
-      if (s <= 0 && c <= 0) {
-        collapseHeaderInsets(root);
-        notifyHeaderRemeasure();
-        return;
-      }
-      root.dataset.tgFullscreen = '1';
-      root.style.setProperty('--app-safe-top', pxInset(s));
-      root.style.setProperty('--app-header-extra-top', pxInset(c));
-      notifyHeaderRemeasure();
-      return;
-    }
-    root.dataset.tgFullscreen = '1';
-    root.style.setProperty('--app-safe-top', 'max(env(safe-area-inset-top, 0px), 10px)');
-    root.style.setProperty('--app-header-extra-top', '0.35rem');
+    applyFullscreenHeaderInsets(root, tg);
     notifyHeaderRemeasure();
     return;
   }
@@ -142,8 +157,7 @@ export function expandTelegramViewportIfMobile(tg?: TgLike | null): void {
 }
 
 /**
- * Готовність Mini App + viewport-режим залежно від платформи.
- * У т.ч. з повідомлення підписки на пошук — теж requestFullscreen.
+ * Готовність Mini App + viewport (вітрина, товар, вхід з підписки на пошук).
  */
 export function ensureTelegramViewportFullscreen(): void {
   if (typeof window === 'undefined') return;
