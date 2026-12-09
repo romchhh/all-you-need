@@ -6,15 +6,12 @@ import {
   ensureTelegramViewportFullscreen,
   expandTelegramViewportIfMobile,
   isTelegramMobileClient,
-  isTelegramNotificationListingEntry,
   syncTelegramHeaderInsets,
 } from '@/lib/telegram/telegramViewport';
 
 /**
  * Готовність Mini App + viewport на кожній сторінці.
- * Fullscreen лише на мобільних (ios/android); на десктопі — ні.
- * Повторюємо sync: telegram-web-app.js з defer і web_app з повідомлення
- * часто готові пізніше за перший paint (лого/фото інакше з’їжджають вниз).
+ * Fullscreen на мобільних завжди (вітрина, профіль, вхід з підписки на пошук).
  */
 export function TelegramMiniAppViewport() {
   const pathname = usePathname();
@@ -66,6 +63,8 @@ function attachViewportListeners(tg: {
   isVersionAtLeast?: (version: string) => boolean;
   platform?: string;
   expand?: () => void;
+  safeAreaInset?: { top?: number };
+  contentSafeAreaInset?: { top?: number };
 }): () => void {
   const onViewport = () => {
     if (!isTelegramMobileClient(tg)) {
@@ -83,12 +82,7 @@ function attachViewportListeners(tg: {
     expandTelegramViewportIfMobile(tg);
     syncTelegramHeaderInsets(tg);
 
-    // Не форсуємо fullscreen на вході з DM (?listing=&telegramId=)
-    if (
-      !isTelegramNotificationListingEntry() &&
-      typeof tg.isVersionAtLeast === 'function' &&
-      tg.isVersionAtLeast('8.0')
-    ) {
+    if (typeof tg.isVersionAtLeast === 'function' && tg.isVersionAtLeast('8.0')) {
       if (tg.isFullscreen === false && typeof tg.requestFullscreen === 'function') {
         try {
           tg.requestFullscreen();
