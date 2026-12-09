@@ -1096,8 +1096,8 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
 
   return (
     <>
-    <div className="flex min-h-[100dvh] flex-col pb-24">
-      <div className="flex-1">
+    <div className="flex flex-col pb-[calc(3.75rem+max(env(safe-area-inset-bottom,0px),0.5rem)+0.75rem)]">
+      <div>
       {isBusinessView ? (
         businessProfile ? (
         <>
@@ -1576,16 +1576,11 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
 
       </div>
 
-      {/* У потоці сторінки; sticky лише коли доскролили до блоку — над нижньою навігацією */}
+      {/* Звичайний кінець сторінки: після «Політика» далі скролити нікуди */}
       <div
-        className={`sticky z-[45] mx-4 mt-auto mb-2 space-y-2.5 border-t px-0 pt-5 backdrop-blur-xl ${
-          isLight
-            ? 'border-gray-200/90 bg-[#f3f4f6]/92'
-            : 'border-white/10 bg-black/85'
+        className={`mx-4 mt-6 space-y-2.5 border-t pt-5 ${
+          isLight ? 'border-gray-200' : 'border-white/10'
         }`}
-        style={{
-          bottom: 'calc(3.75rem + max(env(safe-area-inset-bottom, 0px), 0.5rem))',
-        }}
       >
         <button
           type="button"
