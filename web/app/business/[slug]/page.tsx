@@ -6,6 +6,7 @@ import { getLocale, type Lang } from '@/lib/i18n';
 import { getBusinessById } from '@/lib/home';
 import { pageMetadata } from '@/lib/seo';
 import { parseBusinessParam } from '@/lib/urls';
+import { formatWorkingHoursForDisplay } from '@/lib/working-hours';
 
 type PageProps = {
   params?: Promise<{ slug: string }> | { slug: string };
@@ -68,6 +69,7 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
       ? business.website
       : `https://${business.website}`
     : null;
+  const workingHoursText = formatWorkingHoursForDisplay(business.workingHours, lang);
 
   return (
     <article className="tg-container py-8 sm:py-12">
@@ -176,9 +178,14 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
                 </a>
               </li>
             ) : null}
-            {business.workingHours ? (
-              <li className="text-[var(--tg-muted)]">
-                {lang === 'uk' ? 'Години роботи' : 'Часы работы'}: {business.workingHours}
+            {workingHoursText ? (
+              <li>
+                <p className="text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--tg-muted)]">
+                  {lang === 'uk' ? 'Години роботи' : 'Часы работы'}
+                </p>
+                <p className="mt-1 whitespace-pre-wrap text-[14px] leading-relaxed text-[var(--tg-ink)]">
+                  {workingHoursText}
+                </p>
               </li>
             ) : null}
           </ul>
