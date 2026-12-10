@@ -1,7 +1,16 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { Globe, Instagram, MapPin, Phone, Star, User } from 'lucide-react';
+import {
+  Clock,
+  Globe,
+  Instagram,
+  MapPin,
+  Phone,
+  Send,
+  Star,
+  User,
+} from 'lucide-react';
 import { ProductCard } from '@/components/ProductCard';
 import { getLocale, type Lang } from '@/lib/i18n';
 import { getBusinessById } from '@/lib/home';
@@ -17,6 +26,26 @@ type PageProps = {
   params?: Promise<{ slug: string }> | { slug: string };
   searchParams?: Promise<{ lang?: string; city?: string }> | { lang?: string; city?: string };
 };
+
+function websiteLabel(raw: string): string {
+  try {
+    const url = new URL(raw.startsWith('http') ? raw : `https://${raw}`);
+    return url.hostname.replace(/^www\./, '');
+  } catch {
+    return raw.replace(/^https?:\/\//, '').replace(/\/$/, '');
+  }
+}
+
+function isPlaceholderWebsite(raw: string | null | undefined): boolean {
+  if (!raw) return true;
+  const host = websiteLabel(raw).toLowerCase();
+  return (
+    host.includes('localhost') ||
+    host.endsWith('.local') ||
+    host.includes('example.com') ||
+    host.includes('seed.tradeground')
+  );
+}
 
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const p = params instanceof Promise ? await params : params;
@@ -52,6 +81,7 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
   const p = params instanceof Promise ? await params : params;
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
   const lang: Lang = await getRequestLang(sp?.lang);
+  const uk = lang === 'uk';
   const t = getLocale(lang);
   const id = parseBusinessParam(p?.slug || '');
   if (!id) notFound();
@@ -72,8 +102,11 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
     owner?.name?.trim() ||
     [owner?.firstName, owner?.lastName].filter(Boolean).join(' ').trim() ||
     (owner?.username ? `@${owner.username}` : null);
-  const ownerHref =
-    owner && ownerName ? withLang(sellerHref(owner.id, ownerName), lang) : null;
+  const showOwner =
+    !!owner &&
+    !!ownerName &&
+    ownerName.trim().toLowerCase() !== business.name.trim().toLowerCase();
+  const ownerHref = showOwner ? withLang(sellerHref(owner!.id, ownerName!), lang) : null;
 
   const listings = await listBusinessVitrine(
     business.userId,
@@ -86,167 +119,237 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
       ? business.telegram
       : `https://t.me/${business.telegram.replace(/^@/, '')}`
     : null;
+  const telegramLabel = business.telegram
+    ? business.telegram.startsWith('http')
+      ? 'Telegram'
+      : `@${business.telegram.replace(/^@/, '')}`
+    : null;
   const instagramHref = business.instagram
     ? business.instagram.startsWith('http')
       ? business.instagram
       : `https://instagram.com/${business.instagram.replace(/^@/, '')}`
     : null;
-  const websiteHref = business.website
-    ? business.website.startsWith('http')
-      ? business.website
+  const showWebsite = !!business.website && !isPlaceholderWebsite(business.website);
+  const websiteHref = showWebsite
+    ? business.website!.startsWith('http')
+      ? business.website!
       : `https://${business.website}`
     : null;
   const workingHoursText = formatWorkingHoursForDisplay(business.workingHours, lang);
+  const description = (business.fullDescription || business.description || '').trim();
+
+  type ContactRow = {
+    key: string;
+    href: string;
+    icon: typeof Phone;
+    label: string;
+    external?: boolean;
+  };
+
+  const contacts: ContactRow[] = [];
+  if (business.phone) {
+    contacts.push({
+      key: 'phone',
+      href: `tel:${business.phone}`,
+      icon: Phone,
+      label: business.phone,
+    });
+  }
+  if (telegramHref) {
+    contacts.push({
+      key: 'telegram',
+      href: telegramHref,
+      icon: Send,
+      label: telegramLabel || 'Telegram',
+      external: true,
+    });
+  }
+  if (instagramHref) {
+    contacts.push({
+      key: 'instagram',
+      href: instagramHref,
+      icon: Instagram,
+      label: 'Instagram',
+      external: true,
+    });
+  }
+  if (websiteHref && business.website) {
+    contacts.push({
+      key: 'website',
+      href: websiteHref,
+      icon: Globe,
+      label: websiteLabel(business.website),
+      external: true,
+    });
+  }
+
+  const primaryCta = contacts[0] || null;
 
   return (
-    <article className="tg-container py-8 sm:py-12">
-      <p className="text-[13px] text-[var(--tg-muted)]">
-        <Link href={withLang('/businesses', lang)} className="hover:text-[var(--tg-ink)]">
-          {t.allBusinesses}
-        </Link>
-        <span className="mx-2">/</span>
-        <span className="text-[var(--tg-ink)]">{business.name}</span>
-      </p>
-
-      <div className="mt-5 overflow-hidden rounded-[24px]">
-        {business.coverUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={business.coverUrl}
-            alt=""
-            className="h-[200px] w-full object-cover sm:h-[280px]"
-          />
-        ) : (
-          <div className="h-[200px] w-full bg-gradient-to-br from-[var(--tg-olive)] to-[var(--tg-lime)] sm:h-[280px]" />
-        )}
-      </div>
-
-      <div className="relative -mt-8 flex items-end gap-4 px-1 sm:-mt-10">
-        <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--tg-header)] text-[16px] font-semibold text-[var(--tg-lime)] ring-[4px] ring-white sm:h-20 sm:w-20 sm:text-[18px]">
-          {business.initials}
-        </span>
-        <div className="pb-1">
-          <h1 className="text-[24px] font-bold tracking-tight text-[var(--tg-ink)] sm:text-[32px]">
-            {business.name}
-          </h1>
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[var(--tg-muted)]">
-            <span className="inline-flex items-center gap-1">
-              <MapPin size={14} aria-hidden />
-              {business.city}
-            </span>
-            <span className="inline-flex items-center gap-1 text-[var(--tg-ink)]">
-              <Star size={14} className="fill-[var(--tg-star)] text-[var(--tg-star)]" aria-hidden />
-              <span className="font-medium">{business.rating.toFixed(1)}</span>
-              <span className="text-[var(--tg-muted)]">
-                ({business.reviewsCount} {t.reviews})
-              </span>
-            </span>
-          </div>
+    <article className="pb-12 sm:pb-16">
+      {/* Cover photo hero */}
+      <div className="relative overflow-hidden bg-[var(--tg-header)] text-white">
+        <div className="absolute inset-0">
+          {business.coverUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={business.coverUrl}
+              alt=""
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <div className="h-full w-full bg-gradient-to-br from-[var(--tg-olive)] via-[var(--tg-header)] to-[var(--tg-lime)]/35" />
+          )}
+          <div className="absolute inset-0 bg-gradient-to-t from-[var(--tg-header)] via-[var(--tg-header)]/70 to-black/25" />
         </div>
-      </div>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[1.4fr_0.8fr]">
-        <section>
-          <h2 className="text-[16px] font-semibold text-[var(--tg-ink)]">{t.description}</h2>
-          <p className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed text-[#4b5563]">
-            {business.fullDescription || '—'}
-          </p>
-          {ownerHref && ownerName ? (
-            <Link
-              href={ownerHref}
-              className="mt-5 inline-flex items-center gap-2 rounded-full border border-[var(--tg-border)] bg-white px-4 py-2 text-[13px] font-medium text-[var(--tg-ink)] hover:bg-[var(--tg-surface)]"
-            >
-              <User size={14} aria-hidden />
-              {t.seller}: {ownerName}
+        <div className="tg-container relative flex min-h-[220px] flex-col justify-end pb-7 pt-6 sm:min-h-[280px] sm:pb-9 sm:pt-8 lg:min-h-[320px]">
+          <p className="text-[13px] text-white/65">
+            <Link href={withLang('/businesses', lang)} className="hover:text-white">
+              {t.allBusinesses}
             </Link>
-          ) : null}
-        </section>
+            <span className="mx-2 text-white/35">/</span>
+            <span className="text-white/90">{business.name}</span>
+          </p>
 
-        <aside className="h-fit rounded-[20px] border border-[var(--tg-border)] bg-white p-5">
-          <h2 className="text-[14px] font-semibold uppercase tracking-[0.06em] text-[var(--tg-muted)]">
-            {lang === 'uk' ? 'Контакти' : 'Контакты'}
-          </h2>
-          <ul className="mt-4 space-y-3 text-[14px] text-[var(--tg-ink)]">
-            {business.address ? (
-              <li className="flex gap-2">
-                <MapPin size={16} className="mt-0.5 shrink-0 text-[var(--tg-muted)]" aria-hidden />
-                <span>{business.address}</span>
-              </li>
+          <div className="mt-8 flex flex-col gap-5 sm:mt-10 sm:flex-row sm:items-end sm:justify-between lg:mt-14">
+            <div className="flex min-w-0 items-end gap-4">
+              <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-[20px] bg-white text-[18px] font-bold text-[var(--tg-header)] shadow-[0_10px_30px_rgba(0,0,0,0.28)] sm:h-[4.75rem] sm:w-[4.75rem] sm:rounded-[24px] sm:text-[20px]">
+                {business.initials}
+              </span>
+              <div className="min-w-0 pb-0.5">
+                <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[36px]">
+                  {business.name}
+                </h1>
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-white/75">
+                  <span className="inline-flex items-center gap-1.5">
+                    <MapPin size={14} className="text-[var(--tg-lime)]" aria-hidden />
+                    {business.city}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-white">
+                    <Star
+                      size={14}
+                      className="fill-[var(--tg-star)] text-[var(--tg-star)]"
+                      aria-hidden
+                    />
+                    <span className="font-semibold">{business.rating.toFixed(1)}</span>
+                    <span className="text-white/55">
+                      ({business.reviewsCount} {t.reviews})
+                    </span>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {primaryCta ? (
+              <a
+                href={primaryCta.href}
+                {...(primaryCta.external ? { target: '_blank', rel: 'noreferrer' } : {})}
+                className="tg-btn-lime inline-flex h-11 shrink-0 items-center justify-center gap-2 px-5 text-[14px]"
+              >
+                <primaryCta.icon size={15} className="text-[var(--tg-ink)]" aria-hidden />
+                <span className="text-[var(--tg-ink)]">
+                  {primaryCta.key === 'phone'
+                    ? uk
+                      ? 'Зателефонувати'
+                      : 'Позвонить'
+                    : primaryCta.label}
+                </span>
+              </a>
             ) : null}
-            {business.phone ? (
-              <li>
-                <a href={`tel:${business.phone}`} className="inline-flex items-center gap-2 hover:underline">
-                  <Phone size={16} className="text-[var(--tg-muted)]" aria-hidden />
-                  {business.phone}
-                </a>
-              </li>
-            ) : null}
-            {telegramHref ? (
-              <li>
-                <a href={telegramHref} target="_blank" rel="noreferrer" className="hover:underline">
-                  Telegram
-                </a>
-              </li>
-            ) : null}
-            {instagramHref ? (
-              <li>
-                <a
-                  href={instagramHref}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-2 hover:underline"
-                >
-                  <Instagram size={16} className="text-[var(--tg-muted)]" aria-hidden />
-                  Instagram
-                </a>
-              </li>
-            ) : null}
-            {websiteHref ? (
-              <li>
-                <a
-                  href={websiteHref}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-2 hover:underline"
-                >
-                  <Globe size={16} className="text-[var(--tg-muted)]" aria-hidden />
-                  Website
-                </a>
-              </li>
-            ) : null}
-            {workingHoursText ? (
-              <li>
-                <p className="text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--tg-muted)]">
-                  {lang === 'uk' ? 'Години роботи' : 'Часы работы'}
-                </p>
-                <p className="mt-1 whitespace-pre-wrap text-[14px] leading-relaxed text-[var(--tg-ink)]">
-                  {workingHoursText}
-                </p>
-              </li>
-            ) : null}
-          </ul>
-        </aside>
+          </div>
+        </div>
       </div>
 
-      <section className="mt-10 sm:mt-12">
-        <div className="flex items-end justify-between gap-3">
-          <h2 className="text-[16px] font-semibold text-[var(--tg-ink)] sm:text-[18px]">
-            {t.businessListings}
-          </h2>
-          {listings.length > 0 ? (
-            <span className="text-[13px] text-[var(--tg-muted)]">{listings.length}</span>
+      <div className="tg-container mt-5 sm:mt-7 lg:mt-8">
+        {/* Desktop: description + contacts side by side; mobile: stacked */}
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.85fr)] lg:gap-6 lg:items-start">
+          <section className="rounded-[22px] border border-[var(--tg-border)] bg-white p-5 sm:p-6 lg:p-7">
+            <h2 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-[var(--tg-muted)]">
+              {t.description}
+            </h2>
+            <p className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed text-[var(--tg-ink)] sm:text-[16px]">
+              {description || '—'}
+            </p>
+
+            {(business.address || workingHoursText || showOwner) && (
+              <div className="mt-5 grid gap-3 border-t border-[var(--tg-border)] pt-5 sm:grid-cols-2">
+                {business.address ? (
+                  <div className="flex gap-2.5 text-[13px] text-[var(--tg-ink)] sm:text-[14px]">
+                    <MapPin size={15} className="mt-0.5 shrink-0 text-[var(--tg-olive)]" aria-hidden />
+                    <span>{business.address}</span>
+                  </div>
+                ) : null}
+                {workingHoursText ? (
+                  <div className="flex gap-2.5 text-[13px] text-[var(--tg-ink)] sm:text-[14px]">
+                    <Clock size={15} className="mt-0.5 shrink-0 text-[var(--tg-olive)]" aria-hidden />
+                    <span className="whitespace-pre-wrap">{workingHoursText}</span>
+                  </div>
+                ) : null}
+                {ownerHref && ownerName ? (
+                  <div className="sm:col-span-2">
+                    <Link
+                      href={ownerHref}
+                      className="inline-flex items-center gap-2 text-[13px] font-medium text-[var(--tg-olive)]"
+                    >
+                      <User size={14} aria-hidden />
+                      {t.seller}: {ownerName}
+                    </Link>
+                  </div>
+                ) : null}
+              </div>
+            )}
+          </section>
+
+          {contacts.length > 0 ? (
+            <aside className="h-fit rounded-[22px] border border-[var(--tg-border)] bg-white p-5 sm:p-6">
+              <h2 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-[var(--tg-muted)]">
+                {uk ? 'Контакти' : 'Контакты'}
+              </h2>
+              <ul className="mt-3 divide-y divide-[var(--tg-border)]">
+                {contacts.map((row) => {
+                  const Icon = row.icon;
+                  return (
+                    <li key={row.key}>
+                      <a
+                        href={row.href}
+                        {...(row.external ? { target: '_blank', rel: 'noreferrer' } : {})}
+                        className="flex items-center gap-3 py-3 text-[14px] text-[var(--tg-ink)] hover:text-[var(--tg-olive)]"
+                      >
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--tg-surface)] text-[var(--tg-olive)]">
+                          <Icon size={15} aria-hidden />
+                        </span>
+                        <span className="min-w-0 truncate font-medium">{row.label}</span>
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </aside>
           ) : null}
         </div>
-        {listings.length === 0 ? (
-          <p className="mt-4 text-[14px] text-[var(--tg-muted)]">{t.noListings}</p>
-        ) : (
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-            {listings.map((card) => (
-              <ProductCard key={card.id} card={card} />
-            ))}
-          </div>
-        )}
-      </section>
+
+        <section className="mt-8 sm:mt-10">
+          <h2 className="text-[20px] font-bold tracking-tight text-[var(--tg-ink)] sm:text-[24px]">
+            {t.businessListings}
+            {listings.length > 0 ? (
+              <span className="ml-2 text-[15px] font-medium text-[var(--tg-muted)]">
+                {listings.length}
+              </span>
+            ) : null}
+          </h2>
+
+          {listings.length === 0 ? (
+            <p className="mt-3 text-[14px] text-[var(--tg-muted)]">{t.noListings}</p>
+          ) : (
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+              {listings.map((card) => (
+                <ProductCard key={card.id} card={card} />
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
     </article>
   );
 }

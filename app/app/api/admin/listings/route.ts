@@ -5,31 +5,164 @@ import { requireAdminAuth } from '@/utils/adminAuth';
 import { sqlLikeOp } from '@/lib/dbSql';
 import { sqlLikeContainsPattern } from '@/lib/listings/searchVariants';
 
+type ListingSource = 'website' | 'mini_app' | 'telegram' | 'marketplace';
+
+function normalizeSource(raw: string | null): ListingSource {
+  if (raw === 'website' || raw === 'web') return 'website';
+  if (raw === 'mini_app' || raw === 'miniapp') return 'mini_app';
+  if (raw === 'telegram') return 'telegram';
+  // legacy default: all marketplace Listings (web + mini_app)
+  return 'marketplace';
+}
+
+function parseImages(raw: unknown): string[] {
+  try {
+    if (typeof raw === 'string' && raw.trim()) return JSON.parse(raw);
+    if (Array.isArray(raw)) return raw as string[];
+  } catch {
+    /* ignore */
+  }
+  return [];
+}
+
+function parseTags(raw: unknown): string[] {
+  try {
+    if (typeof raw === 'string' && raw.trim()) return JSON.parse(raw);
+    if (Array.isArray(raw)) return raw as string[];
+  } catch {
+    /* ignore */
+  }
+  return [];
+}
+
 export async function GET(request: NextRequest) {
   try {
     await requireAdminAuth();
 
     const searchParams = request.nextUrl.searchParams;
-    const status = searchParams.get('status'); // all, pending, approved, active, sold, expired, hidden
+    const source = normalizeSource(searchParams.get('source'));
+    const status = searchParams.get('status');
     const dateFrom = searchParams.get('dateFrom');
     const dateTo = searchParams.get('dateTo');
-    const category = searchParams.get('category');
     const search = searchParams.get('search');
-    const limit = parseInt(searchParams.get('limit') || '50');
-    const offset = parseInt(searchParams.get('offset') || '0');
+    const limit = parseInt(searchParams.get('limit') || '50', 10);
+    const offset = parseInt(searchParams.get('offset') || '0', 10);
 
     const currencyColumnExists = await ensureCurrencyColumn();
+    const likeOp = sqlLikeOp();
 
+    // ——— Telegram bot native listings (TelegramListing) ———
+    if (source === 'telegram') {
+      let whereClause = 'WHERE 1=1';
+      const params: unknown[] = [];
+
+      if (status && status !== 'all') {
+        whereClause += ' AND tl.status = ?';
+        params.push(status);
+      }
+      if (dateFrom) {
+        whereClause += ' AND tl.createdAt >= ?';
+        params.push(new Date(dateFrom).toISOString());
+      }
+      if (dateTo) {
+        whereClause += ' AND tl.createdAt <= ?';
+        params.push(new Date(dateTo).toISOString());
+      }
+      if (search) {
+        const pattern = sqlLikeContainsPattern(search);
+        whereClause += ` AND (tl.title ${likeOp} ? OR tl.description ${likeOp} ? OR COALESCE(tl.location, '') ${likeOp} ?)`;
+        params.push(pattern, pattern, pattern);
+      }
+
+      const listQuery = `
+        SELECT
+          tl.id, tl.userId, tl.title, tl.description, tl.price, tl.currency,
+          tl.category, tl.subcategory, tl.condition, tl.location,
+          tl.status, tl.images, tl.createdAt, tl.updatedAt, tl.publishedAt,
+          u.username as sellerUsername,
+          u.firstName as sellerFirstName,
+          u.lastName as sellerLastName,
+          u.avatar as sellerAvatar,
+          CAST(u.telegramId AS TEXT) as sellerTelegramId
+        FROM TelegramListing tl
+        JOIN "User" u ON tl.userId = u.id
+        ${whereClause}
+        ORDER BY tl.createdAt DESC
+        LIMIT ? OFFSET ?
+      `;
+      const countQuery = `
+        SELECT COUNT(*) as count
+        FROM TelegramListing tl
+        ${whereClause}
+      `;
+
+      const [rows, countData] = await Promise.all([
+        executeWithRetry(() =>
+          prisma.$queryRawUnsafe(listQuery, ...params, limit, offset) as Promise<any[]>
+        ).catch((err) => {
+          console.error('[Admin Listings] telegram fetch error:', err);
+          return [] as any[];
+        }),
+        executeWithRetry(() =>
+          prisma.$queryRawUnsafe(countQuery, ...params) as Promise<Array<{ count: bigint }>>
+        ).catch(() => [{ count: BigInt(0) }]),
+      ]);
+
+      const listings = rows.map((listing: any) => ({
+        id: Number(listing.id),
+        userId: Number(listing.userId),
+        title: listing.title || '',
+        description: listing.description || '',
+        price: String(listing.price || '0'),
+        currency: listing.currency || null,
+        isFree: false,
+        category: listing.category || '',
+        subcategory: listing.subcategory || null,
+        condition: listing.condition || null,
+        location: listing.location || '',
+        views: 0,
+        status: listing.status || 'pending',
+        images: parseImages(listing.images),
+        tags: [] as string[],
+        createdAt: listing.createdAt,
+        updatedAt: listing.updatedAt,
+        publishedAt: listing.publishedAt || null,
+        source: 'telegram' as const,
+        createdVia: 'telegram_bot',
+        seller: {
+          id: Number(listing.userId),
+          username: listing.sellerUsername || null,
+          firstName: listing.sellerFirstName || null,
+          lastName: listing.sellerLastName || null,
+          avatar: listing.sellerAvatar || null,
+          telegramId: listing.sellerTelegramId?.toString() || '',
+        },
+        favoritesCount: 0,
+      }));
+
+      return NextResponse.json({
+        listings,
+        total: Number(countData[0]?.count || 0),
+        limit,
+        offset,
+        source,
+      });
+    }
+
+    // ——— Marketplace Listing table (website / mini_app / all) ———
     let whereClause = 'WHERE 1=1';
-    const params: any[] = [];
+    const params: unknown[] = [];
 
-    // Фільтр по статусу
+    if (source === 'website') {
+      whereClause += " AND COALESCE(l.createdVia, 'mini_app') = 'web'";
+    } else if (source === 'mini_app') {
+      whereClause += " AND COALESCE(l.createdVia, 'mini_app') <> 'web'";
+    }
+
     if (status && status !== 'all') {
       whereClause += ' AND l.status = ?';
       params.push(status);
     }
-
-    // Фільтр по датах створення
     if (dateFrom) {
       whereClause += ' AND l.createdAt >= ?';
       params.push(new Date(dateFrom).toISOString());
@@ -38,20 +171,14 @@ export async function GET(request: NextRequest) {
       whereClause += ' AND l.createdAt <= ?';
       params.push(new Date(dateTo).toISOString());
     }
-
-    // Фільтр по категорії видалено - показуємо всі категорії як текст
-
-    // Пошук
     if (search) {
-      const likeOp = sqlLikeOp();
+      const pattern = sqlLikeContainsPattern(search);
       whereClause += ` AND (l.title ${likeOp} ? OR l.description ${likeOp} ? OR l.location ${likeOp} ?)`;
-      const searchPattern = sqlLikeContainsPattern(search);
-      params.push(searchPattern, searchPattern, searchPattern);
+      params.push(pattern, pattern, pattern);
     }
 
-    // Отримуємо оголошення з маркетплейсу
     const marketplaceQuery = `
-      SELECT 
+      SELECT
         l.id,
         l.userId,
         l.title,
@@ -70,6 +197,7 @@ export async function GET(request: NextRequest) {
         l.createdAt,
         l.updatedAt,
         l.publishedAt,
+        COALESCE(l.createdVia, 'mini_app') as createdVia,
         u.username as sellerUsername,
         u.firstName as sellerFirstName,
         u.lastName as sellerLastName,
@@ -77,20 +205,18 @@ export async function GET(request: NextRequest) {
         CAST(u.telegramId AS TEXT) as sellerTelegramId,
         COALESCE((SELECT COUNT(*) FROM Favorite WHERE listingId = l.id), 0) as favoritesCount
       FROM Listing l
-      JOIN User u ON l.userId = u.id
+      JOIN "User" u ON l.userId = u.id
       ${whereClause}
       ORDER BY l.createdAt DESC
       LIMIT ? OFFSET ?
     `;
 
-    // Підрахунок для маркетплейсу
     const marketplaceCountQuery = `
       SELECT COUNT(*) as count
       FROM Listing l
       ${whereClause}
     `;
 
-    // Виконуємо запити для маркетплейсу
     let marketplaceListings: any[] = [];
     let marketplaceCountData: Array<{ count: bigint }> = [{ count: BigInt(0) }];
 
@@ -99,58 +225,38 @@ export async function GET(request: NextRequest) {
         prisma.$queryRawUnsafe(marketplaceQuery, ...params, limit, offset) as Promise<any[]>
       );
     } catch (error: any) {
-      console.error('[Admin Listings] Error fetching marketplace listings:', error);
-      // Продовжуємо з порожнім масивом
+      // Fallback if createdVia column not migrated yet
+      if (String(error?.message || '').includes('createdVia')) {
+        const fallbackWhere = whereClause
+          .replace(/ AND COALESCE\(l\.createdVia, 'mini_app'\) = 'web'/, ' AND 1=0')
+          .replace(/ AND COALESCE\(l\.createdVia, 'mini_app'\) <> 'web'/, '');
+        const fallbackQuery = marketplaceQuery
+          .replace(/COALESCE\(l\.createdVia, 'mini_app'\) as createdVia,/, `'mini_app' as createdVia,`)
+          .replace(whereClause, fallbackWhere);
+        const fallbackCount = marketplaceCountQuery.replace(whereClause, fallbackWhere);
+        marketplaceListings = await executeWithRetry(() =>
+          prisma.$queryRawUnsafe(fallbackQuery, ...params, limit, offset) as Promise<any[]>
+        );
+        marketplaceCountData = await executeWithRetry(() =>
+          prisma.$queryRawUnsafe(fallbackCount, ...params) as Promise<Array<{ count: bigint }>>
+        );
+      } else {
+        console.error('[Admin Listings] Error fetching marketplace listings:', error);
+      }
     }
 
-    try {
-      marketplaceCountData = await executeWithRetry(() =>
-        prisma.$queryRawUnsafe(marketplaceCountQuery, ...params) as Promise<Array<{ count: bigint }>>
-      );
-    } catch (error: any) {
-      console.error('[Admin Listings] Error counting marketplace listings:', error);
-      // Продовжуємо з нульовим значенням
+    if (marketplaceCountData[0]?.count === BigInt(0) && marketplaceListings.length >= 0) {
+      try {
+        marketplaceCountData = await executeWithRetry(() =>
+          prisma.$queryRawUnsafe(marketplaceCountQuery, ...params) as Promise<Array<{ count: bigint }>>
+        );
+      } catch (error: any) {
+        console.error('[Admin Listings] Error counting marketplace listings:', error);
+      }
     }
 
-    // Використовуємо тільки оголошення з маркетплейсу
-    const allListings = marketplaceListings.map((l: any) => ({ ...l, source: 'marketplace' }));
-
-    // Підрахунок total
-    const total = Number(marketplaceCountData[0]?.count || 0);
-
-    const formattedListings = allListings.map((listing: any) => {
-      // Безпечний парсинг images
-      let images: string[] = [];
-      try {
-        if (typeof listing.images === 'string') {
-          if (listing.images.trim()) {
-            images = JSON.parse(listing.images);
-          }
-        } else if (Array.isArray(listing.images)) {
-          images = listing.images;
-        }
-      } catch (e) {
-        console.warn(`[Admin Listings] Failed to parse images for listing ${listing.id}:`, e);
-        images = [];
-      }
-
-      // Всі оголошення з маркетплейсу
-
-      // Безпечний парсинг tags
-      let tags: string[] = [];
-      try {
-        if (listing.tags && typeof listing.tags === 'string') {
-          if (listing.tags.trim()) {
-            tags = JSON.parse(listing.tags);
-          }
-        } else if (Array.isArray(listing.tags)) {
-          tags = listing.tags;
-        }
-      } catch (e) {
-        console.warn(`[Admin Listings] Failed to parse tags for listing ${listing.id}:`, e);
-        tags = [];
-      }
-
+    const formattedListings = marketplaceListings.map((listing: any) => {
+      const createdVia = listing.createdVia || 'mini_app';
       return {
         id: Number(listing.id),
         userId: Number(listing.userId),
@@ -165,12 +271,13 @@ export async function GET(request: NextRequest) {
         location: listing.location || '',
         views: Number(listing.views || 0),
         status: listing.status || 'pending',
-        images: images,
-        tags: tags,
+        images: parseImages(listing.images),
+        tags: parseTags(listing.tags),
         createdAt: listing.createdAt,
         updatedAt: listing.updatedAt,
         publishedAt: listing.publishedAt || null,
-        source: 'marketplace',
+        source: createdVia === 'web' ? 'website' : 'mini_app',
+        createdVia,
         seller: {
           id: Number(listing.userId),
           username: listing.sellerUsername || null,
@@ -179,22 +286,23 @@ export async function GET(request: NextRequest) {
           avatar: listing.sellerAvatar || null,
           telegramId: listing.sellerTelegramId?.toString() || '',
         },
-        favoritesCount: typeof listing.favoritesCount === 'bigint' ? Number(listing.favoritesCount) : Number(listing.favoritesCount || 0),
+        favoritesCount:
+          typeof listing.favoritesCount === 'bigint'
+            ? Number(listing.favoritesCount)
+            : Number(listing.favoritesCount || 0),
       };
     });
 
     return NextResponse.json({
       listings: formattedListings,
-      total,
+      total: Number(marketplaceCountData[0]?.count || 0),
       limit,
       offset,
+      source,
     });
   } catch (error: any) {
     if (error.message === 'Unauthorized') {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      );
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     console.error('[Admin Listings] Error fetching admin listings:', {
       message: error.message,
@@ -202,9 +310,9 @@ export async function GET(request: NextRequest) {
       name: error.name,
     });
     return NextResponse.json(
-      { 
+      {
         error: 'Failed to fetch listings',
-        details: process.env.NODE_ENV === 'development' ? error.message : undefined
+        details: process.env.NODE_ENV === 'development' ? error.message : undefined,
       },
       { status: 500 }
     );
@@ -217,38 +325,33 @@ export async function DELETE(request: NextRequest) {
 
     const searchParams = request.nextUrl.searchParams;
     const id = searchParams.get('id');
+    const source = normalizeSource(searchParams.get('source'));
 
     if (!id) {
-      return NextResponse.json(
-        { error: 'Listing ID is required' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'Listing ID is required' }, { status: 400 });
     }
 
     const listingId = parseInt(id, 10);
     if (isNaN(listingId)) {
-      return NextResponse.json(
-        { error: 'Invalid listing ID' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'Invalid listing ID' }, { status: 400 });
     }
 
-    await executeWithRetry(() =>
-      prisma.$executeRawUnsafe(`DELETE FROM Listing WHERE id = ?`, listingId)
-    );
+    if (source === 'telegram') {
+      await executeWithRetry(() =>
+        prisma.$executeRawUnsafe(`DELETE FROM TelegramListing WHERE id = ?`, listingId)
+      );
+    } else {
+      await executeWithRetry(() =>
+        prisma.$executeRawUnsafe(`DELETE FROM Listing WHERE id = ?`, listingId)
+      );
+    }
 
     return NextResponse.json({ success: true });
   } catch (error: any) {
     if (error.message === 'Unauthorized') {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      );
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     console.error('Error deleting listing:', error);
-    return NextResponse.json(
-      { error: 'Failed to delete listing' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to delete listing' }, { status: 500 });
   }
 }

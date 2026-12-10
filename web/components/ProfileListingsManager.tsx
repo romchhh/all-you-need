@@ -12,32 +12,32 @@ function statusBadge(status: string | undefined, uk: boolean) {
   const map: Record<string, { label: string; className: string }> = {
     active: {
       label: uk ? 'Активне' : 'Активное',
-      className: 'bg-emerald-50 text-emerald-700',
+      className: 'bg-[var(--tg-lime-soft)] text-[var(--tg-ink)]',
     },
     approved: {
       label: uk ? 'Активне' : 'Активное',
-      className: 'bg-emerald-50 text-emerald-700',
+      className: 'bg-[var(--tg-lime-soft)] text-[var(--tg-ink)]',
     },
     pending_moderation: {
       label: uk ? 'На модерації' : 'На модерации',
-      className: 'bg-amber-50 text-amber-700',
+      className: 'bg-[var(--tg-surface)] text-[var(--tg-olive)] ring-1 ring-[var(--tg-olive)]/20',
     },
     sold: {
       label: uk ? 'Продано' : 'Продано',
-      className: 'bg-sky-50 text-sky-700',
+      className: 'bg-[var(--tg-header)]/8 text-[var(--tg-header)]',
     },
     deactivated: {
       label: uk ? 'Зняте' : 'Снято',
-      className: 'bg-gray-100 text-gray-600',
+      className: 'bg-[var(--tg-surface)] text-[var(--tg-muted)]',
     },
     rejected: {
       label: uk ? 'Відхилено' : 'Отклонено',
-      className: 'bg-red-50 text-red-600',
+      className: 'bg-red-50 text-red-700',
     },
   };
   return map[status || ''] || {
     label: status || '—',
-    className: 'bg-gray-100 text-gray-600',
+    className: 'bg-[var(--tg-surface)] text-[var(--tg-muted)]',
   };
 }
 

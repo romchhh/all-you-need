@@ -52,9 +52,14 @@ export function ListingGallery({
     setActive(next);
   }
 
+  // Same frame as Mini App ImageGallery / ListingDetail:
+  // mobile h-[min(58svh,620px)], desktop max-h-[min(520px,62vh)]
+  const frameClass =
+    'relative w-full min-w-0 max-w-full overflow-hidden rounded-[24px] bg-white h-[min(58svh,620px)] min-h-[260px] lg:h-[min(62vh,520px)] lg:min-h-[360px] lg:max-h-[min(520px,62vh)]';
+
   if (showAutoCover) {
     return (
-      <div className="relative h-[min(52svh,480px)] overflow-hidden rounded-[24px]">
+      <div className={`min-w-0 ${frameClass}`}>
         <ListingAutoCover
           listingId={listingId}
           title={title}
@@ -69,20 +74,19 @@ export function ListingGallery({
   }
 
   return (
-    <div>
-      <div className="relative overflow-hidden rounded-[24px] bg-[#eceee8]">
+    <div className="w-full min-w-0 max-w-full">
+      <div className={frameClass}>
         <div
           ref={trackRef}
           onScroll={syncFromScroll}
-          className="flex h-[min(52svh,480px)] w-full snap-x snap-mandatory overflow-x-auto scroll-smooth [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex h-full w-full max-w-full snap-x snap-mandatory overflow-x-auto overflow-y-hidden scroll-smooth [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           style={{ WebkitOverflowScrolling: 'touch' }}
         >
           {images.map((src, index) => (
             <button
               key={`${src}-${index}`}
               type="button"
-              className="relative h-full w-full shrink-0 snap-start cursor-zoom-in overflow-hidden bg-[#eceee8]"
-              style={{ minWidth: '100%' }}
+              className="relative flex h-full max-w-full shrink-0 grow-0 basis-full snap-start cursor-zoom-in items-center justify-center overflow-hidden bg-white"
               onClick={() => setLightboxIndex(index)}
               aria-label={`${title} ${index + 1}`}
             >
@@ -101,7 +105,7 @@ export function ListingGallery({
                 <img
                   src={src}
                   alt={`${title} ${index + 1}`}
-                  className="h-full w-full select-none object-cover"
+                  className="block h-auto max-h-full w-full max-w-full select-none object-contain"
                   draggable={false}
                   loading={index === 0 ? 'eager' : 'lazy'}
                   onError={() =>
@@ -171,7 +175,7 @@ export function ListingGallery({
       </div>
 
       {count > 1 ? (
-        <div className="mt-3 flex gap-2 overflow-x-auto scrollbar-hide">
+        <div className="mt-3 flex max-w-full gap-2 overflow-x-auto scrollbar-hide">
           {images.map((src, index) => (
             <button
               key={`thumb-${src}-${index}`}
@@ -180,7 +184,7 @@ export function ListingGallery({
                 goTo(index);
                 setLightboxIndex(index);
               }}
-              className={`relative h-20 w-20 shrink-0 overflow-hidden rounded-xl ring-2 transition ${
+              className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-xl ring-2 transition sm:h-20 sm:w-20 ${
                 index === active
                   ? 'ring-[var(--tg-olive)]'
                   : 'ring-transparent opacity-80 hover:opacity-100'

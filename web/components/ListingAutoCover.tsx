@@ -28,7 +28,6 @@ import {
   Wrench,
 } from 'lucide-react';
 import {
-  coverBackgroundStyle,
   coverIconPath,
   coverSchemeForListingId,
   resolveCoverIconCategoryId,
@@ -131,7 +130,6 @@ function ListingAutoCoverInner({
   const cfg = SIZE_CFG[size];
   const scheme = useMemo(() => coverSchemeForListingId(listingId), [listingId]);
   const colors = scheme.light;
-  const bgStyle = useMemo(() => coverBackgroundStyle(listingId, true), [listingId]);
   const lucideName = useMemo(
     () =>
       resolveCoverLucideIcon({
@@ -178,18 +176,9 @@ function ListingAutoCoverInner({
     <div
       className={`${
         layout === 'contain' ? 'relative h-full min-h-[inherit] w-full' : 'absolute inset-0'
-      } select-none overflow-hidden ${className}`}
-      style={bgStyle}
+      } select-none overflow-hidden bg-white ${className}`}
       aria-hidden
     >
-      <div
-        className="pointer-events-none absolute inset-0 opacity-[0.18]"
-        style={{
-          backgroundImage: `radial-gradient(ellipse 75% 50% at 50% 20%, ${colors.bgAccent}aa 0%, transparent 70%),
-            radial-gradient(ellipse 65% 40% at 50% 100%, ${colors.bgDeep}99 0%, transparent 65%)`,
-        }}
-      />
-
       {showTitle ? (
         <div
           className={`absolute inset-0 z-[1] flex flex-col items-center justify-center text-center ${cfg.padX} ${

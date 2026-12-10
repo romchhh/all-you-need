@@ -26,6 +26,7 @@ interface ListingData {
   lastName?: string;
   createdAt: string;
   profileType?: string | null;
+  createdVia?: string | null;
   telegramId?: string | number | null;
   sellerTelegramId?: string | number | null;
   businessName?: string | null;
@@ -55,7 +56,7 @@ export async function sendListingToModerationGroup(
         `SELECT 
           l.id, l.title, l.description, l.price, l.currency,
           l.category, l.subcategory, l.condition, l.location,
-          l.images, l.createdAt, l.profileType,
+          l.images, l.createdAt, l.profileType, l.createdVia,
           u.username, u.firstName, u.lastName,
           CAST(u.telegramId AS TEXT) as telegramId,
           bp.businessName as businessName
@@ -807,8 +808,15 @@ function formatListingText(
   listingId: number,
   isEdit?: boolean
 ): string {
-  const sourceEmoji = source === 'marketplace' ? '🌐' : '📱';
-  const sourceText = source === 'marketplace' ? 'Маркетплейс' : 'Telegram бот';
+  const createdVia = (listing.createdVia || '').toLowerCase();
+  const isWeb = createdVia === 'web';
+  const sourceEmoji = source === 'telegram' ? '📱' : isWeb ? '💻' : '🌐';
+  const sourceText =
+    source === 'telegram'
+      ? 'Telegram бот'
+      : isWeb
+        ? 'Сайт (web)'
+        : 'Telegram Mini App';
   const isBusiness = listing.profileType === 'business';
 
   const username = listing.username || '';

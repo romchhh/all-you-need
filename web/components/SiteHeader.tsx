@@ -96,16 +96,17 @@ export function SiteHeader({
   return (
     <header ref={rootRef} className="sticky top-0 z-50">
       <div className="relative bg-[var(--tg-header)] text-white">
-        {/* Mobile top bar — logo centered like desktop */}
-        <div className="tg-container relative flex h-14 items-center md:hidden">
-          <Link
-            href={homeHref}
-            className="pointer-events-auto absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2"
-          >
+        {/* Mobile top bar — logo left, actions right (no overlap) */}
+        <div className="tg-container flex h-14 items-center justify-between gap-2 md:hidden">
+          <Link href={homeHref} className="min-w-0 shrink">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/images/logo-dark.svg" alt="TradeGround" className="h-8 w-auto" />
+            <img
+              src="/images/logo-dark.svg"
+              alt="TradeGround"
+              className="h-7 w-auto max-w-[7.5rem] object-contain object-left"
+            />
           </Link>
-          <div className="ml-auto flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
               onClick={() => setMobileSearchOpen((v) => !v)}
@@ -120,14 +121,16 @@ export function SiteHeader({
                 setCityOpen((v) => !v);
                 setLangOpen(false);
               }}
-              className="inline-flex h-9 max-w-[7.5rem] items-center gap-1 rounded-full border border-[var(--tg-chip-border)] bg-[var(--tg-search)] px-2.5 text-[12px]"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--tg-chip-border)] bg-[var(--tg-search)]"
+              aria-label={cityName}
+              title={cityName}
             >
-              <MapPin size={13} className="text-[var(--tg-lime)]" aria-hidden />
-              <span className="truncate">{cityName}</span>
+              <MapPin size={15} className="text-[var(--tg-lime)]" aria-hidden />
             </button>
             <Link
               href={signedIn ? withLang('/sell', lang) : `${withLang('/login', lang)}?callbackUrl=${encodeURIComponent(withLang('/sell', lang))}`}
-              className="tg-btn-lime h-9 px-3 text-[12px]"
+              className="tg-btn-lime h-9 w-9 shrink-0 justify-center px-0 text-[16px]"
+              aria-label={t.createListing}
             >
               <span className="text-[var(--tg-ink)]">+</span>
             </Link>

@@ -538,6 +538,7 @@ export async function createListingForUser(
       condition: data.condition || null,
       autoRenew: !!data.autoRenew,
       profileType: data.profileType === 'business' ? 'business' : 'personal',
+      createdVia: 'web',
       images: data.imagesJson || '[]',
       status: 'pending_moderation',
       moderationStatus: 'pending',

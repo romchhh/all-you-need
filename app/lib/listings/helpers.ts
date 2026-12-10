@@ -445,9 +445,9 @@ export async function createDraftListing(
     await prisma.$executeRawUnsafe(
       `INSERT INTO Listing (
         userId, title, description, price, currency, isFree, category, subcategory,
-        condition, location, images, status, moderationStatus, expiresAt, autoRenew, profileType, createdAt, updatedAt, publishedAt
+        condition, location, images, status, moderationStatus, expiresAt, autoRenew, profileType, createdVia, createdAt, updatedAt, publishedAt
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_moderation', 'pending', ?, ?, ?, ?, ?, NULL)`,
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_moderation', 'pending', ?, ?, ?, 'mini_app', ?, ?, NULL)`,
       userId,
       data.title,
       data.description,
@@ -467,7 +467,13 @@ export async function createDraftListing(
     );
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    if (!msg.includes('autoRenew') && !msg.includes('profileType')) throw err;
+    if (
+      !msg.includes('autoRenew') &&
+      !msg.includes('profileType') &&
+      !msg.includes('createdVia')
+    ) {
+      throw err;
+    }
     if (msg.includes('profileType')) {
       await prisma.$executeRawUnsafe(
         `INSERT INTO Listing (

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireSessionUserId } from '@/lib/session-user';
 import { createListingForUser } from '@/lib/listings';
 import { persistListingImages } from '@/lib/listing-images-server';
+import { submitWebListingToModeration } from '@/lib/moderation/submit-to-moderation';
 
 export async function POST(request: NextRequest) {
   try {
@@ -50,6 +51,11 @@ export async function POST(request: NextRequest) {
       autoRenew: !!body.autoRenew,
       profileType: body.profileType === 'business' ? 'business' : 'personal',
       imagesJson: JSON.stringify(images),
+    });
+
+    // Fire-and-forget Telegram + admin moderation queue (non-blocking for client)
+    void submitWebListingToModeration(listing.id, false).catch((err) => {
+      console.error('[POST /api/listings] moderation notify failed', err);
     });
 
     return NextResponse.json({ ok: true, id: listing.id, title: listing.title });

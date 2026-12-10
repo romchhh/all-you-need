@@ -12,6 +12,13 @@ export async function GET(request: NextRequest) {
     const dateTo = searchParams.get('dateTo');
     const activeFrom = searchParams.get('activeFrom'); // Фільтр по даті останньої активності
     const activeTo = searchParams.get('activeTo');
+    const channelRaw = (searchParams.get('channel') || 'all').toLowerCase();
+    const channel =
+      channelRaw === 'telegram' || channelRaw === 'web' || channelRaw === 'website'
+        ? channelRaw === 'website'
+          ? 'web'
+          : channelRaw
+        : 'all';
     const qRaw = searchParams.get('q')?.trim() || '';
     const limit = parseInt(searchParams.get('limit') || '50');
     const offset = parseInt(searchParams.get('offset') || '0');
@@ -19,7 +26,31 @@ export async function GET(request: NextRequest) {
     let whereClause = 'WHERE 1=1';
     const params: any[] = [];
 
-    // Пошук за @username, телефоном (цифри) або фрагментом Telegram ID
+    // Telegram vs сайт: telegramId / AuthIdentity.provider
+    if (channel === 'telegram') {
+      whereClause += ` AND (
+        u.telegramId IS NOT NULL
+        OR EXISTS (
+          SELECT 1 FROM "AuthIdentity" ai
+          WHERE ai."userId" = u.id AND ai.provider = 'telegram'
+        )
+      )`;
+    } else if (channel === 'web') {
+      whereClause += ` AND u.telegramId IS NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM "AuthIdentity" ai
+          WHERE ai."userId" = u.id AND ai.provider = 'telegram'
+        )
+        AND (
+          u.email IS NOT NULL
+          OR EXISTS (
+            SELECT 1 FROM "AuthIdentity" ai2
+            WHERE ai2."userId" = u.id AND ai2.provider IN ('google', 'credentials')
+          )
+        )`;
+    }
+
+    // Пошук за @username, телефоном (цифри) або фрагментом Telegram ID / email
     if (qRaw.length > 0) {
       const usernamePart = qRaw.replace(/^@/, '').trim();
       const digitPart = qRaw.replace(/\D/g, '');
@@ -27,6 +58,10 @@ export async function GET(request: NextRequest) {
 
       if (usernamePart.length >= 1) {
         ors.push('LOWER(u.username) LIKE LOWER(?)');
+        params.push(`%${usernamePart}%`);
+        ors.push('LOWER(COALESCE(u.email, \'\')) LIKE LOWER(?)');
+        params.push(`%${usernamePart}%`);
+        ors.push('LOWER(COALESCE(u.name, \'\')) LIKE LOWER(?)');
         params.push(`%${usernamePart}%`);
       }
       if (digitPart.length >= 2) {
@@ -68,10 +103,28 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    const channelExpr = `
+      CASE
+        WHEN u.telegramId IS NOT NULL THEN 'telegram'
+        WHEN EXISTS (
+          SELECT 1 FROM "AuthIdentity" ai0
+          WHERE ai0."userId" = u.id AND ai0.provider = 'telegram'
+        ) THEN 'telegram'
+        ELSE 'web'
+      END
+    `;
+    const providersExpr = `(
+      SELECT STRING_AGG(DISTINCT ai.provider, ',')
+      FROM "AuthIdentity" ai
+      WHERE ai."userId" = u.id
+    )`;
+
     const usersQuery = `
       SELECT 
         u.id,
         u.telegramId as telegramId,
+        u.email,
+        u.name,
         u.username,
         u.firstName,
         u.lastName,
@@ -83,9 +136,11 @@ export async function GET(request: NextRequest) {
         u.createdAt,
         u.updatedAt,
         ${lastActiveExpr} as lastActiveAt,
+        ${channelExpr} as registrationChannel,
+        ${providersExpr} as authProviders,
         (SELECT COUNT(*) FROM Listing WHERE userId = u.id) as listingsCount,
         (SELECT COUNT(*) FROM Listing WHERE userId = u.id AND status = 'active') as activeListingsCount
-      FROM User u
+      FROM "User" u
       ${whereClause}
       ORDER BY COALESCE(${lastActiveExpr}, u.createdAt) DESC
       LIMIT ? OFFSET ?
@@ -93,7 +148,7 @@ export async function GET(request: NextRequest) {
 
     const countQuery = `
       SELECT COUNT(*) as count
-      FROM User u
+      FROM "User" u
       ${whereClause}
     `;
 
@@ -101,6 +156,8 @@ export async function GET(request: NextRequest) {
       SELECT 
         u.id,
         u.telegramId as telegramId,
+        u.email,
+        u.name,
         u.username,
         u.firstName,
         u.lastName,
@@ -112,9 +169,11 @@ export async function GET(request: NextRequest) {
         u.createdAt,
         u.updatedAt,
         NULL as lastActiveAt,
+        CASE WHEN u.telegramId IS NOT NULL THEN 'telegram' ELSE 'web' END as registrationChannel,
+        NULL as authProviders,
         (SELECT COUNT(*) FROM Listing WHERE userId = u.id) as listingsCount,
         (SELECT COUNT(*) FROM Listing WHERE userId = u.id AND status = 'active') as activeListingsCount
-      FROM User u
+      FROM "User" u
       ${whereClause.replaceAll(lastActiveExpr, 'u.createdAt')}
       ORDER BY u.createdAt DESC
       LIMIT ? OFFSET ?
@@ -146,12 +205,15 @@ export async function GET(request: NextRequest) {
     const formattedUsers = usersData.map((user: any) => ({
       id: user.id,
       telegramId: user.telegramId?.toString() || '',
+      email: user.email || null,
       username: user.username,
       firstName: user.firstName,
       lastName: user.lastName,
-      fullName: user.firstName && user.lastName 
-        ? `${user.firstName} ${user.lastName}`.trim()
-        : user.firstName || user.username || 'Користувач',
+      fullName:
+        user.name ||
+        (user.firstName && user.lastName
+          ? `${user.firstName} ${user.lastName}`.trim()
+          : user.firstName || user.username || user.email || 'Користувач'),
       avatar: user.avatar,
       balance: typeof user.balance === 'bigint' ? Number(user.balance) : user.balance,
       rating: typeof user.rating === 'bigint' ? Number(user.rating) : user.rating,
@@ -160,6 +222,13 @@ export async function GET(request: NextRequest) {
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
       lastActiveAt: user.lastActiveAt || null,
+      registrationChannel: user.registrationChannel === 'telegram' ? 'telegram' : 'web',
+      authProviders: user.authProviders
+        ? String(user.authProviders)
+            .split(',')
+            .map((p: string) => p.trim())
+            .filter(Boolean)
+        : [],
       listingsCount: typeof user.listingsCount === 'bigint' ? Number(user.listingsCount) : (user.listingsCount || 0),
       activeListingsCount: typeof user.activeListingsCount === 'bigint' ? Number(user.activeListingsCount) : (user.activeListingsCount || 0),
     }));

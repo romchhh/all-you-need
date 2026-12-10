@@ -30,24 +30,24 @@ export function RealtySection({
   }
 
   return (
-    <section className="mt-10 sm:mt-16">
-      <div className="mb-3 flex items-end justify-between gap-3 sm:mb-5">
-        <h2 className="text-[22px] font-bold leading-none tracking-tight text-[var(--tg-ink)] sm:text-[32px]">
+    <section className="mt-8 sm:mt-11">
+      <div className="mb-2.5 flex items-end justify-between gap-3 sm:mb-3.5">
+        <h2 className="text-[20px] font-bold leading-none tracking-tight text-[var(--tg-ink)] sm:text-[26px]">
           {t.categories.realty}
         </h2>
         <Link
           href={sectionHref}
-          className="inline-flex items-center gap-0.5 text-[13px] text-[var(--tg-muted)] hover:text-[var(--tg-ink)]"
+          className="inline-flex items-center gap-0.5 text-[12px] text-[var(--tg-muted)] hover:text-[var(--tg-ink)]"
         >
           {t.viewAll}
-          <ArrowDownLeft size={13} className="text-current" aria-hidden />
+          <ArrowDownLeft size={12} className="text-current" aria-hidden />
         </Link>
       </div>
 
       <div className="grid gap-3 lg:grid-cols-[1.35fr_1fr]">
         <Link
           href={sectionHref}
-          className="relative min-h-[240px] overflow-hidden rounded-[20px] bg-[var(--tg-header)] sm:min-h-[320px] sm:rounded-[24px] lg:min-h-[420px]"
+          className="relative min-h-[220px] overflow-hidden rounded-[20px] bg-[var(--tg-header)] sm:min-h-[280px] sm:rounded-[22px] lg:min-h-[360px]"
         >
           {data.heroImageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -61,16 +61,16 @@ export function RealtySection({
             <div className="absolute inset-0 bg-gradient-to-br from-[#3F5331] to-[#1a1a1a]" />
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent" />
-          <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6 md:p-8">
-            <h3 className="text-[24px] font-bold text-white sm:text-[28px] md:text-[32px]">
+          <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5 md:p-6">
+            <h3 className="text-[22px] font-bold text-white sm:text-[24px] md:text-[28px]">
               {t.categories.realty}
             </h3>
-            <p className="mt-2 max-w-md text-[13px] leading-snug text-white/85 sm:text-[14px]">
+            <p className="mt-1.5 max-w-md text-[12px] leading-snug text-white/85 sm:text-[13px]">
               {t.realtySubtitle}
             </p>
-            <span className="tg-btn-lime mt-4 px-4 py-2 text-[13px] sm:mt-5">
+            <span className="tg-btn-lime mt-3 h-9 px-3.5 text-[12px] sm:mt-4">
               <span className="text-[var(--tg-ink)]">{t.viewAll}</span>
-              <ArrowDownLeft size={14} className="text-[var(--tg-ink)]" aria-hidden />
+              <ArrowDownLeft size={13} className="text-[var(--tg-ink)]" aria-hidden />
             </span>
           </div>
         </Link>

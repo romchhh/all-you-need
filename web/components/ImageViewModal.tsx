@@ -114,7 +114,7 @@ export function ImageViewModal({
       onTouchEnd={onTouchEnd}
       style={{
         touchAction: 'none',
-        width: '100vw',
+        width: '100%',
         height: '100dvh',
         paddingTop: 'max(env(safe-area-inset-top,0px),8px)',
         paddingBottom: 'max(env(safe-area-inset-bottom,0px),8px)',

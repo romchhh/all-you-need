@@ -22,7 +22,8 @@ interface Listing {
   createdAt: string;
   updatedAt: string;
   publishedAt: string | null;
-  source?: 'marketplace' | 'telegram';
+  source?: 'marketplace' | 'telegram' | 'website' | 'mini_app';
+  createdVia?: string;
   seller: {
     id: number;
     username: string | null;
@@ -32,6 +33,14 @@ interface Listing {
     telegramId: string;
   };
   favoritesCount: number;
+}
+
+type ListingsTab = 'website' | 'mini_app' | 'telegram';
+
+function normalizeListingsTab(raw: string | null): ListingsTab {
+  if (raw === 'telegram') return 'telegram';
+  if (raw === 'mini_app' || raw === 'marketplace') return 'mini_app';
+  return 'website';
 }
 
 export default function AdminListingsPage() {
@@ -44,11 +53,9 @@ export default function AdminListingsPage() {
   const [page, setPage] = useState(1);
   const limit = 50;
 
-  // Tabs - читаємо з query параметрів або використовуємо marketplace за замовчуванням
-  const [activeTab, setActiveTab] = useState<'marketplace' | 'telegram'>(() => {
-    const source = searchParams?.get('source');
-    return (source === 'telegram' ? 'telegram' : 'marketplace');
-  });
+  const [activeTab, setActiveTab] = useState<ListingsTab>(() =>
+    normalizeListingsTab(searchParams?.get('source') || null)
+  );
   
   // Filters
   const [statusFilter, setStatusFilter] = useState('all');
@@ -131,21 +138,16 @@ export default function AdminListingsPage() {
     setShowBulkActions(false);
   };
 
-  const handleTabChange = (tab: 'marketplace' | 'telegram') => {
+  const handleTabChange = (tab: ListingsTab) => {
     setActiveTab(tab);
     setPage(1);
     setSelectedIds(new Set());
     setShowBulkActions(false);
-    // Оновлюємо URL з query параметром
     router.push(`/admin/listings?source=${tab}`);
   };
 
-  // Синхронізуємо activeTab з query параметрами при зміні URL
   useEffect(() => {
-    const source = searchParams?.get('source');
-    if (source === 'telegram' || source === 'marketplace') {
-      setActiveTab(source);
-    }
+    setActiveTab(normalizeListingsTab(searchParams?.get('source') || null));
   }, [searchParams]);
 
   const handleSelectAll = () => {
@@ -234,36 +236,32 @@ export default function AdminListingsPage() {
         </p>
       </div>
 
-      {/* Tabs */}
+      {/* Tabs: сайт / Mini App / Telegram бот */}
       <div className="bg-white rounded-lg shadow-md">
         <div className="border-b border-gray-200">
-          <nav className="flex -mb-px" aria-label="Tabs">
-            <button
-              onClick={() => handleTabChange('marketplace')}
-              className={`
-                flex-1 px-4 py-3 text-center text-sm font-medium border-b-2 transition-colors
-                ${
-                  activeTab === 'marketplace'
-                    ? 'border-indigo-500 text-indigo-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }
-              `}
-            >
-              Оголошення маркетплейсу
-            </button>
-            <button
-              onClick={() => handleTabChange('telegram')}
-              className={`
-                flex-1 px-4 py-3 text-center text-sm font-medium border-b-2 transition-colors
-                ${
-                  activeTab === 'telegram'
-                    ? 'border-indigo-500 text-indigo-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }
-              `}
-            >
-              Оголошення тг бот
-            </button>
+          <nav className="flex flex-wrap -mb-px" aria-label="Tabs">
+            {(
+              [
+                { id: 'website' as const, label: 'Сайт' },
+                { id: 'mini_app' as const, label: 'Telegram Mini App' },
+                { id: 'telegram' as const, label: 'Telegram бот' },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => handleTabChange(tab.id)}
+                className={`
+                  flex-1 min-w-[140px] px-4 py-3 text-center text-sm font-medium border-b-2 transition-colors
+                  ${
+                    activeTab === tab.id
+                      ? 'border-indigo-500 text-indigo-600'
+                      : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                  }
+                `}
+              >
+                {tab.label}
+              </button>
+            ))}
           </nav>
         </div>
       </div>
@@ -284,10 +282,12 @@ export default function AdminListingsPage() {
               className="w-full px-3 py-2 border border-gray-300 rounded-md bg-white text-gray-900 text-sm sm:text-base"
             >
               <option value="all">Всі</option>
-              <option value="pending">На модерації</option>
+              <option value="pending_moderation">На модерації</option>
+              <option value="pending">На модерації (legacy)</option>
               <option value="approved">Схвалені</option>
               <option value="active">Активні</option>
               <option value="sold">Продані</option>
+              <option value="deactivated">Зняті</option>
               <option value="expired">Прострочені</option>
             </select>
           </div>
@@ -482,7 +482,11 @@ export default function AdminListingsPage() {
                   </td>
                   <td className="px-3 py-4 whitespace-nowrap min-w-[120px]">
                     <span className="text-sm text-gray-900">
-                      {listing.source === 'telegram' ? '📱 Telegram' : '🌐 Маркетплейс'}
+                      {listing.source === 'telegram' || listing.createdVia === 'telegram_bot'
+                        ? '📱 Telegram бот'
+                        : listing.source === 'website' || listing.createdVia === 'web'
+                          ? '💻 Сайт'
+                          : '📲 Mini App'}
                     </span>
                   </td>
                   <td className="px-3 py-4 whitespace-nowrap text-sm text-gray-900 min-w-[100px]">
@@ -552,7 +556,11 @@ export default function AdminListingsPage() {
                       {listing.status}
                     </span>
                     <span className="text-xs text-gray-900">
-                      {listing.source === 'telegram' ? '📱 Telegram' : '🌐 Маркетплейс'}
+                      {listing.source === 'telegram' || listing.createdVia === 'telegram_bot'
+                        ? '📱 Telegram бот'
+                        : listing.source === 'website' || listing.createdVia === 'web'
+                          ? '💻 Сайт'
+                          : '📲 Mini App'}
                     </span>
                   </div>
                   <h3 className="text-sm font-semibold text-gray-900 truncate mb-1">{listing.title}</h3>

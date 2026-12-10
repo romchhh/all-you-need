@@ -113,7 +113,7 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
   ]);
 
   return (
-    <div className="tg-container py-6 sm:py-10">
+    <div className="tg-container max-w-full overflow-x-hidden py-6 sm:py-10">
       <JsonLd
         data={[
           listingJsonLd(listing),
@@ -125,20 +125,23 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
         ]}
       />
 
-      <div className="mb-4 flex items-center gap-2 text-[13px] text-[#9ca3af]">
-        <Link href={withLang('/', lang)} className="hover:text-[var(--tg-ink)]">
+      <div className="mb-4 flex min-w-0 items-center gap-2 text-[13px] text-[#9ca3af]">
+        <Link href={withLang('/', lang)} className="shrink-0 hover:text-[var(--tg-ink)]">
           TradeGround
         </Link>
-        <ChevronRight size={14} />
-        <Link href={withLang(categoryPath, lang)} className="hover:text-[var(--tg-ink)]">
+        <ChevronRight size={14} className="shrink-0" />
+        <Link
+          href={withLang(categoryPath, lang)}
+          className="min-w-0 truncate hover:text-[var(--tg-ink)]"
+        >
           {categoryLabel}
         </Link>
-        <ChevronRight size={14} />
-        <span className="truncate text-[var(--tg-ink)]">{listing.title}</span>
+        <ChevronRight size={14} className="shrink-0" />
+        <span className="min-w-0 truncate text-[var(--tg-ink)]">{listing.title}</span>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-[1.2fr_0.8fr]">
-        <div>
+      <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
+        <div className="min-w-0 max-w-full">
           <ListingGallery
             images={listing.images}
             title={listing.title}
@@ -147,17 +150,9 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
             category={listing.category}
             subcategory={listing.subcategory}
           />
-          <ListingStrip title={t.similarListings} cards={similar} lang={lang} />
-          <ListingStrip
-            title={t.sellerOtherListings}
-            cards={sellerOthers}
-            lang={lang}
-            seeAllHref={listing.seller.href}
-            seeAllLabel={t.viewAll}
-          />
         </div>
 
-        <div>
+        <div className="min-w-0 max-w-full">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               {listing.previousPriceLabel ? (
@@ -294,7 +289,7 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
 
           <div className="mt-8">
             <h2 className="text-[15px] font-semibold text-[var(--tg-ink)]">{t.description}</h2>
-            <p className="mt-2 whitespace-pre-wrap text-[14px] leading-relaxed text-[#4b5563]">
+            <p className="mt-2 whitespace-pre-wrap break-words text-[14px] leading-relaxed text-[#4b5563] [overflow-wrap:anywhere]">
               {descriptionWithLinks(listing.description)}
             </p>
           </div>
@@ -313,6 +308,17 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
             {t.viewAll}: {categoryLabel}
           </Link>
         </div>
+      </div>
+
+      <div className="min-w-0 max-w-full">
+        <ListingStrip title={t.similarListings} cards={similar} lang={lang} />
+        <ListingStrip
+          title={t.sellerOtherListings}
+          cards={sellerOthers}
+          lang={lang}
+          seeAllHref={listing.seller.href}
+          seeAllLabel={t.viewAll}
+        />
       </div>
     </div>
   );

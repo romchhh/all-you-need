@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { Building2, ChevronRight, MapPin, Phone, Star } from 'lucide-react';
+import { Building2, ChevronRight, MapPin, Phone, Send, Star } from 'lucide-react';
 import { ProductCard } from '@/components/ProductCard';
 import { getLocale, type Lang } from '@/lib/i18n';
 import { withLang } from '@/lib/locale-path';
@@ -64,122 +64,138 @@ export default async function SellerPage({ params, searchParams }: PageProps) {
     year: 'numeric',
   });
 
-  const contactHref = seller.phone
-    ? `tel:${seller.phone}`
-    : seller.username
-      ? `https://t.me/${seller.username}`
-      : null;
+  const phoneHref = seller.phone ? `tel:${seller.phone}` : null;
+  const telegramHref = seller.username ? `https://t.me/${seller.username}` : null;
 
   return (
-    <article className="tg-container py-8 sm:py-12">
-      <div className="mb-5 flex items-center gap-2 text-[13px] text-[#9ca3af]">
-        <Link href={withLang('/', lang)} className="hover:text-[var(--tg-ink)]">
-          TradeGround
-        </Link>
-        <ChevronRight size={14} />
-        <span className="text-[var(--tg-ink)]">{seller.name}</span>
-      </div>
-
-      <div className="rounded-[24px] border border-[var(--tg-border)] bg-white p-5 sm:p-7">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex items-start gap-4">
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--tg-header)] text-[18px] font-bold text-white sm:h-20 sm:w-20">
-              {seller.avatar ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={seller.avatar} alt="" className="h-full w-full object-cover" />
-              ) : (
-                seller.name.slice(0, 1).toUpperCase()
-              )}
-            </div>
-            <div>
-              <p className="text-[12px] font-semibold uppercase tracking-wide text-[#9ca3af]">
-                {t.seller}
-              </p>
-              <h1 className="mt-1 text-[24px] font-bold tracking-tight text-[var(--tg-ink)] sm:text-[32px]">
-                {seller.name}
-              </h1>
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[var(--tg-muted)]">
-                {seller.username ? <span>@{seller.username}</span> : null}
-                {seller.city ? (
-                  <span className="inline-flex items-center gap-1">
-                    <MapPin size={14} aria-hidden />
-                    {seller.city}
-                  </span>
-                ) : null}
-                <span className="inline-flex items-center gap-1 text-[var(--tg-ink)]">
-                  <Star size={14} className="fill-[var(--tg-star)] text-[var(--tg-star)]" aria-hidden />
-                  <span className="font-medium">{seller.rating.toFixed(1)}</span>
-                  <span className="text-[var(--tg-muted)]">
-                    ({seller.reviewsCount} {t.reviews})
-                  </span>
-                </span>
-              </div>
-              <p className="mt-2 text-[13px] text-[var(--tg-muted)]">
-                {t.memberSince} {memberLabel}
-              </p>
-            </div>
+    <article className="pb-12 sm:pb-16">
+      <div className="bg-[var(--tg-header)] text-white">
+        <div className="tg-container py-7 sm:py-10">
+          <div className="mb-6 flex items-center gap-2 text-[13px] text-white/55">
+            <Link href={withLang('/', lang)} className="hover:text-white">
+              TradeGround
+            </Link>
+            <ChevronRight size={14} />
+            <span className="text-white/90">{seller.name}</span>
           </div>
 
-          {contactHref ? (
-            <a
-              href={contactHref}
-              className="tg-btn-lime inline-flex h-11 items-center justify-center px-5 text-[13px]"
-            >
-              <span className="text-[var(--tg-ink)]">{t.contactSeller}</span>
-            </a>
-          ) : null}
-        </div>
+          <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+            <div className="flex items-start gap-4">
+              <div className="flex h-[72px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-[22px] bg-white/10 text-[22px] font-bold ring-2 ring-[var(--tg-lime)]/35 sm:h-24 sm:w-24 sm:rounded-[28px]">
+                {seller.avatar ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={seller.avatar} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  seller.name.slice(0, 1).toUpperCase()
+                )}
+              </div>
+              <div className="min-w-0 pt-1">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--tg-lime)]">
+                  {t.seller}
+                </p>
+                <h1 className="mt-1 text-[28px] font-bold tracking-tight sm:text-[36px]">
+                  {seller.name}
+                </h1>
+                <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-white/70">
+                  {seller.username ? <span>@{seller.username}</span> : null}
+                  {seller.city ? (
+                    <span className="inline-flex items-center gap-1">
+                      <MapPin size={14} className="text-[var(--tg-lime)]" aria-hidden />
+                      {seller.city}
+                    </span>
+                  ) : null}
+                  <span className="inline-flex items-center gap-1.5 text-white">
+                    <Star
+                      size={14}
+                      className="fill-[var(--tg-star)] text-[var(--tg-star)]"
+                      aria-hidden
+                    />
+                    <span className="font-semibold">{seller.rating.toFixed(1)}</span>
+                    <span className="text-white/55">
+                      ({seller.reviewsCount} {t.reviews})
+                    </span>
+                  </span>
+                </div>
+                <p className="mt-2 text-[13px] text-white/55">
+                  {t.memberSince} {memberLabel}
+                </p>
+              </div>
+            </div>
 
+            <div className="flex flex-wrap gap-2">
+              {phoneHref ? (
+                <a href={phoneHref} className="tg-btn-lime h-11 px-5 text-[13px]">
+                  <Phone size={15} className="text-[var(--tg-ink)]" aria-hidden />
+                  <span className="text-[var(--tg-ink)]">{t.contactSeller}</span>
+                </a>
+              ) : null}
+              {telegramHref ? (
+                <a
+                  href={telegramHref}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-11 items-center gap-2 rounded-full border border-white/20 bg-white/10 px-5 text-[13px] font-semibold text-white hover:bg-white/15"
+                >
+                  <Send size={15} aria-hidden />
+                  Telegram
+                </a>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="tg-container -mt-4 sm:-mt-5">
         {seller.business ? (
           <Link
             href={withLang(seller.business.href, lang)}
-            className="mt-5 flex items-center gap-3 rounded-2xl border border-[var(--tg-border)] bg-[var(--tg-surface)] px-4 py-3 transition-colors hover:border-[var(--tg-olive)]/40"
+            className="flex items-center gap-3 rounded-[22px] border border-[var(--tg-border)] bg-white px-4 py-4 shadow-[0_8px_30px_rgba(20,30,20,0.04)] transition-colors hover:border-[var(--tg-olive)]/40 sm:px-5"
           >
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-[var(--tg-olive)]">
-              <Building2 size={18} aria-hidden />
+            <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--tg-surface)] text-[var(--tg-olive)]">
+              <Building2 size={20} aria-hidden />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-[12px] font-semibold uppercase tracking-wide text-[var(--tg-muted)]">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--tg-muted)]">
                 {t.businessSeller}
               </p>
-              <p className="truncate text-[15px] font-semibold text-[var(--tg-ink)]">
+              <p className="truncate text-[16px] font-semibold text-[var(--tg-ink)]">
                 {seller.business.name}
               </p>
               <p className="text-[12px] text-[var(--tg-muted)]">{seller.business.city}</p>
             </div>
-            <span className="text-[12px] font-medium text-[var(--tg-olive)]">{t.openProfile}</span>
+            <span className="text-[12px] font-semibold text-[var(--tg-olive)]">{t.openProfile}</span>
           </Link>
         ) : null}
-      </div>
 
-      <section className="mt-10 sm:mt-12">
-        <div className="flex items-end justify-between gap-3">
-          <h2 className="text-[18px] font-semibold text-[var(--tg-ink)] sm:text-[20px]">
-            {t.sellerListings}
-          </h2>
-          {seller.activeCount > 0 ? (
-            <span className="text-[13px] text-[var(--tg-muted)]">{seller.activeCount}</span>
-          ) : null}
-        </div>
-        {seller.listings.length === 0 ? (
-          <p className="mt-4 text-[14px] text-[var(--tg-muted)]">{t.noListings}</p>
-        ) : (
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-            {seller.listings.map((card) => (
-              <ProductCard key={card.id} card={card} />
-            ))}
+        <section className="mt-8 sm:mt-10">
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <h2 className="text-[22px] font-bold tracking-tight text-[var(--tg-ink)] sm:text-[26px]">
+                {t.sellerListings}
+              </h2>
+              <p className="mt-1 text-[13px] text-[var(--tg-muted)]">
+                {lang === 'uk' ? 'Активні оголошення продавця' : 'Активные объявления продавца'}
+              </p>
+            </div>
+            {seller.activeCount > 0 ? (
+              <span className="rounded-full bg-[var(--tg-surface)] px-3 py-1 text-[13px] font-medium text-[var(--tg-muted)]">
+                {seller.activeCount}
+              </span>
+            ) : null}
           </div>
-        )}
-      </section>
-
-      {seller.phone ? (
-        <p className="mt-8 inline-flex items-center gap-2 text-[13px] text-[var(--tg-muted)]">
-          <Phone size={14} aria-hidden />
-          <a href={`tel:${seller.phone}`} className="hover:text-[var(--tg-ink)]">
-            {seller.phone}
-          </a>
-        </p>
-      ) : null}
+          {seller.listings.length === 0 ? (
+            <div className="mt-5 rounded-[24px] border border-dashed border-[var(--tg-border)] bg-[var(--tg-surface)] px-6 py-12 text-center text-[14px] text-[var(--tg-muted)]">
+              {t.noListings}
+            </div>
+          ) : (
+            <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+              {seller.listings.map((card) => (
+                <ProductCard key={card.id} card={card} />
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
     </article>
   );
 }

@@ -39,13 +39,13 @@
 
 @media (min-width: 1024px) {
   :root {
-    --tg-gutter: 47px;
+    --tg-gutter: 56px;
   }
 }
 
 @media (min-width: 1400px) {
   :root {
-    --tg-gutter: 57px;
+    --tg-gutter: 72px;
   }
 }
 
@@ -54,6 +54,8 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100%;
+  max-width: 100%;
+  overflow-x: clip;
   background: var(--tg-white);
   color: var(--tg-ink);
   font-family: var(--font-sans);

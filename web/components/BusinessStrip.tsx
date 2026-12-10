@@ -26,7 +26,7 @@ export function BusinessStrip({
         <Link
           key={card.id}
           href={withLang(businessHref(card.id, card.name), lang)}
-          className="w-[156px] shrink-0 snap-start sm:w-[220px] md:w-[260px] lg:w-[280px]"
+          className="w-[156px] shrink-0 snap-start sm:w-[200px] md:w-[228px] lg:w-[240px]"
         >
           <div className="relative">
             {card.coverUrl ? (
@@ -34,24 +34,24 @@ export function BusinessStrip({
               <img
                 src={card.coverUrl}
                 alt=""
-                className="h-[112px] w-full rounded-[16px] object-cover sm:h-[148px] sm:rounded-[20px] md:h-[176px] lg:h-[188px]"
+                className="h-[112px] w-full rounded-[16px] object-cover sm:h-[136px] sm:rounded-[18px] md:h-[152px] lg:h-[160px]"
                 loading="lazy"
               />
             ) : (
-              <div className="h-[112px] w-full rounded-[16px] bg-gradient-to-br from-[var(--tg-olive)] to-[var(--tg-lime)] sm:h-[148px] sm:rounded-[20px] md:h-[176px] lg:h-[188px]" />
+              <div className="h-[112px] w-full rounded-[16px] bg-gradient-to-br from-[var(--tg-olive)] to-[var(--tg-lime)] sm:h-[136px] sm:rounded-[18px] md:h-[152px] lg:h-[160px]" />
             )}
-            <span className="absolute bottom-0 left-3 flex h-10 w-10 translate-y-1/2 items-center justify-center rounded-full bg-[var(--tg-header)] text-[12px] font-semibold text-[var(--tg-lime)] ring-[3px] ring-white sm:left-5 sm:h-12 sm:w-12 sm:text-[13px] md:left-6 md:h-14 md:w-14 md:text-[14px]">
+            <span className="absolute bottom-0 left-3 flex h-10 w-10 translate-y-1/2 items-center justify-center rounded-full bg-[var(--tg-header)] text-[12px] font-semibold text-[var(--tg-lime)] ring-[3px] ring-white sm:left-4 sm:h-11 sm:w-11 sm:text-[12px] md:left-5 md:h-12 md:w-12 md:text-[13px]">
               {card.initials}
             </span>
           </div>
-          <div className="px-0.5 pt-6 sm:pt-8 md:pt-9">
-            <h3 className="truncate text-[13px] font-bold leading-tight text-[var(--tg-ink)] sm:text-[15px] md:text-[16px]">
+          <div className="px-0.5 pt-5 sm:pt-6 md:pt-7">
+            <h3 className="truncate text-[13px] font-bold leading-tight text-[var(--tg-ink)] sm:text-[14px]">
               {card.name}
             </h3>
-            <p className="mt-1 truncate text-[11px] text-[var(--tg-muted)] sm:text-[13px]">
+            <p className="mt-0.5 truncate text-[11px] text-[var(--tg-muted)] sm:text-[12px]">
               {card.description || '—'}
             </p>
-            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] sm:mt-2.5 sm:gap-x-3 sm:text-[12px]">
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] sm:mt-2 sm:gap-x-2.5 sm:text-[12px]">
               <span className="inline-flex min-w-0 items-center gap-1 text-[var(--tg-ink)]">
                 <MapPin size={12} className="shrink-0 text-[var(--tg-muted)]" aria-hidden />
                 <span className="truncate">{card.city}</span>

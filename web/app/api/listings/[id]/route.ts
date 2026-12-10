@@ -3,6 +3,7 @@ import { requireSessionUserId } from '@/lib/session-user';
 import { updateListingForUser } from '@/lib/listings';
 import { persistListingImages } from '@/lib/listing-images-server';
 import { prisma } from '@/lib/prisma';
+import { submitWebListingToModeration } from '@/lib/moderation/submit-to-moderation';
 
 type Ctx = { params: Promise<{ id: string }> | { id: string } };
 
@@ -40,6 +41,13 @@ export async function PUT(request: NextRequest, context: Ctx) {
     });
 
     if (!updated) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+
+    if (updated.status === 'pending_moderation') {
+      void submitWebListingToModeration(updated.id, true).catch((err) => {
+        console.error('[PUT /api/listings/:id] moderation notify failed', err);
+      });
+    }
+
     return NextResponse.json({ ok: true, id: updated.id, title: updated.title });
   } catch (error) {
     console.error('[PUT /api/listings/:id]', error);

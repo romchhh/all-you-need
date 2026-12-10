@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 interface User {
   id: number;
   telegramId: string;
+  email?: string | null;
   username: string | null;
   firstName: string | null;
   lastName: string | null;
@@ -18,9 +19,13 @@ interface User {
   createdAt: string;
   updatedAt: string;
   lastActiveAt: string | null;
+  registrationChannel?: 'telegram' | 'web';
+  authProviders?: string[];
   listingsCount: number;
   activeListingsCount: number;
 }
+
+type UsersChannel = 'all' | 'telegram' | 'web';
 
 function formatAdminDateTime(value: string | null | undefined): string {
   if (!value) return 'Ніколи';
@@ -45,6 +50,7 @@ export default function AdminUsersPage() {
   const limit = 50;
 
   // Filters
+  const [channelFilter, setChannelFilter] = useState<UsersChannel>('all');
   const [dateFromFilter, setDateFromFilter] = useState('');
   const [dateToFilter, setDateToFilter] = useState('');
   const [activeFromFilter, setActiveFromFilter] = useState('');
@@ -66,6 +72,7 @@ export default function AdminUsersPage() {
     try {
       setLoading(true);
       const params = new URLSearchParams();
+      if (channelFilter !== 'all') params.set('channel', channelFilter);
       if (dateFromFilter) params.set('dateFrom', dateFromFilter);
       if (dateToFilter) params.set('dateTo', dateToFilter);
       if (activeFromFilter) params.set('activeFrom', activeFromFilter);
@@ -91,7 +98,7 @@ export default function AdminUsersPage() {
 
   useEffect(() => {
     fetchUsers();
-  }, [page, dateFromFilter, dateToFilter, activeFromFilter, activeToFilter, debouncedSearch]);
+  }, [page, channelFilter, dateFromFilter, dateToFilter, activeFromFilter, activeToFilter, debouncedSearch]);
 
   const handleApplyFilters = () => {
     setPage(1);
@@ -99,6 +106,7 @@ export default function AdminUsersPage() {
   };
 
   const handleResetFilters = () => {
+    setChannelFilter('all');
     setDateFromFilter('');
     setDateToFilter('');
     setActiveFromFilter('');
@@ -125,6 +133,36 @@ export default function AdminUsersPage() {
         <p className="text-sm sm:text-base text-gray-900 mt-1 sm:mt-2">
           Управління користувачами системи
         </p>
+      </div>
+
+      <div className="bg-white rounded-lg shadow-md">
+        <div className="border-b border-gray-200">
+          <nav className="flex flex-wrap -mb-px" aria-label="Registration channel">
+            {(
+              [
+                { id: 'all' as const, label: 'Усі' },
+                { id: 'telegram' as const, label: 'Telegram' },
+                { id: 'web' as const, label: 'Сайт' },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setChannelFilter(tab.id);
+                  setPage(1);
+                }}
+                className={`flex-1 min-w-[120px] px-4 py-3 text-center text-sm font-medium border-b-2 transition-colors ${
+                  channelFilter === tab.id
+                    ? 'border-indigo-500 text-indigo-600'
+                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </nav>
+        </div>
       </div>
 
       {/* Filters */}
@@ -228,6 +266,9 @@ export default function AdminUsersPage() {
                 <th className="px-3 py-3 text-left text-xs font-medium text-gray-900 uppercase tracking-wider whitespace-nowrap min-w-[220px]">
                   Користувач
                 </th>
+                <th className="px-3 py-3 text-left text-xs font-medium text-gray-900 uppercase tracking-wider whitespace-nowrap min-w-[120px]">
+                  Канал
+                </th>
                 <th className="px-3 py-3 text-left text-xs font-medium text-gray-900 uppercase tracking-wider whitespace-nowrap min-w-[140px]">
                   Telegram ID
                 </th>
@@ -288,8 +329,26 @@ export default function AdminUsersPage() {
                       </div>
                     </div>
                   </td>
+                  <td className="px-3 py-4 whitespace-nowrap text-sm min-w-[120px]">
+                    <span
+                      className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                        user.registrationChannel === 'web'
+                          ? 'bg-emerald-50 text-emerald-700'
+                          : 'bg-sky-50 text-sky-700'
+                      }`}
+                    >
+                      {user.registrationChannel === 'web' ? 'Сайт' : 'Telegram'}
+                    </span>
+                    {user.authProviders && user.authProviders.length > 0 ? (
+                      <div className="mt-1 text-[10px] text-gray-500">
+                        {user.authProviders.join(', ')}
+                      </div>
+                    ) : null}
+                  </td>
                   <td className="px-3 py-4 whitespace-nowrap text-sm text-gray-900 min-w-[140px]">
-                    <div className="truncate max-w-[140px]" title={user.telegramId}>{user.telegramId}</div>
+                    <div className="truncate max-w-[140px]" title={user.telegramId || user.email || ''}>
+                      {user.telegramId || user.email || '—'}
+                    </div>
                   </td>
                   <td className="px-3 py-4 whitespace-nowrap text-sm text-gray-900 min-w-[120px]">
                     {user.rating.toFixed(1)} ({user.reviewsCount})

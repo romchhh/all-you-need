@@ -64,19 +64,21 @@ export function ListingStrip({ title, cards, lang, seeAllHref, seeAllLabel }: Pr
   if (cards.length === 0) return null;
 
   return (
-    <section className="mt-10 sm:mt-12">
-      <div className="mb-3 flex items-end justify-between gap-3">
-        <h2 className="text-[16px] font-semibold text-[var(--tg-ink)] sm:text-[18px]">{title}</h2>
+    <section className="mt-10 min-w-0 max-w-full sm:mt-12">
+      <div className="mb-3 flex min-w-0 items-end justify-between gap-3">
+        <h2 className="min-w-0 text-[16px] font-semibold text-[var(--tg-ink)] sm:text-[18px]">
+          {title}
+        </h2>
         {seeAllHref && seeAllLabel ? (
           <Link
             href={withLang(seeAllHref, lang)}
-            className="text-[13px] font-medium text-[var(--tg-olive)] hover:underline"
+            className="shrink-0 text-[13px] font-medium text-[var(--tg-olive)] hover:underline"
           >
             {seeAllLabel}
           </Link>
         ) : null}
       </div>
-      <div className="flex gap-2.5 overflow-x-auto pb-1 scrollbar-hide">
+      <div className="flex max-w-full gap-2.5 overflow-x-auto pb-1 scrollbar-hide">
         {cards.map((card) => (
           <StripThumb key={card.id} card={card} lang={lang} />
         ))}

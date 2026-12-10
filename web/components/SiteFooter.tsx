@@ -25,7 +25,11 @@ export function SiteFooter({ lang, t }: { lang: Lang; t: WebLocale }) {
         <div className="tg-container">
           <div className="flex flex-col items-center text-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/images/logo-dark.svg" alt="TradeGround" className="h-8 w-auto sm:h-10" />
+            <img
+              src="/images/logo-dark.svg"
+              alt="TradeGround"
+              className="h-12 w-auto sm:h-14 xl:h-[5.625rem] xl:w-[17.625rem] xl:object-contain"
+            />
             <p className="mt-2.5 max-w-lg text-[13px] leading-snug text-white sm:text-[14px]">
               {t.footerTagline}
             </p>
