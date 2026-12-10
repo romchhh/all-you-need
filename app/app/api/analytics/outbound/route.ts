@@ -9,19 +9,17 @@ const ALLOWED_LINK_TYPES = new Set([
   'channel',
   'business_profile',
   'miniapp',
+  'create_listing',
 ]);
 
-function resolveBaseUrl(request: NextRequest): string {
+/** Public website (web.tradegrnd.com) — not the Mini App host. */
+function resolveWebSiteUrl(): string {
   const env =
-    process.env.WEBAPP_URL ||
-    process.env.NEXT_PUBLIC_BASE_URL ||
-    process.env.NEXT_PUBLIC_WEBAPP_URL ||
+    process.env.WEB_SITE_URL ||
+    process.env.NEXT_PUBLIC_SITE_URL ||
     '';
   if (env.trim()) return env.replace(/\/$/, '');
-  const host = request.headers.get('x-forwarded-host') || request.headers.get('host');
-  const proto = request.headers.get('x-forwarded-proto') || 'https';
-  if (host) return `${proto}://${host}`.replace(/\/$/, '');
-  return 'https://tradegrnd.com';
+  return 'https://web.tradegrnd.com';
 }
 
 function botBaseUrl(): string {
@@ -48,7 +46,6 @@ export async function GET(request: NextRequest) {
   }
 
   const channelUrl = searchParams.get('channelUrl');
-  const base = resolveBaseUrl(request);
 
   try {
     await insertAnalyticsEvent({
@@ -66,10 +63,12 @@ export async function GET(request: NextRequest) {
     console.error('[analytics/outbound]', error);
   }
 
+  const webSite = resolveWebSiteUrl();
+
   let destination: string;
   switch (linkType) {
     case 'marketplace':
-      destination = `${base}/${lang}/listing/${listingId}?ref=author_dm_marketplace`;
+      destination = `${webSite}/listing/${listingId}?ref=author_dm_marketplace`;
       break;
     case 'bot':
       destination = `${botBaseUrl()}?start=listing_${listingId}`;
@@ -92,7 +91,7 @@ export async function GET(request: NextRequest) {
       break;
     }
     default:
-      destination = `${base}/${lang}/listing/${listingId}`;
+      destination = `${webSite}/listing/${listingId}`;
   }
 
   return NextResponse.redirect(destination, 302);

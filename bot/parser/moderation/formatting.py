@@ -12,7 +12,7 @@ from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import Message
 
 from parser.category_keywords import get_category_label, get_subcategory_label
-from parser.config.settings import BOT_USERNAME, WEBAPP_URL
+from parser.config.settings import BOT_USERNAME, WEBAPP_URL, WEB_SITE_URL
 from parser.core.telegram_meta import (
     extract_username_from_text,
     message_link,
@@ -50,9 +50,10 @@ def _source_channel_url(item: dict) -> str:
 # ── URLs ──────────────────────────────────────
 
 def listing_url(listing_id: int, lang: str = "uk") -> str:
-    """Веб-сторінка оголошення (поза Telegram)."""
-    base = WEBAPP_URL.rstrip("/")
-    return f"{base}/{lang}/listing/{listing_id}"
+    """Публічна веб-сторінка оголошення (web.tradegrnd.com), не Mini App."""
+    _ = lang  # SEO path is language-agnostic on the public site
+    base = (WEB_SITE_URL or WEBAPP_URL).rstrip("/")
+    return f"{base}/listing/{int(listing_id)}"
 
 
 def listing_miniapp_url(listing_id: int) -> str:
@@ -131,19 +132,19 @@ def business_profile_signup_url(*, listing_id: int, lang: str = "ru") -> str:
 
 
 def create_listing_signup_url(*, listing_id: int = 0, lang: str = "ru") -> str:
-    """Deep-link у Mini App: створення оголошення."""
+    """Deep-link у Mini App: створення оголошення (fallback — веб-сайт)."""
     if BOT_USERNAME:
         return f"https://t.me/{BOT_USERNAME.lstrip('@')}?startapp=create"
     if listing_id:
         return author_notify_outbound_url(listing_id, "create_listing", lang=lang)
-    base = WEBAPP_URL.rstrip("/")
-    return f"{base}/{lang}/bazaar?openCreate=1"
+    base = (WEB_SITE_URL or WEBAPP_URL).rstrip("/")
+    return f"{base}/sell"
 
 
 def format_listing_open_links_html(listing_id: int, *, lang: str = "uk") -> str:
     """
     HTML-рядки з посиланнями на оголошення після публікації:
-    міні-додаток + бот (або веб, якщо немає BOT_USERNAME).
+    сайт + міні-додаток + бот.
     """
     is_uk = (lang or "uk").lower().startswith("uk")
     mini_label = "міні-додаток" if is_uk else "мини-приложение"
@@ -151,6 +152,8 @@ def format_listing_open_links_html(listing_id: int, *, lang: str = "uk") -> str:
     web_label = "на сайті" if is_uk else "на сайте"
 
     lines: list[str] = []
+    web = html.escape(listing_url(listing_id, lang=lang), quote=True)
+    lines.append(f'🌐 <a href="{web}">{web_label}</a>')
     if BOT_USERNAME:
         mini = html.escape(listing_miniapp_url(listing_id), quote=True)
         lines.append(f'📱 <a href="{mini}">{mini_label}</a>')
@@ -158,9 +161,6 @@ def format_listing_open_links_html(listing_id: int, *, lang: str = "uk") -> str:
         if bot:
             bot_esc = html.escape(bot, quote=True)
             lines.append(f'🤖 <a href="{bot_esc}">{bot_label}</a>')
-    else:
-        web = html.escape(listing_url(listing_id), quote=True)
-        lines.append(f'🌐 <a href="{web}">{web_label}</a>')
     return "\n".join(lines)
 
 

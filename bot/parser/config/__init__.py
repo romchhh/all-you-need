@@ -35,6 +35,7 @@ from parser.config.settings import (
     SERVICES_AI_MODERATION_CHANNEL_ID,
     SERVICES_MODERATION_CHANNEL_ID,
     WEBAPP_URL,
+    WEB_SITE_URL,
 )
 
 __all__ = [
@@ -66,6 +67,7 @@ __all__ = [
     "SERVICES_AI_MODERATION_CHANNEL_ID",
     "SERVICES_MODERATION_CHANNEL_ID",
     "WEBAPP_URL",
+    "WEB_SITE_URL",
     "dedupe_channels",
     "enabled_groups",
     "group_kind_for_channel",

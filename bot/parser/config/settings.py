@@ -49,6 +49,12 @@ load_dotenv_once()
 from parser.config import tuning as _tuning
 
 WEBAPP_URL: str = os.getenv("WEBAPP_URL", "https://allyouneed.de")
+# Публічний веб-сайт (не Mini App): оголошення, OG-превʼю, «Відкрити в Marketplace»
+WEB_SITE_URL: str = (
+    os.getenv("WEB_SITE_URL")
+    or os.getenv("NEXT_PUBLIC_SITE_URL")
+    or "https://web.tradegrnd.com"
+).rstrip("/")
 BOT_USERNAME: str = (os.getenv("BOT_USERNAME") or "").lstrip("@")
 
 # ── Обсяг парсера / auto / dedup / quiet — bot/parser/config/tuning.py ──

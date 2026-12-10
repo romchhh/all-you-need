@@ -1,4 +1,4 @@
-import { Plus, UserPlus, Package, Edit2, Trash2, Check, X, Share2, HelpCircle, Shield, ChevronRight, Filter, ChevronDown, Wallet, Megaphone, MessageCircle, Gift, Bell } from 'lucide-react';
+import { Plus, UserPlus, Package, Edit2, Trash2, Check, X, Share2, HelpCircle, Shield, ChevronRight, Filter, ChevronDown, Wallet, Megaphone, MessageCircle, Gift, Bell, Globe } from 'lucide-react';
 import { NavIcon } from '@/components/layout/NavIcon';
 import { ImageViewModal } from '@/components/modals/ImageViewModal';
 import { TelegramWebApp } from '@/types/telegram';
@@ -1615,6 +1615,36 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
         </button>
 
         <LanguageSwitcher tg={tg} fullWidth />
+
+        <button
+          type="button"
+          onClick={() => {
+            const siteUrl =
+              (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_SITE_URL) ||
+              'https://web.tradegrnd.com';
+            if (tg?.openLink) {
+              tg.openLink(siteUrl);
+            } else {
+              window.open(siteUrl, '_blank', 'noopener,noreferrer');
+            }
+            tg?.HapticFeedback?.impactOccurred('light');
+          }}
+          className={`w-full flex items-center justify-between px-4 py-3 bg-transparent rounded-xl border transition-colors ${
+            isLight ? 'border-gray-200 hover:bg-gray-100' : 'border-white/20 hover:bg-white/10'
+          }`}
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <Globe
+              size={20}
+              className={`shrink-0 ${isLight ? 'text-[#3F5331]' : 'text-[#C8E6A0]'}`}
+              strokeWidth={2}
+            />
+            <span className={`font-medium ${ac.pageHeading}`}>
+              {t('business.website') || 'Сайт'}
+            </span>
+          </div>
+          <span className={`shrink-0 text-xs ${ac.mutedText}`}>web.tradegrnd.com</span>
+        </button>
 
         <button
           type="button"

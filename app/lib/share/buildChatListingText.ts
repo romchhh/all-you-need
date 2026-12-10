@@ -1,5 +1,9 @@
 import { getCurrencySymbol } from '@/utils/currency';
-import { getListingMiniAppLink, getListingShareLink } from '@/utils/botLinks';
+import {
+  getListingMiniAppLink,
+  getListingShareLink,
+  getListingWebSiteLink,
+} from '@/utils/botLinks';
 import { stripListingSearchMeta } from '@/lib/listings/searchVariants';
 
 export type ChatListingDraftInput = {
@@ -25,20 +29,24 @@ export function marketplaceLinkLabel(lang: 'uk' | 'ru'): string {
   return lang === 'ru' ? 'Объявление' : 'Оголошення';
 }
 
-/** Одна посилання: «🔗 Объявление: url». */
+/** Одна посилання: «🔗 Объявление: url» → публічний веб-сайт. */
 export function marketplaceLinkBlock(listingId: number, lang: 'uk' | 'ru'): string {
-  return `🔗 ${marketplaceLinkLabel(lang)}: ${getListingMiniAppLink(listingId)}`;
+  return `🔗 ${marketplaceLinkLabel(lang)}: ${getListingWebSiteLink(listingId)}`;
 }
 
 export function withoutMarketplaceLink(text: string, listingId: number, lang: 'uk' | 'ru'): string {
-  const url = getListingMiniAppLink(listingId);
+  const web = getListingWebSiteLink(listingId);
+  const mini = getListingMiniAppLink(listingId);
   const share = getListingShareLink(listingId);
   const label = marketplaceLinkLabel(lang);
   return text
     .split(marketplaceLinkBlock(listingId, lang)).join('')
-    .split(`🔗 ${label}: ${url}`).join('')
-    .split(`🔗 ${label}\n${url}`).join('')
-    .split(url).join('')
+    .split(`🔗 ${label}: ${web}`).join('')
+    .split(`🔗 ${label}: ${mini}`).join('')
+    .split(`🔗 ${label}\n${web}`).join('')
+    .split(`🔗 ${label}\n${mini}`).join('')
+    .split(web).join('')
+    .split(mini).join('')
     .split(share).join('')
     .split(`🔗 ${label}`).join('')
     .replace(/\n*🔗\s*(?:Объявление|Оголошення)(?:\s+TradeGround\s+Marketplace)?\s*:?\s*/gi, '')

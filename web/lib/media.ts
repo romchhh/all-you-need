@@ -1,6 +1,15 @@
-/** Turn a storage path from the shared DB into a URL on the Mini App origin. */
+/** Turn a storage path from the shared DB into a browser URL (one file, no copies). */
 
 const APP_ORIGIN = (process.env.NEXT_PUBLIC_APP_URL || 'https://tradegrnd.com').replace(/\/$/, '');
+
+/** Docker mounts shared public/listings into web → serve same-origin. */
+function preferSameOriginMedia(): boolean {
+  return Boolean(
+    process.env.LISTINGS_UPLOAD_DIR ||
+      process.env.AVATARS_UPLOAD_DIR ||
+      process.env.MEDIA_SAME_ORIGIN === '1',
+  );
+}
 
 export function isSyntheticListingImage(imagePath: string | null | undefined): boolean {
   if (!imagePath) return true;
@@ -19,7 +28,7 @@ export function toAppPath(imagePath: string | null | undefined): string {
   if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) return imagePath;
   if (imagePath.startsWith('/uploads/')) return imagePath;
   if (imagePath.startsWith('data:')) return imagePath;
-  // Shared with Mini App public/ (served from NEXT_PUBLIC_APP_URL)
+  // Shared with Mini App public/ (listings / avatars / business)
   if (
     imagePath.startsWith('/listings/') ||
     imagePath.startsWith('/avatars/') ||
@@ -57,9 +66,18 @@ export function toPublicUrl(imagePath: string | null | undefined): string | null
   if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:')) {
     return path;
   }
-  // Local-only web uploads stay on web origin; shared Mini App paths use APP_ORIGIN
+  // Legacy local-only paths (should not be written anymore)
   if (path.startsWith('/uploads/')) {
     return path;
+  }
+  // Shared media: same-origin when volume is mounted; else Mini App origin
+  if (
+    path.startsWith('/listings/') ||
+    path.startsWith('/avatars/') ||
+    path.startsWith('/business/')
+  ) {
+    if (preferSameOriginMedia()) return path;
+    return `${APP_ORIGIN}${path}`;
   }
   return `${APP_ORIGIN}${path}`;
 }

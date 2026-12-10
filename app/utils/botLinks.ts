@@ -80,7 +80,7 @@ export const getListingMiniAppLink = (listingId: number): string => {
   return `${baseUrl}/app?startapp=listing_${listingId}`;
 };
 
-/** Публічний base URL сайту (для коротких /p/{id} тощо). */
+/** Публічний base URL Mini App (для коротких /p/{id} тощо). */
 export const getWebappPublicBaseUrl = (): string => {
   const base =
     (typeof process !== 'undefined' &&
@@ -89,6 +89,20 @@ export const getWebappPublicBaseUrl = (): string => {
         process.env.WEBAPP_URL)) ||
     'https://tradegrnd.com';
   return String(base).replace(/\/$/, '');
+};
+
+/** Публічний веб-сайт (web.tradegrnd.com), окремо від Mini App. */
+export const getWebSiteBaseUrl = (): string => {
+  const base =
+    (typeof process !== 'undefined' &&
+      (process.env.NEXT_PUBLIC_SITE_URL || process.env.WEB_SITE_URL)) ||
+    'https://web.tradegrnd.com';
+  return String(base).replace(/\/$/, '');
+};
+
+/** SEO-сторінка оголошення на веб-сайті. */
+export const getListingWebSiteLink = (listingId: number): string => {
+  return `${getWebSiteBaseUrl()}/listing/${listingId}`;
 };
 
 /** Коротке посилання на перше фото оголошення (редирект /p/{id}). */

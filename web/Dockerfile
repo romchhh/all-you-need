@@ -14,8 +14,12 @@ COPY --from=deps /src/web/node_modules ./web/node_modules
 COPY --from=deps /src/app/prisma ./app/prisma
 COPY web ./web
 WORKDIR /src/web
+ARG NEXT_PUBLIC_SITE_URL=https://web.tradegrnd.com
+ARG NEXT_PUBLIC_APP_URL=https://tradegrnd.com
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
+ENV NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
+ENV NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL}
 RUN npx prisma generate --schema=../app/prisma/schema.prisma && npm run build
 
 FROM node:20-bookworm-slim AS runner

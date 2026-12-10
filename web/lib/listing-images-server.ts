@@ -1,11 +1,11 @@
 import { mkdir, writeFile } from 'fs/promises';
 import path from 'path';
-import { existsSync } from 'fs';
 import { randomBytes } from 'crypto';
 
 /**
- * Prefer shared Mini App listings dir so web + app serve the same files.
- * Docker sets LISTINGS_UPLOAD_DIR=/app/public/listings/web
+ * Always write into the shared Mini App listings tree so bot/app/web
+ * reference one file path in DB — never duplicate into web-only /uploads.
+ * Docker: LISTINGS_UPLOAD_DIR=/app/public/listings/web
  */
 function resolveListingsRoot(): { absDir: string; publicPrefix: string } {
   if (process.env.LISTINGS_UPLOAD_DIR) {
@@ -14,13 +14,9 @@ function resolveListingsRoot(): { absDir: string; publicPrefix: string } {
       publicPrefix: process.env.LISTINGS_PUBLIC_PREFIX || '/listings/web',
     };
   }
-  const shared = path.join(process.cwd(), '..', 'app', 'public', 'listings', 'web');
-  if (existsSync(path.join(process.cwd(), '..', 'app', 'public', 'listings'))) {
-    return { absDir: shared, publicPrefix: '/listings/web' };
-  }
   return {
-    absDir: path.join(process.cwd(), 'public', 'uploads', 'listings'),
-    publicPrefix: '/uploads/listings',
+    absDir: path.join(process.cwd(), '..', 'app', 'public', 'listings', 'web'),
+    publicPrefix: '/listings/web',
   };
 }
 
@@ -40,7 +36,7 @@ function parseDataUrl(dataUrl: string): { buffer: Buffer; ext: string } | null {
   }
 }
 
-/** Persist data-URL images; keep http(s) and relative paths as-is. */
+/** Persist data-URL images; keep http(s) and relative paths as-is (no re-copy). */
 export async function persistListingImages(
   userId: number,
   images: string[],
@@ -54,6 +50,7 @@ export async function persistListingImages(
   for (const raw of images.slice(0, 10)) {
     const value = String(raw || '').trim();
     if (!value) continue;
+    // Already stored (shared path, absolute URL, or prior upload) — keep one DB pointer
     if (value.startsWith('http://') || value.startsWith('https://') || value.startsWith('/')) {
       out.push(value);
       continue;

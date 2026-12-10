@@ -50,6 +50,9 @@ services:
     build:
       context: .
       dockerfile: web/Dockerfile
+      args:
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://web.tradegrnd.com}
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://tradegrnd.com}
     image: allyouneed-web:latest
     container_name: allyouneed-web
     restart: unless-stopped
@@ -73,11 +76,13 @@ services:
       AUTH_GOOGLE_ID: ${AUTH_GOOGLE_ID:-${GOOGLE_CLIENT_ID:-}}
       AUTH_GOOGLE_SECRET: ${AUTH_GOOGLE_SECRET:-${GOOGLE_CLIENT_SECRET:-}}
       NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://web.tradegrnd.com}
+      WEB_SITE_URL: ${WEB_SITE_URL:-https://web.tradegrnd.com}
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://tradegrnd.com}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       LISTINGS_UPLOAD_DIR: /app/public/listings/web
       LISTINGS_PUBLIC_PREFIX: /listings/web
       AVATARS_UPLOAD_DIR: /app/public/avatars
+      MEDIA_SAME_ORIGIN: "1"
       PRISMA_CONNECTION_LIMIT: "3"
       NODE_OPTIONS: --max-old-space-size=288
       PORT: "3005"
@@ -107,6 +112,7 @@ services:
       args:
         NEXT_PUBLIC_BASE_URL: ${WEBAPP_URL:-}
         NEXT_PUBLIC_WEBAPP_URL: ${WEBAPP_URL:-}
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://web.tradegrnd.com}
         NEXT_PUBLIC_BOT_URL: ${NEXT_PUBLIC_BOT_URL:-}
         NEXT_PUBLIC_BOT_USERNAME: ${BOT_USERNAME:-TradeGroundBot}
         NEXT_PUBLIC_MARKETPLACE_TELEGRAM_ONLY: ${NEXT_PUBLIC_MARKETPLACE_TELEGRAM_ONLY:-}
@@ -134,6 +140,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ayn_dev_password}
       POSTGRES_DB: ${POSTGRES_DB:-ayn_marketplace}
       PRISMA_CONNECTION_LIMIT: "5"
+      WEB_SITE_URL: ${WEB_SITE_URL:-https://web.tradegrnd.com}
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://web.tradegrnd.com}
       NODE_OPTIONS: --max-old-space-size=384
     volumes:
       - ./database:/app/database
@@ -177,6 +185,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ayn_dev_password}
       POSTGRES_DB: ${POSTGRES_DB:-ayn_marketplace}
       PRISMA_CONNECTION_LIMIT: "2"
+      WEB_SITE_URL: ${WEB_SITE_URL:-https://web.tradegrnd.com}
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://web.tradegrnd.com}
     volumes:
       - ./database:/app/database
       - ./app/public/listings:/app/app/public/listings

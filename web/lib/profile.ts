@@ -6,6 +6,7 @@ import { normalizePhone } from '@/lib/profile-client';
 
 export { normalizePhone, validatePhoneInput } from '@/lib/profile-client';
 
+/** Shared Mini App avatars dir — one file path in DB for web + bot + app. */
 function resolveAvatarRoot(): { absDir: string; publicPrefix: string } {
   if (process.env.AVATARS_UPLOAD_DIR) {
     return {
@@ -13,13 +14,9 @@ function resolveAvatarRoot(): { absDir: string; publicPrefix: string } {
       publicPrefix: '/avatars',
     };
   }
-  const shared = path.join(process.cwd(), '..', 'app', 'public', 'avatars');
-  if (existsSync(shared) || existsSync(path.join(process.cwd(), '..', 'app', 'public'))) {
-    return { absDir: shared, publicPrefix: '/avatars' };
-  }
   return {
-    absDir: path.join(process.cwd(), 'public', 'uploads', 'avatars'),
-    publicPrefix: '/uploads/avatars',
+    absDir: path.join(process.cwd(), '..', 'app', 'public', 'avatars'),
+    publicPrefix: '/avatars',
   };
 }
 
