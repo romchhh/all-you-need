@@ -63,6 +63,7 @@ export const uk: WebLocale = {
   description: 'Опис',
   location: 'Місцезнаходження',
   condition: 'Стан',
+  subcategory: 'Тип',
   contactSeller: 'Звʼязатися',
   noListings: 'Поки немає оголошень',
   businessListings: 'Оголошення',

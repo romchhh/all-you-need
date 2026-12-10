@@ -61,6 +61,7 @@ export type WebLocale = {
   description: string;
   location: string;
   condition: string;
+  subcategory: string;
   contactSeller: string;
   noListings: string;
   businessListings: string;
@@ -167,6 +168,7 @@ export const ru: WebLocale = {
   description: 'Описание',
   location: 'Местоположение',
   condition: 'Состояние',
+  subcategory: 'Тип',
   contactSeller: 'Связаться',
   noListings: 'Пока нет объявлений',
   businessListings: 'Объявления',

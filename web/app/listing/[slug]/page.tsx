@@ -11,6 +11,7 @@ import {
   listingJsonLd,
   pageMetadata,
 } from '@/lib/seo';
+import { formatConditionLabel, formatSubcategoryLabel } from '@/lib/listing-labels';
 import { categoryHref, listingHref, parseListingParam, resolveLocaleKeySafe } from '@/lib/urls';
 
 type PageProps = {
@@ -72,6 +73,8 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
   const categoryPath = categoryHref(listing.category);
   const localeKey = resolveLocaleKeySafe(listing.category);
   const categoryLabel = localeKey ? t.categories[localeKey] : listing.category;
+  const conditionLabel = formatConditionLabel(listing.condition, lang);
+  const subcategoryLabel = formatSubcategoryLabel(listing.subcategory, lang);
   const mainImage = listing.images[0] || null;
 
   return (
@@ -205,18 +208,18 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
             </p>
           </div>
 
-          {(listing.condition || listing.subcategory) && (
+          {(conditionLabel || subcategoryLabel) && (
             <div className="mt-6 grid grid-cols-2 gap-3 text-[13px]">
-              {listing.condition ? (
+              {conditionLabel ? (
                 <div className="rounded-2xl bg-[#f7f8f4] px-4 py-3">
                   <p className="text-[11px] text-[#9ca3af]">{t.condition}</p>
-                  <p className="mt-1 font-medium text-[var(--tg-ink)]">{listing.condition}</p>
+                  <p className="mt-1 font-medium text-[var(--tg-ink)]">{conditionLabel}</p>
                 </div>
               ) : null}
-              {listing.subcategory ? (
+              {subcategoryLabel ? (
                 <div className="rounded-2xl bg-[#f7f8f4] px-4 py-3">
-                  <p className="text-[11px] text-[#9ca3af]">Sub</p>
-                  <p className="mt-1 font-medium text-[var(--tg-ink)]">{listing.subcategory}</p>
+                  <p className="text-[11px] text-[#9ca3af]">{t.subcategory}</p>
+                  <p className="mt-1 font-medium text-[var(--tg-ink)]">{subcategoryLabel}</p>
                 </div>
               ) : null}
             </div>
