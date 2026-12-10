@@ -5,19 +5,14 @@ import { randomBytes } from 'crypto';
 /**
  * Always write into the shared Mini App listings tree so bot/app/web
  * reference one file path in DB — never duplicate into web-only /uploads.
- * Docker: LISTINGS_UPLOAD_DIR=/app/public/listings/web
+ * Docker: LISTINGS_UPLOAD_DIR=/app/public/listings/web (same as cwd/public/listings/web).
  */
 function resolveListingsRoot(): { absDir: string; publicPrefix: string } {
-  if (process.env.LISTINGS_UPLOAD_DIR) {
-    return {
-      absDir: process.env.LISTINGS_UPLOAD_DIR,
-      publicPrefix: process.env.LISTINGS_PUBLIC_PREFIX || '/listings/web',
-    };
-  }
-  return {
-    absDir: path.join(process.cwd(), '..', 'app', 'public', 'listings', 'web'),
-    publicPrefix: '/listings/web',
-  };
+  const publicPrefix = process.env.LISTINGS_PUBLIC_PREFIX || '/listings/web';
+  // Prefer cwd-scoped public/ so Turbopack can trace a fixed subtree.
+  const scoped = path.join(process.cwd(), 'public', 'listings', 'web');
+  const absDir = process.env.LISTINGS_UPLOAD_DIR || scoped;
+  return { absDir, publicPrefix };
 }
 
 function isDataUrl(value: string) {
@@ -43,7 +38,7 @@ export async function persistListingImages(
 ): Promise<string[]> {
   if (!images.length) return [];
   const { absDir, publicPrefix } = resolveListingsRoot();
-  const dir = path.join(absDir, String(userId));
+  const dir = path.join(/* turbopackIgnore: true */ absDir, String(userId));
   await mkdir(dir, { recursive: true });
 
   const out: string[] = [];
@@ -60,7 +55,7 @@ export async function persistListingImages(
     if (!parsed) continue;
     if (parsed.buffer.length > 6 * 1024 * 1024) continue;
     const filename = `${Date.now()}_${randomBytes(4).toString('hex')}.${parsed.ext}`;
-    await writeFile(path.join(dir, filename), parsed.buffer);
+    await writeFile(path.join(/* turbopackIgnore: true */ dir, filename), parsed.buffer);
     out.push(`${publicPrefix}/${userId}/${filename}`);
   }
   return out;

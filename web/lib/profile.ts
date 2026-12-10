@@ -8,14 +8,9 @@ export { normalizePhone, validatePhoneInput } from '@/lib/profile-client';
 
 /** Shared Mini App avatars dir — one file path in DB for web + bot + app. */
 function resolveAvatarRoot(): { absDir: string; publicPrefix: string } {
-  if (process.env.AVATARS_UPLOAD_DIR) {
-    return {
-      absDir: process.env.AVATARS_UPLOAD_DIR,
-      publicPrefix: '/avatars',
-    };
-  }
+  const scoped = path.join(process.cwd(), 'public', 'avatars');
   return {
-    absDir: path.join(process.cwd(), '..', 'app', 'public', 'avatars'),
+    absDir: process.env.AVATARS_UPLOAD_DIR || scoped,
     publicPrefix: '/avatars',
   };
 }
@@ -34,11 +29,11 @@ export async function saveUserAvatar(userId: number, file: File): Promise<string
   const valid = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
   const finalExt = valid.includes(extension) ? extension : 'jpg';
   const filename = `avatar_user_${userId}.${finalExt}`;
-  const filepath = path.join(absDir, filename);
+  const filepath = path.join(/* turbopackIgnore: true */ absDir, filename);
 
   // Remove previous avatar_user_* files for this user
   for (const ext of valid) {
-    const prev = path.join(absDir, `avatar_user_${userId}.${ext}`);
+    const prev = path.join(/* turbopackIgnore: true */ absDir, `avatar_user_${userId}.${ext}`);
     if (existsSync(prev) && prev !== filepath) {
       try {
         await unlink(prev);
