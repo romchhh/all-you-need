@@ -7,7 +7,7 @@ mkdir -p \
   /app/app/public/listings/optimized \
   /app/app/public/avatars
 
-# bot/.env має TOKEN; Next.js очікує TELEGRAM_BOT_TOKEN
+# Root .env має TOKEN; Next.js очікує TELEGRAM_BOT_TOKEN
 if [ -z "${TELEGRAM_BOT_TOKEN:-}" ] && [ -n "${TOKEN:-}" ]; then
   export TELEGRAM_BOT_TOKEN="$TOKEN"
 fi

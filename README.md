@@ -56,12 +56,11 @@ git clone https://github.com/romchhh/all-you-need.git
 cd all-you-need
 ```
 
-### 2. Налаштування Telegram Bot
+### 2. Налаштування env (один файл на весь проєкт)
 
 ```bash
-cd bot
 cp .env.example .env
-# Відредагуйте .env та додайте ваш TOKEN та ADMINISTRATORS
+# Відредагуйте .env: TOKEN, ADMINISTRATORS, AUTH_SECRET, AUTH_GOOGLE_*, …
 ```
 
 ### 3. Встановлення залежностей для бота
@@ -135,20 +134,16 @@ all-you-need/
 
 ### Змінні середовища
 
-**bot/.env:**
+Один файл у корені — див. [`.env.example`](.env.example):
+
 ```env
 TOKEN=your_telegram_bot_token
 ADMINISTRATORS=[123456789,987654321]
-```
-
-**app/.env:**
-```env
-DATABASE_URL="file:../database/ayn_marketplace.db"
-NEXT_PUBLIC_BOT_URL=https://t.me/your_bot
-NEXT_PUBLIC_BASE_URL=https://your-domain.com
-
-# Monobank Payment Integration
-MONOBANK_API_URL=https://api.monobank.ua
+WEBAPP_URL=https://tradegrnd.com
+WEB_SITE_URL=https://web.tradegrnd.com
+AUTH_SECRET=...
+AUTH_GOOGLE_ID=...
+AUTH_GOOGLE_SECRET=...
 MONOBANK_TOKEN=your_monobank_token
 ```
 

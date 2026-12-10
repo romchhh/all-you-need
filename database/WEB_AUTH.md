@@ -38,7 +38,7 @@ Migration `20261209220000_auth_identity_web_google` also backfills `AuthIdentity
 
 ## Web env
 
-See [`web/.env.example`](../web/.env.example).
+Single project env: [`../.env.example`](../.env.example) → root `.env`.
 
 ## Deploy sketch
 
@@ -84,4 +84,4 @@ Only web:
 
 Nginx example: [`docker/nginx-web.tradegrnd.com.conf.example`](../docker/nginx-web.tradegrnd.com.conf.example).
 
-Google OAuth redirect URIs must include `https://web.tradegrnd.com/api/auth/callback/google`.
+Google OAuth redirect URIs must include `https://web.tradegrnd.com/api/v1/auth/google/callback`.

@@ -13,8 +13,8 @@
 ## 1. Що потрібно
 
 - Docker Engine + Docker Compose v2 (`docker compose version`)
-- Файл `bot/.env` (як зараз на VPS)
-- Вільний порт **3000** (або інший через `APP_PORT`)
+- Кореневий `.env` (один на весь проєкт: bot + app + web)
+- Вільний порт **3000** / **3005** (або інші через `APP_PORT` / `WEB_PORT`)
 
 На Droplet **1 GB RAM** перед першою збіркою додай swap (~2 GB), інакше `next build` може вбити процес:
 
@@ -39,7 +39,7 @@ git pull
 
 ### Змінні середовища (автоматично)
 
-Скрипт створює `.env`, `bot/.env`, `app/.env` з прикладів, **якщо їх ще немає** (існуючі не перезаписуються). Якщо є лише `bot/.env`, створюється симлінк `.env → bot/.env` для build-аргументів Compose.
+Скрипт створює **кореневий** `.env` з `.env.example`, якщо його ще немає (існуючий не перезаписує). Усі сервіси (`app`, `bot`, `web`) читають лише цей файл.
 
 ```bash
 ./docker/prepare-env.sh
@@ -47,15 +47,20 @@ git pull
 ./docker/up.sh
 ```
 
-Після першого запуску відредагуй **`bot/.env`** (якщо скопіювався з example):
+Після першого запуску відредагуй **кореневий `.env`**:
 
 ```env
 TOKEN=...
 BOT_USERNAME=TradeGroundBot
 ADMINISTRATORS=[123456789]
-WEBAPP_URL=https://your-domain.com
+WEBAPP_URL=https://tradegrnd.com
 ADMIN_USERNAME=admin
 ADMIN_PASSWORD=your_secure_password
+AUTH_SECRET=...
+AUTH_GOOGLE_ID=...
+AUTH_GOOGLE_SECRET=...
+AUTH_GOOGLE_REDIRECT_URI=https://web.tradegrnd.com/api/v1/auth/google/callback
+RESEND_API_KEY=...
 ```
 
 `DATABASE_URL` у Docker **не потрібно** міняти вручну — `docker-compose.yml` підставляє PostgreSQL URL для `app` і `bot`.
@@ -187,7 +192,7 @@ docker compose exec bot python -m parser.scripts.cleanup_parsed_photos -v --publ
 ```bash
 cd ~/all-you-need
 git pull
-ln -sf bot/.env .env          # якщо симлінка зникла
+cp .env.example .env          # якщо .env відсутній
 docker compose up -d --build
 docker compose logs -f --tail=80
 ```
@@ -216,7 +221,7 @@ docker compose up -d app
 Сесії мають бути в `bot/parser/sessions/`. Після переносу файлів: `docker compose restart bot`.
 
 **Міні-ап відкривається, бот ні**  
-Перевір `TOKEN` у `bot/.env` і логи: `docker compose logs bot | tail -50`.
+Перевір `TOKEN` у кореневому `.env` і логи: `docker compose logs bot | tail -50`.
 
 **Фото не видно**  
 Перевір, що `app/public/listings` і `database/parsed_photos` існують на хості і змонтовані (`docker compose exec app ls /app/app/public/listings`).
@@ -257,6 +262,5 @@ app/Dockerfile
 bot/Dockerfile
 docker/app-entrypoint.sh    # prisma db push + next start
 docker/bot-entrypoint.sh    # python main.py
-.env.example                # для кореневого .env (build args)
-bot/.env.example            # секрети бота / парсера
+.env.example                # єдиний env на весь проєкт (app + bot + web)
 ```

@@ -8,7 +8,7 @@
 # Ресурси (типовий VPS 2–4 GB):
 #   app ≤512MB · web ≤384MB · bot ≤320MB · окремі Prisma connection_limit
 #
-# DATABASE_URL для контейнерів задається нижче; секрети — з bot/.env та кореневого .env
+# DATABASE_URL для контейнерів задається нижче; секрети — з кореневого .env
 
 x-db-url-app: &db-url-app
   DATABASE_URL: postgresql://${POSTGRES_USER:-ayn}:${POSTGRES_PASSWORD:-ayn_dev_password}@postgres:5432/${POSTGRES_DB:-ayn_marketplace}?schema=public&connection_limit=5&pool_timeout=10
@@ -65,20 +65,15 @@ services:
     env_file:
       - path: ./.env
         required: false
-      - path: ./web/.env
-        required: false
-      - path: ./web/.env.local
-        required: false
     environment:
       <<: *db-url-web
       NEXTAUTH_URL: ${NEXTAUTH_URL:-https://web.tradegrnd.com}
-      AUTH_SECRET: ${AUTH_SECRET:-${NEXTAUTH_SECRET:-}}
-      AUTH_GOOGLE_ID: ${AUTH_GOOGLE_ID:-${GOOGLE_CLIENT_ID:-}}
-      AUTH_GOOGLE_SECRET: ${AUTH_GOOGLE_SECRET:-${GOOGLE_CLIENT_SECRET:-}}
+      # Auth / Google / Resend: only via root .env (env_file).
+      # Do NOT set AUTH_SECRET=${AUTH_SECRET:-} here — empty interpolation
+      # overrides env_file and causes MissingSecret.
       NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://web.tradegrnd.com}
       WEB_SITE_URL: ${WEB_SITE_URL:-https://web.tradegrnd.com}
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://tradegrnd.com}
-      RESEND_API_KEY: ${RESEND_API_KEY:-}
       EMAIL_FROM: ${EMAIL_FROM:-TradeGround <info@plywoodpresent.com.ua>}
       LISTINGS_UPLOAD_DIR: /app/public/listings/web
       LISTINGS_PUBLIC_PREFIX: /listings/web
@@ -129,10 +124,6 @@ services:
     env_file:
       - path: ./.env
         required: false
-      - path: ./bot/.env
-        required: false
-      - path: ./app/.env
-        required: false
     environment:
       <<: *db-url-app
       POSTGRES_HOST: postgres
@@ -175,8 +166,6 @@ services:
     cpus: ${BOT_CPUS:-0.75}
     env_file:
       - path: ./.env
-        required: false
-      - path: ./bot/.env
         required: false
     environment:
       <<: *db-url-bot

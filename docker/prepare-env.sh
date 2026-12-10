@@ -1,40 +1,33 @@
 #!/bin/sh
-# Створює .env з прикладів перед docker compose (не перезаписує існуючі файли).
+# Готує кореневий .env (не перезаписує існуючий).
 set -eu
 
 ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-copy_if_missing() {
-  src="$1"
-  dst="$2"
-  if [ ! -f "$dst" ] && [ -f "$src" ]; then
-    cp "$src" "$dst"
-    echo "[prepare-env] created $(basename "$dst") from example"
+if [ ! -f "$ROOT/.env" ]; then
+  if [ -f "$ROOT/.env.development" ]; then
+    cp "$ROOT/.env.development" "$ROOT/.env"
+    echo "[prepare-env] created .env from .env.development"
+  elif [ -f "$ROOT/.env.example" ]; then
+    cp "$ROOT/.env.example" "$ROOT/.env"
+    echo "[prepare-env] created .env from .env.example"
+  elif [ -f "$ROOT/bot/.env" ]; then
+    ln -sf bot/.env "$ROOT/.env"
+    echo "[prepare-env] linked .env -> bot/.env (legacy)"
   fi
-}
-
-copy_if_missing "$ROOT/.env.example" "$ROOT/.env"
-copy_if_missing "$ROOT/bot/.env.example" "$ROOT/bot/.env"
-copy_if_missing "$ROOT/app/.env.example" "$ROOT/app/.env"
-copy_if_missing "$ROOT/web/.env.example" "$ROOT/web/.env"
+fi
 
 mkdir -p \
   "$ROOT/app/public/listings/web" \
   "$ROOT/app/public/avatars" \
   "$ROOT/app/public/business" \
   "$ROOT/web/public/uploads/listings" \
-  "$ROOT/web/public/uploads/avatars"
+  "$ROOT/web/public/uploads/avatars" \
+  "$ROOT/database/backups" \
+  "$ROOT/bot/parser/sessions" \
+  "$ROOT/bot/logs"
 
-# Compose підставляє ${WEBAPP_URL} з кореневого .env під час build
-if [ ! -f "$ROOT/.env" ] && [ -f "$ROOT/bot/.env" ]; then
-  ln -sf bot/.env "$ROOT/.env"
-  echo "[prepare-env] linked .env -> bot/.env"
-fi
-
-mkdir -p "$ROOT/database/backups" "$ROOT/bot/parser/sessions" "$ROOT/bot/logs"
-
-# Щоб `docker compose exec …` без -f працював на VPS (host PostgreSQL)
 ensure_compose_file() {
   env_file="$ROOT/.env"
   if [ ! -f "$env_file" ]; then
@@ -45,12 +38,12 @@ ensure_compose_file() {
   fi
   {
     echo ""
-    echo "# Docker Compose (VPS: PostgreSQL на хості). Для PG у Docker: USE_DOCKER_POSTGRES=1 ./docker/up.sh"
     echo "COMPOSE_FILE=docker-compose.yml:docker-compose.host-db.yml"
   } >> "$env_file"
-  echo "[prepare-env] appended COMPOSE_FILE to .env (host-db overlay)"
+  echo "[prepare-env] appended COMPOSE_FILE to .env"
 }
 
 ensure_compose_file
 
-echo "[prepare-env] ready (edit bot/.env: TOKEN, WEBAPP_URL, ADMINISTRATORS)"
+echo "[prepare-env] ready — active file: $ROOT/.env"
+echo "[prepare-env] switch: cp .env.development .env   OR   cp .env.production .env"
