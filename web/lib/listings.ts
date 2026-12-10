@@ -9,6 +9,116 @@ import type { WebListingCard } from '@/lib/home';
 
 const ACTIVE = { in: ['active', 'approved'] };
 
+type ListingDisplayConfig = { mode: 'all' | 'manual'; ids: number[] };
+
+function toPositiveId(value: unknown): number | null {
+  if (typeof value === 'bigint') {
+    const n = Number(value);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+  if (typeof value === 'number') {
+    return Number.isFinite(value) && value > 0 ? value : null;
+  }
+  if (typeof value === 'string' && value.trim()) {
+    const n = Number(value.trim());
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+  return null;
+}
+
+function normalizeListingIds(values: unknown[]): number[] {
+  const out: number[] = [];
+  const seen = new Set<number>();
+  for (const value of values) {
+    const id = toPositiveId(value);
+    if (id == null || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+  }
+  return out;
+}
+
+/** Same rules as Mini App: linkedListingIds JSON `{mode,ids}` or legacy id list. */
+export function parseListingDisplayConfig(raw: string | null | undefined): ListingDisplayConfig {
+  if (!raw?.trim()) return { mode: 'all', ids: [] };
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      const obj = parsed as { mode?: string; ids?: unknown[] };
+      if (obj.mode === 'all') return { mode: 'all', ids: [] };
+      if (obj.mode === 'manual' && Array.isArray(obj.ids)) {
+        return { mode: 'manual', ids: normalizeListingIds(obj.ids) };
+      }
+    }
+    if (Array.isArray(parsed)) {
+      return { mode: 'manual', ids: normalizeListingIds(parsed) };
+    }
+  } catch {
+    const ids = normalizeListingIds(raw.split(','));
+    if (ids.length) return { mode: 'manual', ids };
+  }
+  return { mode: 'all', ids: [] };
+}
+
+const listingCardSelect = {
+  id: true,
+  title: true,
+  price: true,
+  currency: true,
+  isFree: true,
+  location: true,
+  images: true,
+  optimizedImages: true,
+  publishedAt: true,
+  createdAt: true,
+  status: true,
+  views: true,
+} as const;
+
+/**
+ * Public business storefront (Mini App parity):
+ * - mode=all → owner's active business listings
+ * - mode=manual → selected linked ids (active + profileType=business)
+ */
+export async function listBusinessVitrine(
+  userId: number,
+  linkedListingIds: string | null | undefined,
+  lang: Lang,
+  limit = 60,
+): Promise<WebListingCard[]> {
+  try {
+    const config = parseListingDisplayConfig(linkedListingIds);
+    if (config.mode === 'manual') {
+      if (!config.ids.length) return [];
+      const rows = await prisma.listing.findMany({
+        where: {
+          id: { in: config.ids },
+          status: ACTIVE,
+          profileType: 'business',
+        },
+        select: listingCardSelect,
+      });
+      const byId = new Map(rows.map((row) => [row.id, mapCard(row, lang)]));
+      return config.ids.map((id) => byId.get(id)).filter((c): c is WebListingCard => !!c).slice(0, limit);
+    }
+
+    const rows = await prisma.listing.findMany({
+      where: {
+        userId,
+        status: ACTIVE,
+        profileType: 'business',
+      },
+      orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+      select: listingCardSelect,
+    });
+    return rows.map((row) => mapCard(row, lang));
+  } catch (error) {
+    console.error('[listBusinessVitrine]', error);
+    return [];
+  }
+}
+
 function sellerName(user: {
   name: string | null;
   firstName: string | null;

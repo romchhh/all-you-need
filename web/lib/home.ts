@@ -175,6 +175,8 @@ export async function listAllBusinesses(lang: Lang, limit = 48): Promise<WebBusi
 }
 
 export type WebBusinessDetail = WebBusinessCard & {
+  userId: number;
+  linkedListingIds: string | null;
   category: string;
   address: string | null;
   phone: string | null;
@@ -194,6 +196,8 @@ export async function getBusinessById(id: number, lang: Lang): Promise<WebBusine
       },
       select: {
         ...businessCardSelect,
+        userId: true,
+        linkedListingIds: true,
         category: true,
         address: true,
         phone: true,
@@ -207,6 +211,8 @@ export async function getBusinessById(id: number, lang: Lang): Promise<WebBusine
     const card = mapBusinessCard(b, lang);
     return {
       ...card,
+      userId: b.userId,
+      linkedListingIds: b.linkedListingIds,
       category: b.category || '',
       address: b.address,
       phone: b.phone,

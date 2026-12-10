@@ -2,8 +2,10 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Globe, Instagram, MapPin, Phone, Star } from 'lucide-react';
+import { ProductCard } from '@/components/ProductCard';
 import { getLocale, type Lang } from '@/lib/i18n';
 import { getBusinessById } from '@/lib/home';
+import { listBusinessVitrine } from '@/lib/listings';
 import { pageMetadata } from '@/lib/seo';
 import { parseBusinessParam } from '@/lib/urls';
 import { formatWorkingHoursForDisplay } from '@/lib/working-hours';
@@ -53,6 +55,12 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
 
   const business = await getBusinessById(id, lang);
   if (!business) notFound();
+
+  const listings = await listBusinessVitrine(
+    business.userId,
+    business.linkedListingIds,
+    lang,
+  );
 
   const telegramHref = business.telegram
     ? business.telegram.startsWith('http')
@@ -191,6 +199,26 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
           </ul>
         </aside>
       </div>
+
+      <section className="mt-10 sm:mt-12">
+        <div className="flex items-end justify-between gap-3">
+          <h2 className="text-[16px] font-semibold text-[var(--tg-ink)] sm:text-[18px]">
+            {t.businessListings}
+          </h2>
+          {listings.length > 0 ? (
+            <span className="text-[13px] text-[var(--tg-muted)]">{listings.length}</span>
+          ) : null}
+        </div>
+        {listings.length === 0 ? (
+          <p className="mt-4 text-[14px] text-[var(--tg-muted)]">{t.noListings}</p>
+        ) : (
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+            {listings.map((card) => (
+              <ProductCard key={card.id} card={card} />
+            ))}
+          </div>
+        )}
+      </section>
     </article>
   );
 }

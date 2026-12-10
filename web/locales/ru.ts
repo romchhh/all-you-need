@@ -63,6 +63,7 @@ export type WebLocale = {
   condition: string;
   contactSeller: string;
   noListings: string;
+  businessListings: string;
   save: string;
   publish: string;
   draftHint: string;
@@ -168,6 +169,7 @@ export const ru: WebLocale = {
   condition: 'Состояние',
   contactSeller: 'Связаться',
   noListings: 'Пока нет объявлений',
+  businessListings: 'Объявления',
   save: 'Сохранить',
   publish: 'Опубликовать',
   draftHint: 'Объявление уйдёт на модерацию после публикации.',

@@ -65,6 +65,7 @@ export const uk: WebLocale = {
   condition: 'Стан',
   contactSeller: 'Звʼязатися',
   noListings: 'Поки немає оголошень',
+  businessListings: 'Оголошення',
   save: 'Зберегти',
   publish: 'Опублікувати',
   draftHint: 'Оголошення піде на модерацію після публікації.',
