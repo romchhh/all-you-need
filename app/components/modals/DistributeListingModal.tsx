@@ -869,7 +869,7 @@ export function DistributeListingModal({
             </div>
 
             {groupsTab === 'recommended' && !keyboardOpen ? (
-              <div className="flex items-stretch gap-2 shrink-0 w-full">
+              <div className="flex w-full shrink-0 items-stretch gap-2" dir="ltr">
                 <FilterSelect
                   value={cityFilter || '__all__'}
                   onChange={(value) => setCityFilter(value === '__all__' ? '__all__' : value)}
@@ -1177,22 +1177,17 @@ function FilterSelect({
   return (
     <div className="relative min-w-0 flex-1">
       <div
-        className={`pointer-events-none flex h-10 w-full items-center rounded-xl border pl-3 pr-9 text-xs ${faceClass}`}
+        className={`pointer-events-none relative z-0 flex h-10 w-full items-center gap-2 rounded-xl border px-3 text-xs ${faceClass}`}
       >
         <span className="min-w-0 flex-1 truncate text-left">{label}</span>
+        <ChevronDown size={16} className={`ms-auto shrink-0 ${iconClass}`} aria-hidden />
       </div>
-      {/* Стрілка лише справа — нативну select-стрілку ховаємо appearance-none */}
-      <ChevronDown
-        size={16}
-        className={`pointer-events-none absolute right-2.5 top-1/2 z-20 -translate-y-1/2 ${iconClass}`}
-        aria-hidden
-      />
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
         aria-label={label}
-        className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 appearance-none"
-        style={{ WebkitAppearance: 'none', appearance: 'none' }}
+        className="absolute inset-0 z-10 m-0 h-full w-full cursor-pointer border-0 bg-transparent p-0 text-base opacity-0 [appearance:none] [-webkit-appearance:none]"
+        style={{ MozAppearance: 'none', backgroundImage: 'none' }}
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
