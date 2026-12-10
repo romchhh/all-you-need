@@ -54,7 +54,7 @@ export function ListingGallery({
 
   if (showAutoCover) {
     return (
-      <div className="relative aspect-[4/3] overflow-hidden rounded-[24px]">
+      <div className="relative h-[min(52svh,480px)] overflow-hidden rounded-[24px]">
         <ListingAutoCover
           listingId={listingId}
           title={title}
@@ -74,14 +74,14 @@ export function ListingGallery({
         <div
           ref={trackRef}
           onScroll={syncFromScroll}
-          className="flex aspect-[4/3] w-full snap-x snap-mandatory overflow-x-auto scroll-smooth [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex h-[min(52svh,480px)] w-full snap-x snap-mandatory overflow-x-auto scroll-smooth [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           style={{ WebkitOverflowScrolling: 'touch' }}
         >
           {images.map((src, index) => (
             <button
               key={`${src}-${index}`}
               type="button"
-              className="relative flex h-full w-full shrink-0 snap-start cursor-zoom-in items-center justify-center bg-[#eceee8]"
+              className="relative h-full w-full shrink-0 snap-start cursor-zoom-in overflow-hidden bg-[#eceee8]"
               style={{ minWidth: '100%' }}
               onClick={() => setLightboxIndex(index)}
               aria-label={`${title} ${index + 1}`}
@@ -101,7 +101,7 @@ export function ListingGallery({
                 <img
                   src={src}
                   alt={`${title} ${index + 1}`}
-                  className="max-h-full max-w-full select-none object-contain"
+                  className="h-full w-full select-none object-cover"
                   draggable={false}
                   loading={index === 0 ? 'eager' : 'lazy'}
                   onError={() =>
