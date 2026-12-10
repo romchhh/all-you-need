@@ -4,6 +4,8 @@ import { SellHub } from '@/components/SellHub';
 import { requireSessionUserId } from '@/lib/session-user';
 import { getLocale, type Lang } from '@/lib/i18n';
 import { pageMetadata } from '@/lib/seo';
+import { getRequestLang } from '@/lib/request-lang';
+import { withLang } from '@/lib/locale-path';
 
 export const metadata: Metadata = pageMetadata({
   title: 'Разместить объявление',
@@ -18,10 +20,10 @@ type PageProps = {
 
 export default async function SellPage({ searchParams }: PageProps) {
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
-  const lang: Lang = sp?.lang === 'uk' ? 'uk' : 'ru';
+  const lang: Lang = await getRequestLang(sp?.lang);
   const t = getLocale(lang);
   const userId = await requireSessionUserId();
-  if (userId == null) redirect(`/login?lang=${lang}&callbackUrl=/sell`);
+  if (userId == null) redirect(`${withLang('/login', lang)}?callbackUrl=/sell`);
 
   return (
     <div className="tg-container py-8 sm:py-10">

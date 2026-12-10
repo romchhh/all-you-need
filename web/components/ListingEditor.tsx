@@ -24,6 +24,7 @@ import {
 } from '@/lib/listing-drafts';
 import { listingHref } from '@/lib/urls';
 import type { WebLocale } from '@/locales/ru';
+import { withLang } from '@/lib/locale-path';
 
 type Initial = {
   id?: number;
@@ -286,7 +287,7 @@ export function ListingEditor({
         return;
       }
       if (!isEdit && draftId) await deleteListingDraft(ownerKey, draftId);
-      router.push(`${listingHref(Number(data.id), data.title || title)}?lang=${lang}`);
+      router.push(withLang(listingHref(Number(data.id), data.title || title), lang));
       router.refresh();
     } catch {
       setError(t.authError);
@@ -303,7 +304,7 @@ export function ListingEditor({
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
           <Link
-            href={`/sell?lang=${lang}`}
+            href={withLang('/sell', lang)}
             className="text-[13px] font-medium text-[var(--tg-muted)] hover:text-[var(--tg-ink)]"
           >
             ← {uk ? 'До розміщення' : 'К размещению'}
@@ -591,7 +592,7 @@ export function ListingEditor({
                   setError(data.error || t.authError);
                   return;
                 }
-                router.push(`/profile?lang=${lang}`);
+                router.push(withLang('/profile', lang));
                 router.refresh();
               } catch {
                 setError(t.authError);

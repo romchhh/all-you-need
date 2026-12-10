@@ -1,4 +1,6 @@
 import { redirect } from 'next/navigation';
+import { getRequestLang } from '@/lib/request-lang';
+import { withLang } from '@/lib/locale-path';
 
 type PageProps = {
   searchParams?: Promise<{ lang?: string }> | { lang?: string };
@@ -6,6 +8,6 @@ type PageProps = {
 
 export default async function BusinessNewPage({ searchParams }: PageProps) {
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
-  const lang = sp?.lang === 'uk' ? 'uk' : 'ru';
-  redirect(`/business/edit?lang=${lang}`);
+  const lang = await getRequestLang(sp?.lang);
+  redirect(withLang('/business/edit', lang));
 }

@@ -1,9 +1,11 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { MapPin, Star } from 'lucide-react';
 import { HorizontalScroller } from '@/components/HorizontalScroller';
 import type { WebBusinessCard } from '@/lib/home';
+import { langFromPathname, withLang } from '@/lib/locale-path';
 import { businessHref } from '@/lib/urls';
 
 export function BusinessStrip({
@@ -13,6 +15,9 @@ export function BusinessStrip({
   cards: WebBusinessCard[];
   reviewsWord: string;
 }) {
+  const pathname = usePathname();
+  const lang = langFromPathname(pathname) || 'ru';
+
   if (cards.length === 0) return null;
 
   return (
@@ -20,7 +25,7 @@ export function BusinessStrip({
       {cards.map((card) => (
         <Link
           key={card.id}
-          href={businessHref(card.id, card.name)}
+          href={withLang(businessHref(card.id, card.name), lang)}
           className="w-[156px] shrink-0 snap-start sm:w-[220px] md:w-[260px] lg:w-[280px]"
         >
           <div className="relative">

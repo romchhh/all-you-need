@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { CategoryShowcase } from '@/lib/categories';
 import type { Lang } from '@/lib/i18n';
 import type { WebLocale } from '@/locales/ru';
+import { withLang } from '@/lib/locale-path';
 
 const FALLBACK_TONES = [
   'from-[#3F5331] to-[#1E201D]',
@@ -28,7 +29,7 @@ export function CategoriesBento({
         return (
           <Link
             key={item.id}
-            href={`/c/${item.slug}?lang=${lang}`}
+            href={withLang(`/c/${item.slug}`, lang)}
             className="group relative aspect-[4/5] overflow-hidden rounded-[20px] sm:rounded-[22px]"
           >
             {cover ? (

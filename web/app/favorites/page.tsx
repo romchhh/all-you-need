@@ -7,6 +7,8 @@ import { requireSessionUserId } from '@/lib/session-user';
 import { listFavoriteCards } from '@/lib/favorites';
 import { getLocale, type Lang } from '@/lib/i18n';
 import { pageMetadata } from '@/lib/seo';
+import { getRequestLang } from '@/lib/request-lang';
+import { withLang } from '@/lib/locale-path';
 
 export const metadata: Metadata = pageMetadata({
   title: 'Избранное',
@@ -21,10 +23,10 @@ type PageProps = {
 
 export default async function FavoritesPage({ searchParams }: PageProps) {
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
-  const lang: Lang = sp?.lang === 'uk' ? 'uk' : 'ru';
+  const lang: Lang = await getRequestLang(sp?.lang);
   const t = getLocale(lang);
   const userId = await requireSessionUserId();
-  if (userId == null) redirect(`/login?lang=${lang}&callbackUrl=/favorites`);
+  if (userId == null) redirect(`${withLang('/login', lang)}?callbackUrl=/favorites`);
 
   const cards = await listFavoriteCards(userId, lang);
 
@@ -39,7 +41,7 @@ export default async function FavoritesPage({ searchParams }: PageProps) {
             {lang === 'uk' ? `${cards.length} оголошень` : `${cards.length} объявлений`}
           </p>
         </div>
-        <Link href={`/?lang=${lang}`} className="text-[13px] text-[var(--tg-muted)] hover:text-[var(--tg-ink)]">
+        <Link href={withLang('/', lang)} className="text-[13px] text-[var(--tg-muted)] hover:text-[var(--tg-ink)]">
           {lang === 'uk' ? 'На головну' : 'На главную'}
         </Link>
       </div>
@@ -53,7 +55,7 @@ export default async function FavoritesPage({ searchParams }: PageProps) {
                 ? 'Додавайте оголошення в обране сердечком на картці.'
                 : 'Добавляйте объявления в избранное сердечком на карточке.'
             }
-            href={`/?lang=${lang}`}
+            href={withLang('/', lang)}
             cta={lang === 'uk' ? 'Дивитись оголошення' : 'Смотреть объявления'}
           />
         </div>

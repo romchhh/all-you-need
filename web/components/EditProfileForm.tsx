@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Camera, User } from 'lucide-react';
 import { validatePhoneInput } from '@/lib/profile-client';
+import { withLang } from '@/lib/locale-path';
 
 export function EditProfileForm({
   lang,
@@ -69,7 +70,7 @@ export function EditProfileForm({
         setError(data.error || (uk ? 'Не вдалося зберегти' : 'Не удалось сохранить'));
         return;
       }
-      router.push(`/profile?lang=${lang}`);
+      router.push(withLang('/profile', lang));
       router.refresh();
     } catch {
       setError(uk ? 'Не вдалося зберегти' : 'Не удалось сохранить');
@@ -85,7 +86,7 @@ export function EditProfileForm({
     <form onSubmit={onSubmit} className="mx-auto max-w-xl">
       <div className="mb-6">
         <Link
-          href={`/profile?lang=${lang}`}
+          href={withLang('/profile', lang)}
           className="text-[13px] font-medium text-[var(--tg-muted)] hover:text-[var(--tg-ink)]"
         >
           ← {uk ? 'До профілю' : 'К профилю'}
@@ -203,7 +204,7 @@ export function EditProfileForm({
             </span>
           </button>
           <Link
-            href={`/profile?lang=${lang}`}
+            href={withLang('/profile', lang)}
             className="inline-flex flex-1 items-center justify-center rounded-full border border-[var(--tg-border)] px-5 py-3.5 text-[14px] font-semibold text-[var(--tg-ink)]"
           >
             {uk ? 'Скасувати' : 'Отмена'}

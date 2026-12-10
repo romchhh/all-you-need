@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { withLang } from '@/lib/locale-path';
 import { listingHref } from '@/lib/urls';
 
 export const SITE_NAME = 'TradeGround';
@@ -50,9 +51,9 @@ export function defaultMetadata(): Metadata {
     alternates: {
       canonical: '/',
       languages: {
-        ru: '/?lang=ru',
-        uk: '/?lang=uk',
-        'x-default': '/?lang=ru',
+        ru: '/',
+        uk: '/uk',
+        'x-default': '/',
       },
     },
     openGraph: {
@@ -101,17 +102,27 @@ export function pageMetadata(opts: {
   noIndex?: boolean;
   lang?: 'ru' | 'uk';
 }): Metadata {
-  const url = absoluteUrl(opts.path);
+  const lang = opts.lang === 'uk' ? 'uk' : 'ru';
+  const bare = opts.path.replace(/^\/uk(?=\/|$)/, '') || '/';
+  const localizedPath = withLang(bare, lang);
+  const url = absoluteUrl(localizedPath);
   return {
     title: opts.title,
     description: opts.description,
-    alternates: { canonical: opts.path },
+    alternates: {
+      canonical: localizedPath,
+      languages: {
+        ru: withLang(bare, 'ru'),
+        uk: withLang(bare, 'uk'),
+        'x-default': withLang(bare, 'ru'),
+      },
+    },
     openGraph: {
       title: opts.title,
       description: opts.description,
       url,
       siteName: SITE_NAME,
-      locale: opts.lang === 'uk' ? 'uk_UA' : 'ru_RU',
+      locale: lang === 'uk' ? 'uk_UA' : 'ru_RU',
       type: 'website',
       ...(opts.image
         ? { images: [{ url: opts.image, alt: opts.title }] }

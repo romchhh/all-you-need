@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
+import { cookies } from 'next/headers';
 import { BootSplash } from '@/components/BootSplash';
 import { Providers } from '@/components/Providers';
 import { SiteShell } from '@/components/SiteShell';
+import { LOCALE_COOKIE, isLang } from '@/lib/locale-path';
 import { defaultMetadata, jsonLdScript, organizationJsonLd, websiteJsonLd } from '@/lib/seo';
 import './globals.css';
 
@@ -26,9 +28,13 @@ export const viewport: Viewport = {
   maximumScale: 5,
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const jar = await cookies();
+  const cookieLang = jar.get(LOCALE_COOKIE)?.value;
+  const htmlLang = isLang(cookieLang) ? cookieLang : 'ru';
+
   return (
-    <html lang="ru" className={montserrat.variable}>
+    <html lang={htmlLang} className={montserrat.variable}>
       <head>
         <script
           type="application/ld+json"

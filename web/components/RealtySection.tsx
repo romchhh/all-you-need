@@ -1,16 +1,21 @@
 import Link from 'next/link';
 import { ArrowDownLeft, Plus } from 'lucide-react';
 import { ListingOverlayCard } from '@/components/ListingOverlayCard';
+import type { Lang } from '@/lib/i18n';
 import type { RealtySectionData } from '@/lib/home';
+import { withLang } from '@/lib/locale-path';
 import type { WebLocale } from '@/locales/ru';
 
 export function RealtySection({
   t,
+  lang,
   data,
 }: {
   t: WebLocale;
+  lang: Lang;
   data: RealtySectionData;
 }) {
+  const sectionHref = withLang(data.href, lang);
   const cards = [...data.cards];
   while (cards.length < 4) {
     cards.push({
@@ -31,7 +36,7 @@ export function RealtySection({
           {t.categories.realty}
         </h2>
         <Link
-          href={data.href}
+          href={sectionHref}
           className="inline-flex items-center gap-0.5 text-[13px] text-[var(--tg-muted)] hover:text-[var(--tg-ink)]"
         >
           {t.viewAll}
@@ -41,7 +46,7 @@ export function RealtySection({
 
       <div className="grid gap-3 lg:grid-cols-[1.35fr_1fr]">
         <Link
-          href={data.href}
+          href={sectionHref}
           className="relative min-h-[240px] overflow-hidden rounded-[20px] bg-[var(--tg-header)] sm:min-h-[320px] sm:rounded-[24px] lg:min-h-[420px]"
         >
           {data.heroImageUrl ? (
@@ -77,7 +82,7 @@ export function RealtySection({
             ) : (
               <Link
                 key={`empty-${index}`}
-                href={data.href}
+                href={sectionHref}
                 className="relative flex aspect-square items-center justify-center overflow-hidden rounded-2xl bg-[#eceee8]"
               >
                 <span className="absolute right-2.5 top-2.5 inline-flex h-8 w-8 items-center justify-center rounded-full bg-white text-[var(--tg-ink)] shadow-sm sm:right-3 sm:top-3">

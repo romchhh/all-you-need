@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { Lang } from '@/lib/i18n';
+import { withLang } from '@/lib/locale-path';
 
 export type LegalSection = {
   title: string;
@@ -24,7 +25,7 @@ export function LegalDocument({
     <article className="tg-container py-8 sm:py-12">
       <div className="mx-auto max-w-3xl">
         <p className="text-[13px] text-[var(--tg-muted)]">
-          <Link href={`/?lang=${lang}`} className="hover:text-[var(--tg-ink)]">
+          <Link href={withLang('/', lang)} className="hover:text-[var(--tg-ink)]">
             TradeGround
           </Link>
           <span className="mx-2">/</span>

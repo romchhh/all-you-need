@@ -5,6 +5,8 @@ import { getSessionUser } from '@/lib/session-user';
 import { toPublicUrl } from '@/lib/media';
 import { pageMetadata } from '@/lib/seo';
 import type { Lang } from '@/lib/i18n';
+import { getRequestLang } from '@/lib/request-lang';
+import { withLang } from '@/lib/locale-path';
 
 export const metadata: Metadata = pageMetadata({
   title: 'Редактировать профиль',
@@ -19,9 +21,9 @@ type PageProps = {
 
 export default async function EditProfilePage({ searchParams }: PageProps) {
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
-  const lang: Lang = sp?.lang === 'uk' ? 'uk' : 'ru';
+  const lang: Lang = await getRequestLang(sp?.lang);
   const user = await getSessionUser();
-  if (!user) redirect(`/login?lang=${lang}&callbackUrl=/profile/edit`);
+  if (!user) redirect(`${withLang('/login', lang)}?callbackUrl=/profile/edit`);
 
   return (
     <div className="tg-container py-6 sm:py-10">

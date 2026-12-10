@@ -6,6 +6,8 @@ import { EmptyState } from '@/components/EmptyState';
 import { listCatalog } from '@/lib/listings';
 import { getLocale, type Lang } from '@/lib/i18n';
 import { pageMetadata } from '@/lib/seo';
+import { getRequestLang } from '@/lib/request-lang';
+import { withLang } from '@/lib/locale-path';
 
 type PageProps = {
   searchParams?:
@@ -15,7 +17,7 @@ type PageProps = {
 
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
-  const lang: Lang = sp?.lang === 'uk' ? 'uk' : 'ru';
+  const lang: Lang = await getRequestLang(sp?.lang);
   const q = (sp?.q || '').trim();
   const t = getLocale(lang);
   return pageMetadata({
@@ -32,7 +34,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
 
 export default async function SearchPage({ searchParams }: PageProps) {
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
-  const lang: Lang = sp?.lang === 'uk' ? 'uk' : 'ru';
+  const lang: Lang = await getRequestLang(sp?.lang);
   const t = getLocale(lang);
   const q = (sp?.q || '').trim();
 
@@ -84,7 +86,7 @@ export default async function SearchPage({ searchParams }: PageProps) {
               ? 'Спробуйте інший запит або перегляньте категорії.'
               : 'Попробуйте другой запрос или посмотрите категории.'
           }
-          href={`/?lang=${lang}`}
+          href={withLang('/', lang)}
           cta={lang === 'uk' ? 'На головну' : 'На главную'}
         />
       ) : (
@@ -97,7 +99,7 @@ export default async function SearchPage({ searchParams }: PageProps) {
 
       <div className="mt-10">
         <Link
-          href={`/?lang=${lang}`}
+          href={withLang('/', lang)}
           className="text-[13px] text-[var(--tg-muted)] hover:text-[var(--tg-ink)]"
         >
           ← Home

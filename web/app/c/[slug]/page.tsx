@@ -8,6 +8,8 @@ import { resolveLocaleKey } from '@/lib/categories';
 import { listCatalog } from '@/lib/listings';
 import { getLocale, type Lang } from '@/lib/i18n';
 import { breadcrumbJsonLd, pageMetadata } from '@/lib/seo';
+import { getRequestLang } from '@/lib/request-lang';
+import { withLang } from '@/lib/locale-path';
 
 type PageProps = {
   params?: Promise<{ slug: string }> | { slug: string };
@@ -19,7 +21,7 @@ type PageProps = {
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const p = params instanceof Promise ? await params : params;
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
-  const lang: Lang = sp?.lang === 'uk' ? 'uk' : 'ru';
+  const lang: Lang = await getRequestLang(sp?.lang);
   const t = getLocale(lang);
   const slug = p?.slug || 'home';
   const localeKey = resolveLocaleKey(slug);
@@ -38,7 +40,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
 export default async function CategoryPage({ params, searchParams }: PageProps) {
   const p = params instanceof Promise ? await params : params;
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
-  const lang: Lang = sp?.lang === 'uk' ? 'uk' : 'ru';
+  const lang: Lang = await getRequestLang(sp?.lang);
   const t = getLocale(lang);
   const slug = p?.slug || 'home';
   const localeKey = resolveLocaleKey(slug);
@@ -66,7 +68,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
           ])}
         />
         <div className="mb-2 flex items-center gap-2 text-[13px] text-[#9ca3af]">
-          <Link href={`/?lang=${lang}`} className="hover:text-[var(--tg-ink)]">
+          <Link href={withLang('/', lang)} className="hover:text-[var(--tg-ink)]">
             TradeGround
           </Link>
           <ChevronRight size={14} />
@@ -87,12 +89,12 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
               {
                 value: 'popular',
                 label: t.feedForYou,
-                href: `/c/${slug}?lang=${lang}&sort=popular`,
+                href: `${withLang(`/c/${slug}`, lang)}?sort=popular`,
               },
               {
                 value: 'newest',
                 label: t.feedNew,
-                href: `/c/${slug}?lang=${lang}&sort=newest`,
+                href: `${withLang(`/c/${slug}`, lang)}?sort=newest`,
               },
             ]}
           />

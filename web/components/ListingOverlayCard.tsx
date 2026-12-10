@@ -1,6 +1,10 @@
+'use client';
+
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { MapPin } from 'lucide-react';
 import type { WebListingCard } from '@/lib/home';
+import { langFromPathname, withLang } from '@/lib/locale-path';
 
 export function ListingOverlayCard({
   card,
@@ -9,9 +13,13 @@ export function ListingOverlayCard({
   card: WebListingCard;
   className?: string;
 }) {
+  const pathname = usePathname();
+  const lang = langFromPathname(pathname) || 'ru';
+  const href = withLang(card.href, lang);
+
   return (
     <Link
-      href={card.href}
+      href={href}
       className={`relative block overflow-hidden rounded-xl bg-[#eceee8] sm:rounded-2xl ${className}`}
     >
       {card.imageUrl ? (

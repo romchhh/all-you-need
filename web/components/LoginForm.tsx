@@ -12,6 +12,7 @@ import {
   passwordStrengthLevel,
 } from '@/lib/password-strength';
 import type { WebLocale } from '@/locales/ru';
+import { withLang } from '@/lib/locale-path';
 
 type Mode = 'login' | 'register' | 'verify';
 type AuthTab = 'login' | 'register';
@@ -366,11 +367,11 @@ export function LoginForm({
 
       <p className="mt-5 text-center text-[12px] leading-relaxed text-[#9ca3af]">
         {t.loginLegal}{' '}
-        <Link href={`/terms?lang=${lang}`} className="underline hover:text-[var(--tg-ink)]">
+        <Link href={withLang('/terms', lang)} className="underline hover:text-[var(--tg-ink)]">
           {t.footerLegal.terms}
         </Link>
         {' · '}
-        <Link href={`/privacy?lang=${lang}`} className="underline hover:text-[var(--tg-ink)]">
+        <Link href={withLang('/privacy', lang)} className="underline hover:text-[var(--tg-ink)]">
           {t.footerLegal.privacy}
         </Link>
       </p>

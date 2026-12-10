@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowDownLeft, Instagram } from 'lucide-react';
 import type { Lang } from '@/lib/i18n';
+import { withLang } from '@/lib/locale-path';
 import type { WebLocale } from '@/locales/ru';
 import { instagramUrl, telegramUrl } from '@/lib/site';
 
@@ -16,7 +17,7 @@ export function SiteFooter({ lang, t }: { lang: Lang; t: WebLocale }) {
   const botUrl = telegramUrl();
   const igUrl = instagramUrl();
   const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=120x120&color=E5E5E4&bgcolor=1F211E&data=${encodeURIComponent(botUrl)}`;
-  const withLang = (path: string) => `${path}?lang=${lang}`;
+  const L = (path: string) => withLang(path, lang);
 
   return (
     <footer className="mt-8 bg-white sm:mt-12">
@@ -29,7 +30,7 @@ export function SiteFooter({ lang, t }: { lang: Lang; t: WebLocale }) {
               {t.footerTagline}
             </p>
             <Link
-              href={withLang('/')}
+              href={L('/')}
               className="mt-3.5 inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-[12px] font-semibold text-[var(--tg-ink)]"
             >
               <span className="text-[var(--tg-ink)]">{t.footerStart}</span>
@@ -39,19 +40,19 @@ export function SiteFooter({ lang, t }: { lang: Lang; t: WebLocale }) {
 
           <div className="mt-6 flex flex-col gap-5 border-t border-[var(--tg-footer-line)] pt-5 sm:mt-7 lg:flex-row lg:items-center lg:justify-between">
             <nav className="flex flex-wrap justify-center gap-x-4 gap-y-1.5 text-[12px] text-[var(--tg-footer-nav)] lg:justify-start">
-              <Link href={withLang('/')} className="hover:text-white">
+              <Link href={L('/')} className="hover:text-white">
                 {t.footerNav.site}
               </Link>
-              <Link href={withLang('/about')} className="hover:text-white">
+              <Link href={L('/about')} className="hover:text-white">
                 {t.footerNav.about}
               </Link>
-              <Link href={withLang('/businesses')} className="hover:text-white">
+              <Link href={L('/businesses')} className="hover:text-white">
                 {t.footerNav.business}
               </Link>
-              <Link href={withLang('/contacts')} className="hover:text-white">
+              <Link href={L('/contacts')} className="hover:text-white">
                 {t.footerNav.contacts}
               </Link>
-              <Link href={withLang('/help')} className="hover:text-white">
+              <Link href={L('/help')} className="hover:text-white">
                 {t.footerNav.help}
               </Link>
             </nav>
@@ -87,16 +88,16 @@ export function SiteFooter({ lang, t }: { lang: Lang; t: WebLocale }) {
         <div className="tg-container flex flex-col gap-3 border-t border-[var(--tg-footer-line)] pt-3.5 text-[11px] text-[var(--tg-footer-muted)] lg:flex-row lg:items-center lg:justify-between">
           <p className="text-center lg:text-left">{t.footerCopy}</p>
           <div className="flex flex-wrap justify-center gap-x-3 gap-y-1.5">
-            <Link href={withLang('/rules')} className="hover:text-white">
+            <Link href={L('/rules')} className="hover:text-white">
               {t.footerLegal.rules}
             </Link>
-            <Link href={withLang('/terms')} className="hover:text-white">
+            <Link href={L('/terms')} className="hover:text-white">
               {t.footerLegal.terms}
             </Link>
-            <Link href={withLang('/privacy')} className="hover:text-white">
+            <Link href={L('/privacy')} className="hover:text-white">
               {t.footerLegal.privacy}
             </Link>
-            <Link href={withLang('/impressum')} className="hover:text-white">
+            <Link href={L('/impressum')} className="hover:text-white">
               Impressum
             </Link>
           </div>

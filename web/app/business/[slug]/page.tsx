@@ -9,6 +9,8 @@ import { listBusinessVitrine } from '@/lib/listings';
 import { pageMetadata } from '@/lib/seo';
 import { parseBusinessParam } from '@/lib/urls';
 import { formatWorkingHoursForDisplay } from '@/lib/working-hours';
+import { getRequestLang } from '@/lib/request-lang';
+import { withLang } from '@/lib/locale-path';
 
 type PageProps = {
   params?: Promise<{ slug: string }> | { slug: string };
@@ -18,7 +20,7 @@ type PageProps = {
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const p = params instanceof Promise ? await params : params;
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
-  const lang: Lang = sp?.lang === 'uk' ? 'uk' : 'ru';
+  const lang: Lang = await getRequestLang(sp?.lang);
   const id = parseBusinessParam(p?.slug || '');
   if (!id) {
     return pageMetadata({
@@ -48,7 +50,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
 export default async function BusinessPage({ params, searchParams }: PageProps) {
   const p = params instanceof Promise ? await params : params;
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
-  const lang: Lang = sp?.lang === 'uk' ? 'uk' : 'ru';
+  const lang: Lang = await getRequestLang(sp?.lang);
   const t = getLocale(lang);
   const id = parseBusinessParam(p?.slug || '');
   if (!id) notFound();
@@ -82,7 +84,7 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
   return (
     <article className="tg-container py-8 sm:py-12">
       <p className="text-[13px] text-[var(--tg-muted)]">
-        <Link href={`/businesses?lang=${lang}`} className="hover:text-[var(--tg-ink)]">
+        <Link href={withLang('/businesses', lang)} className="hover:text-[var(--tg-ink)]">
           {t.allBusinesses}
         </Link>
         <span className="mx-2">/</span>

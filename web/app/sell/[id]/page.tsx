@@ -4,6 +4,8 @@ import { requireSessionUserId } from '@/lib/session-user';
 import { prisma } from '@/lib/prisma';
 import { parseImageList, toPublicUrl } from '@/lib/media';
 import { getLocale, type Lang } from '@/lib/i18n';
+import { getRequestLang } from '@/lib/request-lang';
+import { withLang } from '@/lib/locale-path';
 
 type PageProps = {
   params?: Promise<{ id: string }> | { id: string };
@@ -13,16 +15,16 @@ type PageProps = {
 export default async function EditSellPage({ params, searchParams }: PageProps) {
   const p = params instanceof Promise ? await params : params;
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
-  const lang: Lang = sp?.lang === 'uk' ? 'uk' : 'ru';
+  const lang: Lang = await getRequestLang(sp?.lang);
   const t = getLocale(lang);
   const userId = await requireSessionUserId();
-  if (userId == null) redirect(`/login?lang=${lang}&callbackUrl=/sell/${p?.id}`);
+  if (userId == null) redirect(`${withLang('/login', lang)}?callbackUrl=/sell/${p?.id}`);
 
   const listingId = Number(p?.id);
   const listing = await prisma.listing.findFirst({
     where: { id: listingId, userId },
   });
-  if (!listing) redirect(`/profile?lang=${lang}`);
+  if (!listing) redirect(withLang('/profile', lang));
 
   const images = Array.from(
     new Set(

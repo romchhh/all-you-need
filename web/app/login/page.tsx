@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { LoginForm } from '@/components/LoginForm';
 import { getLocale, type Lang } from '@/lib/i18n';
 import { pageMetadata } from '@/lib/seo';
+import { getRequestLang } from '@/lib/request-lang';
 
 type PageProps = {
   searchParams?:
@@ -20,7 +21,7 @@ export const metadata: Metadata = pageMetadata({
 
 export default async function LoginPage({ searchParams }: PageProps) {
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
-  const lang: Lang = sp?.lang === 'uk' ? 'uk' : 'ru';
+  const lang: Lang = await getRequestLang(sp?.lang);
   const t = getLocale(lang);
   const callbackUrl =
     sp?.callbackUrl && sp.callbackUrl.startsWith('/') ? sp.callbackUrl : '/';

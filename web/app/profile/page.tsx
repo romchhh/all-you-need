@@ -10,6 +10,8 @@ import { getLocale, type Lang } from '@/lib/i18n';
 import { logout } from '@/lib/auth-actions';
 import { pageMetadata } from '@/lib/seo';
 import { toPublicUrl } from '@/lib/media';
+import { getRequestLang } from '@/lib/request-lang';
+import { withLang } from '@/lib/locale-path';
 
 export const metadata: Metadata = pageMetadata({
   title: 'Профиль',
@@ -38,11 +40,11 @@ function statusLabel(status: string, lang: Lang) {
 
 export default async function ProfilePage({ searchParams }: PageProps) {
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
-  const lang: Lang = sp?.lang === 'uk' ? 'uk' : 'ru';
+  const lang: Lang = await getRequestLang(sp?.lang);
   const uk = lang === 'uk';
   const t = getLocale(lang);
   const user = await getSessionUser();
-  if (!user) redirect(`/login?lang=${lang}&callbackUrl=/profile`);
+  if (!user) redirect(`${withLang('/login', lang)}?callbackUrl=/profile`);
 
   const statusFilter =
     sp?.status === 'active' ||
@@ -117,7 +119,7 @@ export default async function ProfilePage({ searchParams }: PageProps) {
 
           <div className="flex flex-wrap gap-2 sm:justify-end">
             <Link
-              href={`/profile/edit?lang=${lang}`}
+              href={withLang('/profile/edit', lang)}
               className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-[13px] font-semibold text-[var(--tg-ink)]"
             >
               <Pencil size={14} className="text-[var(--tg-ink)]" />
@@ -126,14 +128,14 @@ export default async function ProfilePage({ searchParams }: PageProps) {
               </span>
             </Link>
             <Link
-              href={`/sell?lang=${lang}`}
+              href={withLang('/sell', lang)}
               className="inline-flex items-center gap-1.5 rounded-full bg-[var(--tg-lime)] px-4 py-2.5 text-[13px] font-semibold text-[var(--tg-ink)]"
             >
               <Plus size={15} className="text-[var(--tg-ink)]" />
               <span className="text-[var(--tg-ink)]">{t.createListing}</span>
             </Link>
             <Link
-              href={`/favorites?lang=${lang}`}
+              href={withLang('/favorites', lang)}
               className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-4 py-2.5 text-[13px] font-semibold text-white hover:bg-white/10"
             >
               <Heart size={14} />
@@ -143,7 +145,7 @@ export default async function ProfilePage({ searchParams }: PageProps) {
               </span>
             </Link>
             <Link
-              href={`/business/edit?lang=${lang}`}
+              href={withLang('/business/edit', lang)}
               className="inline-flex rounded-full border border-white/20 bg-white/5 px-4 py-2.5 text-[13px] font-semibold text-white hover:bg-white/10"
             >
               {t.businessCabinet}
@@ -176,17 +178,17 @@ export default async function ProfilePage({ searchParams }: PageProps) {
           {
             label: t.myListings,
             value: String(stats.total),
-            href: `/profile?lang=${lang}&status=all`,
+            href: `${withLang('/profile', lang)}?status=all`,
           },
           {
             label: statusLabel('active', lang),
             value: String(stats.active),
-            href: `/profile?lang=${lang}&status=active`,
+            href: `${withLang('/profile', lang)}?status=active`,
           },
           {
             label: statusLabel('pending_moderation', lang),
             value: String(stats.pending),
-            href: `/profile?lang=${lang}&status=pending_moderation`,
+            href: `${withLang('/profile', lang)}?status=pending_moderation`,
           },
           { label: t.views, value: String(stats.views), href: null },
         ].map((stat) => {
@@ -228,7 +230,7 @@ export default async function ProfilePage({ searchParams }: PageProps) {
           {' · '}
           {user.businessProfile.subscriptionStatus}
           {' · '}
-          <Link href={`/business/edit?lang=${lang}`} className="font-semibold text-[var(--tg-olive)]">
+          <Link href={withLang('/business/edit', lang)} className="font-semibold text-[var(--tg-olive)]">
             {uk ? 'Керувати' : 'Управлять'}
           </Link>
         </div>
@@ -236,21 +238,21 @@ export default async function ProfilePage({ searchParams }: PageProps) {
 
       <div className="mt-5 flex flex-wrap gap-2">
         <Link
-          href={`/help?lang=${lang}`}
+          href={withLang('/help', lang)}
           className="inline-flex items-center gap-1.5 rounded-full border border-[var(--tg-border)] bg-white px-3.5 py-2 text-[12px] font-medium text-[var(--tg-ink)]"
         >
           <HelpCircle size={14} />
           {uk ? 'Допомога' : 'Помощь'}
         </Link>
         <Link
-          href={`/privacy?lang=${lang}`}
+          href={withLang('/privacy', lang)}
           className="inline-flex items-center gap-1.5 rounded-full border border-[var(--tg-border)] bg-white px-3.5 py-2 text-[12px] font-medium text-[var(--tg-ink)]"
         >
           <Shield size={14} />
           {t.footerLegal.privacy}
         </Link>
         <Link
-          href={`/rules?lang=${lang}`}
+          href={withLang('/rules', lang)}
           className="inline-flex items-center gap-1.5 rounded-full border border-[var(--tg-border)] bg-white px-3.5 py-2 text-[12px] font-medium text-[var(--tg-ink)]"
         >
           {t.footerLegal.rules}
@@ -263,7 +265,7 @@ export default async function ProfilePage({ searchParams }: PageProps) {
           {filters.map((item) => (
             <Link
               key={item.key}
-              href={`/profile?lang=${lang}&status=${item.key}`}
+              href={`${withLang('/profile', lang)}?status=${item.key}`}
               className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[12px] font-semibold transition-colors ${
                 statusFilter === item.key
                   ? 'bg-[var(--tg-header)] text-white'
@@ -294,7 +296,7 @@ export default async function ProfilePage({ searchParams }: PageProps) {
               : 'Создайте первое объявление — оно появится здесь после модерации.'}
           </p>
           <Link
-            href={`/sell?lang=${lang}`}
+            href={withLang('/sell', lang)}
             className="mt-5 inline-flex items-center gap-1.5 rounded-full bg-[var(--tg-lime)] px-5 py-3 text-[14px] font-semibold text-[var(--tg-ink)]"
           >
             <Plus size={16} className="text-[var(--tg-ink)]" />

@@ -3,6 +3,7 @@ import { CategoriesBento } from '@/components/CategoriesBento';
 import { listCategoryShowcases } from '@/lib/categories';
 import { getLocale, type Lang } from '@/lib/i18n';
 import { pageMetadata } from '@/lib/seo';
+import { getRequestLang } from '@/lib/request-lang';
 
 type PageProps = {
   searchParams?: Promise<{ lang?: string; city?: string }> | { lang?: string; city?: string };
@@ -10,7 +11,7 @@ type PageProps = {
 
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
-  const lang: Lang = sp?.lang === 'uk' ? 'uk' : 'ru';
+  const lang: Lang = await getRequestLang(sp?.lang);
   const t = getLocale(lang);
   return pageMetadata({
     title: t.allCategories,
@@ -25,7 +26,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
 
 export default async function CategoriesPage({ searchParams }: PageProps) {
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
-  const lang: Lang = sp?.lang === 'uk' ? 'uk' : 'ru';
+  const lang: Lang = await getRequestLang(sp?.lang);
   const t = getLocale(lang);
   const categories = await listCategoryShowcases();
 

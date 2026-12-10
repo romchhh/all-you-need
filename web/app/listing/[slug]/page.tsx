@@ -14,6 +14,8 @@ import {
 } from '@/lib/seo';
 import { formatConditionLabel, formatSubcategoryLabel } from '@/lib/listing-labels';
 import { categoryHref, listingHref, parseListingParam, resolveLocaleKeySafe } from '@/lib/urls';
+import { getRequestLang } from '@/lib/request-lang';
+import { withLang } from '@/lib/locale-path';
 
 type PageProps = {
   params?: Promise<{ slug: string }> | { slug: string };
@@ -23,7 +25,7 @@ type PageProps = {
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const p = params instanceof Promise ? await params : params;
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
-  const lang: Lang = sp?.lang === 'uk' ? 'uk' : 'ru';
+  const lang: Lang = await getRequestLang(sp?.lang);
   const id = parseListingParam(p?.slug || '');
   const listing = id != null ? await getListingDetail(id, lang) : null;
   if (!listing) {
@@ -51,7 +53,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
 export default async function ListingPage({ params, searchParams }: PageProps) {
   const p = params instanceof Promise ? await params : params;
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
-  const lang: Lang = sp?.lang === 'uk' ? 'uk' : 'ru';
+  const lang: Lang = await getRequestLang(sp?.lang);
   const t = getLocale(lang);
   const raw = p?.slug || '';
   const id = parseListingParam(raw);
@@ -64,11 +66,11 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
 
   const canonical = listingHref(listing.id, listing.title);
   const qs = new URLSearchParams();
-  if (sp?.lang) qs.set('lang', sp.lang);
   if (sp?.city) qs.set('city', sp.city);
   const query = qs.toString();
   if (raw !== canonical.replace(/^\/listing\//, '')) {
-    redirect(`${canonical}${query ? `?${query}` : ''}`);
+    const target = withLang(canonical, lang);
+    redirect(`${target}${query ? `?${query}` : ''}`);
   }
 
   const categoryPath = categoryHref(listing.category);
@@ -91,11 +93,11 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
       />
 
       <div className="mb-4 flex items-center gap-2 text-[13px] text-[#9ca3af]">
-        <Link href={`/?lang=${lang}`} className="hover:text-[var(--tg-ink)]">
+        <Link href={withLang('/', lang)} className="hover:text-[var(--tg-ink)]">
           TradeGround
         </Link>
         <ChevronRight size={14} />
-        <Link href={`${categoryPath}?lang=${lang}`} className="hover:text-[var(--tg-ink)]">
+        <Link href={withLang(categoryPath, lang)} className="hover:text-[var(--tg-ink)]">
           {categoryLabel}
         </Link>
         <ChevronRight size={14} />
@@ -154,7 +156,7 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
             {isOwner ? (
               <Link
-                href={`/sell/${listing.id}?lang=${lang}`}
+                href={withLang(`/sell/${listing.id}`, lang)}
                 className="inline-flex flex-1 items-center justify-center rounded-full bg-[var(--tg-header)] px-5 py-3.5 text-[14px] font-semibold text-white"
               >
                 {t.editListing}

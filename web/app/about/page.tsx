@@ -4,6 +4,8 @@ import { ArrowDownLeft } from 'lucide-react';
 import { getLocale, type Lang } from '@/lib/i18n';
 import { pageMetadata } from '@/lib/seo';
 import { telegramUrl } from '@/lib/site';
+import { getRequestLang } from '@/lib/request-lang';
+import { withLang } from '@/lib/locale-path';
 
 type PageProps = {
   searchParams?: Promise<{ lang?: string }> | { lang?: string };
@@ -11,7 +13,7 @@ type PageProps = {
 
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
-  const lang: Lang = sp?.lang === 'uk' ? 'uk' : 'ru';
+  const lang: Lang = await getRequestLang(sp?.lang);
   const t = getLocale(lang);
   return pageMetadata({
     title: t.footerNav.about,
@@ -23,7 +25,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
 
 export default async function AboutPage({ searchParams }: PageProps) {
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
-  const lang: Lang = sp?.lang === 'uk' ? 'uk' : 'ru';
+  const lang: Lang = await getRequestLang(sp?.lang);
   const t = getLocale(lang);
   const uk = lang === 'uk';
 
@@ -50,7 +52,7 @@ export default async function AboutPage({ searchParams }: PageProps) {
 
         <div className="mt-10 flex flex-wrap gap-3">
           <Link
-            href={`/?lang=${lang}`}
+            href={withLang('/', lang)}
             className="inline-flex items-center gap-1.5 rounded-full bg-[var(--tg-lime)] px-5 py-2.5 text-[13px] font-semibold text-[var(--tg-ink)]"
           >
             <span className="text-[var(--tg-ink)]">{t.footerStart}</span>

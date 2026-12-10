@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { ALL_GERMANY_CITY_ID, HEADER_CITY_OPTIONS, cityLabel } from '@/lib/cities';
 import { CATEGORY_NAV, type Lang } from '@/lib/i18n';
+import { switchLangPath, withLang } from '@/lib/locale-path';
 import type { WebLocale } from '@/locales/ru';
 
 export function SiteHeader({
@@ -40,26 +41,34 @@ export function SiteHeader({
   const rootRef = useRef<HTMLElement>(null);
 
   const cityName = cityLabel(city, lang);
+  const homeBase = withLang('/', lang);
   const homeHref =
     city === ALL_GERMANY_CITY_ID
-      ? `/?lang=${lang}`
-      : `/?lang=${lang}&city=${encodeURIComponent(city)}`;
+      ? homeBase
+      : `${homeBase}?city=${encodeURIComponent(city)}`;
 
-  function withParams(next: { lang?: Lang; city?: string }) {
+  const searchAction = withLang('/search', lang);
+
+  function cityHref(nextCity: string) {
     const params = new URLSearchParams(
-      typeof window !== 'undefined' ? window.location.search : `lang=${lang}&city=${city}`,
+      typeof window !== 'undefined' ? window.location.search : '',
     );
-    params.set('lang', next.lang || lang);
-    const nextCity = next.city || city;
+    params.delete('lang');
     if (nextCity === ALL_GERMANY_CITY_ID) params.delete('city');
     else params.set('city', nextCity);
     const qs = params.toString();
-    return `${pathname}${qs ? `?${qs}` : ''}`;
+    const base = withLang(pathname, lang);
+    return qs ? `${base}?${qs}` : base;
   }
 
   function goCity(next: string) {
     setCityOpen(false);
-    router.push(withParams({ city: next }));
+    router.push(cityHref(next));
+  }
+
+  function langHref(next: Lang) {
+    const search = typeof window !== 'undefined' ? window.location.search : '';
+    return switchLangPath(pathname, search, next);
   }
 
   useEffect(() => {
@@ -117,7 +126,7 @@ export function SiteHeader({
               <span className="truncate">{cityName}</span>
             </button>
             <Link
-              href={signedIn ? '/sell' : `/login?lang=${lang}&callbackUrl=/sell`}
+              href={signedIn ? withLang('/sell', lang) : `${withLang('/login', lang)}?callbackUrl=${encodeURIComponent(withLang('/sell', lang))}`}
               className="tg-btn-lime h-9 px-3 text-[12px]"
             >
               <span className="text-[var(--tg-ink)]">+</span>
@@ -128,7 +137,7 @@ export function SiteHeader({
         {mobileSearchOpen ? (
           <div className="border-t border-white/10 px-[var(--tg-gutter)] py-2.5 md:hidden">
             <form
-              action="/search"
+              action={searchAction}
               className="flex h-10 items-center gap-2 rounded-full border border-[var(--tg-search-border)] bg-[var(--tg-search)] px-3.5"
             >
               <Search size={15} className="shrink-0 text-[var(--tg-search-muted)]" aria-hidden />
@@ -138,8 +147,9 @@ export function SiteHeader({
                 placeholder={t.searchPlaceholder}
                 className="min-w-0 flex-1 bg-transparent text-[14px] text-white outline-none placeholder:text-[var(--tg-search-muted)]"
               />
-              <input type="hidden" name="lang" value={lang} />
-              <input type="hidden" name="city" value={city} />
+              {city !== ALL_GERMANY_CITY_ID ? (
+                <input type="hidden" name="city" value={city} />
+              ) : null}
             </form>
           </div>
         ) : null}
@@ -148,7 +158,7 @@ export function SiteHeader({
         <div className="tg-container relative hidden h-[72px] items-center justify-between gap-2.5 md:flex">
           <div className="flex min-w-0 max-w-[40%] items-center gap-2">
             <form
-              action="/search"
+              action={searchAction}
               className="flex h-10 min-w-0 max-w-[250px] flex-1 items-center gap-2 rounded-full border border-[var(--tg-search-border)] bg-[var(--tg-search)] px-3.5"
             >
               <Search size={15} className="shrink-0 text-[var(--tg-search-muted)]" aria-hidden />
@@ -157,8 +167,9 @@ export function SiteHeader({
                 placeholder={t.searchPlaceholder}
                 className="min-w-0 flex-1 bg-transparent text-[13px] text-white outline-none placeholder:text-[var(--tg-search-muted)]"
               />
-              <input type="hidden" name="lang" value={lang} />
-              <input type="hidden" name="city" value={city} />
+              {city !== ALL_GERMANY_CITY_ID ? (
+                <input type="hidden" name="city" value={city} />
+              ) : null}
             </form>
 
             <div className="relative">
@@ -202,14 +213,14 @@ export function SiteHeader({
               {langOpen ? (
                 <div className="absolute right-0 top-[calc(100%+6px)] z-20 w-28 overflow-hidden rounded-xl border border-[var(--tg-border)] bg-white py-1 text-[var(--tg-ink)] shadow-xl">
                   <Link
-                    href={withParams({ lang: 'ru' })}
+                    href={langHref('ru')}
                     className="block px-3 py-1.5 text-[13px] hover:bg-[var(--tg-surface)]"
                     onClick={() => setLangOpen(false)}
                   >
                     RU
                   </Link>
                   <Link
-                    href={withParams({ lang: 'uk' })}
+                    href={langHref('uk')}
                     className="block px-3 py-1.5 text-[13px] hover:bg-[var(--tg-surface)]"
                     onClick={() => setLangOpen(false)}
                   >
@@ -220,7 +231,7 @@ export function SiteHeader({
             </div>
 
             <Link
-              href={signedIn ? '/favorites' : `/login?lang=${lang}&callbackUrl=/favorites`}
+              href={signedIn ? withLang('/favorites', lang) : `${withLang('/login', lang)}?callbackUrl=${encodeURIComponent(withLang('/favorites', lang))}`}
               className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--tg-chip-border)] bg-[var(--tg-chip)] text-white hover:bg-white/5"
               aria-label={t.favorites}
             >
@@ -228,7 +239,7 @@ export function SiteHeader({
             </Link>
 
             <Link
-              href={signedIn ? `/profile?lang=${lang}` : `/login?lang=${lang}&callbackUrl=/profile`}
+              href={signedIn ? withLang('/profile', lang) : `${withLang('/login', lang)}?callbackUrl=${encodeURIComponent(withLang('/profile', lang))}`}
               className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--tg-chip-border)] bg-[var(--tg-chip)] text-white hover:bg-white/5"
               aria-label={t.profile}
               title={email || t.profile}
@@ -237,7 +248,7 @@ export function SiteHeader({
             </Link>
 
             <Link
-              href={signedIn ? '/sell' : `/login?lang=${lang}&callbackUrl=/sell`}
+              href={signedIn ? withLang('/sell', lang) : `${withLang('/login', lang)}?callbackUrl=${encodeURIComponent(withLang('/sell', lang))}`}
               className="tg-btn-lime ml-0.5 h-10 px-3.5 text-[13px]"
             >
               <span className="text-[var(--tg-ink)]">{t.postAd}</span>
@@ -273,7 +284,7 @@ export function SiteHeader({
             className="-mx-[var(--tg-gutter)] flex items-center gap-1 overflow-x-auto px-[var(--tg-gutter)] py-2 scrollbar-hide"
           >
             <Link
-              href={`/categories?lang=${lang}`}
+              href={withLang('/categories', lang)}
               className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--tg-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--tg-olive)]"
             >
               <LayoutGrid size={13} aria-hidden />
@@ -282,7 +293,7 @@ export function SiteHeader({
             {CATEGORY_NAV.map((item) => (
               <Link
                 key={item.id}
-                href={`${item.href}?lang=${lang}`}
+                href={withLang(item.href, lang)}
                 className="shrink-0 rounded-full px-3 py-1.5 text-[13px] text-[var(--tg-olive)] hover:bg-[var(--tg-surface)]"
               >
                 {t.categories[item.id]}

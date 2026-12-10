@@ -6,52 +6,66 @@ import { businessHref, listingHref } from '@/lib/urls';
 
 export const revalidate = 3600;
 
+function pushBoth(
+  entries: MetadataRoute.Sitemap,
+  path: string,
+  meta: Omit<MetadataRoute.Sitemap[number], 'url'>,
+) {
+  entries.push({ url: absoluteUrl(path), ...meta });
+  entries.push({
+    url: absoluteUrl(path === '/' ? '/uk' : `/uk${path}`),
+    ...meta,
+  });
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
-  const entries: MetadataRoute.Sitemap = [
-    {
-      url: absoluteUrl('/'),
+  const entries: MetadataRoute.Sitemap = [];
+
+  pushBoth(entries, '/', {
+    lastModified: now,
+    changeFrequency: 'hourly',
+    priority: 1,
+  });
+  pushBoth(entries, '/categories', {
+    lastModified: now,
+    changeFrequency: 'daily',
+    priority: 0.9,
+  });
+  pushBoth(entries, '/businesses', {
+    lastModified: now,
+    changeFrequency: 'daily',
+    priority: 0.8,
+  });
+  pushBoth(entries, '/search', {
+    lastModified: now,
+    changeFrequency: 'daily',
+    priority: 0.7,
+  });
+  entries.push({
+    url: absoluteUrl('/llms.txt'),
+    lastModified: now,
+    changeFrequency: 'weekly',
+    priority: 0.3,
+  });
+  for (const path of [
+    '/about',
+    '/contacts',
+    '/help',
+    '/rules',
+    '/terms',
+    '/privacy',
+    '/impressum',
+  ] as const) {
+    pushBoth(entries, path, {
       lastModified: now,
-      changeFrequency: 'hourly',
-      priority: 1,
-    },
-    {
-      url: absoluteUrl('/categories'),
-      lastModified: now,
-      changeFrequency: 'daily',
-      priority: 0.9,
-    },
-    {
-      url: absoluteUrl('/businesses'),
-      lastModified: now,
-      changeFrequency: 'daily',
-      priority: 0.8,
-    },
-    {
-      url: absoluteUrl('/search'),
-      lastModified: now,
-      changeFrequency: 'daily',
-      priority: 0.7,
-    },
-    {
-      url: absoluteUrl('/llms.txt'),
-      lastModified: now,
-      changeFrequency: 'weekly',
-      priority: 0.3,
-    },
-    ...(['/about', '/contacts', '/help', '/rules', '/terms', '/privacy', '/impressum'] as const).map(
-      (path) => ({
-        url: absoluteUrl(path),
-        lastModified: now,
-        changeFrequency: 'monthly' as const,
-        priority: 0.4,
-      }),
-    ),
-  ];
+      changeFrequency: 'monthly',
+      priority: 0.4,
+    });
+  }
 
   for (const cat of WEB_CATEGORIES) {
-    entries.push({
-      url: absoluteUrl(`/c/${cat.slug}`),
+    pushBoth(entries, `/c/${cat.slug}`, {
       lastModified: now,
       changeFrequency: 'hourly',
       priority: 0.85,

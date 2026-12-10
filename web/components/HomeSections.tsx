@@ -4,17 +4,21 @@ import { BusinessStrip } from '@/components/BusinessStrip';
 import { ListingOverlayCard } from '@/components/ListingOverlayCard';
 import { ListingsFeed } from '@/components/ListingsFeed';
 import { RealtySection } from '@/components/RealtySection';
+import type { Lang } from '@/lib/i18n';
 import type { PopularBlock, RealtySectionData, WebBusinessCard, WebListingCard } from '@/lib/home';
+import { withLang } from '@/lib/locale-path';
 import type { WebLocale } from '@/locales/ru';
 
 export function HomeSections({
   t,
+  lang,
   businesses,
   popular,
   realty,
   feed,
 }: {
   t: WebLocale;
+  lang: Lang;
   businesses: WebBusinessCard[];
   popular: PopularBlock[];
   realty: RealtySectionData;
@@ -33,7 +37,7 @@ export function HomeSections({
                 {t.businessesSubtitle}
               </p>
             </div>
-            <Link href="/businesses" className="tg-btn-lime mt-0 shrink-0 px-3 py-2 text-[12px] sm:px-4 sm:text-[13px] lg:mt-5">
+            <Link href={withLang('/businesses', lang)} className="tg-btn-lime mt-0 shrink-0 px-3 py-2 text-[12px] sm:px-4 sm:text-[13px] lg:mt-5">
               <span className="text-[var(--tg-ink)]">{t.allBusinesses}</span>
               <ArrowDownLeft size={14} className="text-[var(--tg-ink)]" aria-hidden />
             </Link>
@@ -52,7 +56,7 @@ export function HomeSections({
                   </p>
                 </div>
                 <Link
-                  href="/business/edit"
+                  href={withLang('/business/edit', lang)}
                   className="tg-btn-lime w-fit shrink-0 px-5 py-2.5 text-[13px] sm:text-[14px]"
                 >
                   <span className="text-[var(--tg-ink)]">{t.createBusiness}</span>
@@ -93,7 +97,7 @@ export function HomeSections({
                     {t.categories[block.key]}
                   </h3>
                   <Link
-                    href={block.href}
+                    href={withLang(block.href, lang)}
                     className="inline-flex items-center gap-0.5 text-[12px] text-[var(--tg-ink)] hover:opacity-70 sm:text-[13px]"
                   >
                     {t.viewAll}
@@ -107,7 +111,7 @@ export function HomeSections({
                     ) : (
                       <Link
                         key={`${block.key}-empty-${index}`}
-                        href={block.href}
+                        href={withLang(block.href, lang)}
                         className="aspect-square overflow-hidden rounded-2xl bg-[var(--tg-surface)]"
                       />
                     ),
@@ -119,7 +123,7 @@ export function HomeSections({
         </div>
       </section>
 
-      <RealtySection t={t} data={realty} />
+      <RealtySection t={t} lang={lang} data={realty} />
 
       <ListingsFeed
         forYou={feed.forYou}

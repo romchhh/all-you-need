@@ -2,9 +2,10 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { Clock3, Heart, MapPin } from 'lucide-react';
 import type { WebListingCard } from '@/lib/home';
+import { langFromPathname, withLang } from '@/lib/locale-path';
 
 type Props = {
   card: WebListingCard;
@@ -15,6 +16,9 @@ type Props = {
 /** One card: photo + text flush; text panel has rounded top corners over the image. */
 export function ProductCard({ card, className = '', initialFavorited }: Props) {
   const router = useRouter();
+  const pathname = usePathname();
+  const lang = langFromPathname(pathname) || 'ru';
+  const href = withLang(card.href, lang);
   const [favorited, setFavorited] = useState(!!(initialFavorited ?? card.favorited));
   const [busy, setBusy] = useState(false);
 
@@ -33,7 +37,7 @@ export function ProductCard({ card, className = '', initialFavorited }: Props) {
       });
       if (res.status === 401) {
         setFavorited(prev);
-        router.push(`/login?callbackUrl=${encodeURIComponent(card.href)}`);
+        router.push(`${withLang('/login', lang)}?callbackUrl=${encodeURIComponent(href)}`);
         return;
       }
       const data = await res.json();
@@ -52,7 +56,7 @@ export function ProductCard({ card, className = '', initialFavorited }: Props) {
 
   return (
     <Link
-      href={card.href}
+      href={href}
       className={`group flex w-full min-w-0 flex-col overflow-hidden rounded-[18px] border border-[#E5E5E5] bg-white sm:rounded-[24px] ${className}`}
     >
       <div className="relative aspect-square w-full bg-[#F2F2F2]">

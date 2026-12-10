@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowRight, Camera, FileText, MapPin, Plus, Trash2 } from 'lucide-react';
 import { deleteListingDraft, listListingDrafts, type ListingDraft } from '@/lib/listing-drafts';
 import type { WebLocale } from '@/locales/ru';
+import { withLang } from '@/lib/locale-path';
 
 export function SellHub({
   t,
@@ -52,7 +53,7 @@ export function SellHub({
           {t.draftHint}
         </p>
         <Link
-          href={`/sell/new?lang=${lang}`}
+          href={withLang('/sell/new', lang)}
           className="mt-6 inline-flex items-center gap-2 rounded-full bg-[var(--tg-lime)] px-6 py-3.5 text-[14px] font-semibold text-[var(--tg-ink)] sm:text-[15px]"
         >
           <Plus size={18} className="text-[var(--tg-ink)]" />
@@ -125,7 +126,7 @@ export function SellHub({
                   </p>
                 </div>
                 <Link
-                  href={`/sell/new?lang=${lang}&draft=${draft.id}`}
+                  href={`${withLang('/sell/new', lang)}?draft=${draft.id}`}
                   className="shrink-0 rounded-full bg-[var(--tg-header)] px-3.5 py-2 text-[12px] font-semibold text-white sm:px-4"
                 >
                   {uk ? 'Продовжити' : 'Продолжить'}

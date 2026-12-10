@@ -5,6 +5,8 @@ import { getLocale, type Lang } from '@/lib/i18n';
 import { listAllBusinesses } from '@/lib/home';
 import { pageMetadata } from '@/lib/seo';
 import { businessHref } from '@/lib/urls';
+import { getRequestLang } from '@/lib/request-lang';
+import { withLang } from '@/lib/locale-path';
 
 type PageProps = {
   searchParams?: Promise<{ lang?: string; city?: string }> | { lang?: string; city?: string };
@@ -12,7 +14,7 @@ type PageProps = {
 
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
-  const lang: Lang = sp?.lang === 'uk' ? 'uk' : 'ru';
+  const lang: Lang = await getRequestLang(sp?.lang);
   const t = getLocale(lang);
   return pageMetadata({
     title: t.allBusinesses,
@@ -24,7 +26,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
 
 export default async function BusinessesPage({ searchParams }: PageProps) {
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
-  const lang: Lang = sp?.lang === 'uk' ? 'uk' : 'ru';
+  const lang: Lang = await getRequestLang(sp?.lang);
   const t = getLocale(lang);
   const cards = await listAllBusinesses(lang, 60);
 
@@ -44,7 +46,7 @@ export default async function BusinessesPage({ searchParams }: PageProps) {
           {cards.map((card) => (
             <Link
               key={card.id}
-              href={`${businessHref(card.id, card.name)}?lang=${lang}`}
+              href={withLang(businessHref(card.id, card.name), lang)}
               className="group"
             >
               <div className="relative">
@@ -97,7 +99,7 @@ export default async function BusinessesPage({ searchParams }: PageProps) {
         <h2 className="text-[20px] font-bold sm:text-[24px]">{t.businessCtaTitle}</h2>
         <p className="mx-auto mt-2 max-w-lg text-[14px] text-white/75">{t.businessCtaSubtitle}</p>
         <Link
-          href={`/business/new?lang=${lang}`}
+          href={withLang('/business/new', lang)}
           className="mt-5 inline-flex rounded-full bg-[var(--tg-lime)] px-5 py-2.5 text-[13px] font-semibold text-[var(--tg-ink)]"
         >
           <span className="text-[var(--tg-ink)]">{t.createBusiness}</span>

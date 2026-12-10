@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { WEB_CATEGORIES } from '@/lib/categories';
 import type { WebLocale } from '@/locales/ru';
+import { withLang } from '@/lib/locale-path';
 
 type Initial = {
   businessName?: string;
@@ -68,7 +69,7 @@ export function BusinessEditor({
         setError(data.error || t.authError);
         return;
       }
-      router.push(`/profile?lang=${lang}`);
+      router.push(withLang('/profile', lang));
       router.refresh();
     } catch {
       setError(t.authError);

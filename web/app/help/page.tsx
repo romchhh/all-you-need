@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { getLocale, type Lang } from '@/lib/i18n';
 import { pageMetadata } from '@/lib/seo';
 import { supportEmail, telegramUrl } from '@/lib/site';
+import { getRequestLang } from '@/lib/request-lang';
+import { withLang } from '@/lib/locale-path';
 
 type PageProps = {
   searchParams?: Promise<{ lang?: string }> | { lang?: string };
@@ -10,7 +12,7 @@ type PageProps = {
 
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
-  const lang: Lang = sp?.lang === 'uk' ? 'uk' : 'ru';
+  const lang: Lang = await getRequestLang(sp?.lang);
   const t = getLocale(lang);
   return pageMetadata({
     title: t.footerNav.help,
@@ -22,7 +24,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
 
 export default async function HelpPage({ searchParams }: PageProps) {
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
-  const lang: Lang = sp?.lang === 'uk' ? 'uk' : 'ru';
+  const lang: Lang = await getRequestLang(sp?.lang);
   const t = getLocale(lang);
   const uk = lang === 'uk';
 
@@ -89,13 +91,13 @@ export default async function HelpPage({ searchParams }: PageProps) {
         </div>
 
         <div className="mt-10 flex flex-wrap gap-3 text-[13px]">
-          <Link href={`/contacts?lang=${lang}`} className="font-medium text-[var(--tg-ink)] underline">
+          <Link href={withLang('/contacts', lang)} className="font-medium text-[var(--tg-ink)] underline">
             {t.footerNav.contacts}
           </Link>
           <a href={telegramUrl()} target="_blank" rel="noreferrer" className="font-medium text-[var(--tg-ink)] underline">
             Telegram
           </a>
-          <Link href={`/rules?lang=${lang}`} className="font-medium text-[var(--tg-ink)] underline">
+          <Link href={withLang('/rules', lang)} className="font-medium text-[var(--tg-ink)] underline">
             {t.footerLegal.rules}
           </Link>
         </div>
