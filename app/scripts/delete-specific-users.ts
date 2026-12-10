@@ -44,7 +44,7 @@ async function main() {
   console.log(`Знайдено ${users.length} користувач(ів):`);
   for (const user of users) {
     console.log(
-      `- id=${user.id}, telegramId=${user.telegramId.toString()}, username=${user.username}`,
+      `- id=${user.id}, telegramId=${user.telegramId?.toString() ?? 'null'}, username=${user.username}`,
     );
   }
 
