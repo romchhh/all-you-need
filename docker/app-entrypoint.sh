@@ -26,16 +26,36 @@ wait_for_postgres() {
     postgres://*|postgresql://*) ;;
     *) return 0 ;;
   esac
-  host="${POSTGRES_HOST:-postgres}"
-  port="${POSTGRES_PORT:-5432}"
+  # Prefer POSTGRES_HOST; else parse DATABASE_URL (host PG → 127.0.0.1)
+  resolved="$(
+    node -e "
+      const raw = process.env.DATABASE_URL || '';
+      let host = process.env.POSTGRES_HOST || '';
+      let port = process.env.POSTGRES_PORT || '';
+      try {
+        const u = new URL(raw.replace(/^postgresql:/i, 'postgres:'));
+        if (!host) host = u.hostname || 'postgres';
+        if (!port) port = u.port || '5432';
+      } catch {
+        if (!host) host = 'postgres';
+        if (!port) port = '5432';
+      }
+      process.stdout.write(host + ' ' + port);
+    "
+  )"
+  host="${resolved%% *}"
+  port="${resolved#* }"
   echo "[app] waiting for PostgreSQL at ${host}:${port}..."
-  node -e "
+  POSTGRES_HOST="$host" POSTGRES_PORT="$port" node -e "
     const net = require('net');
-    const host = process.env.POSTGRES_HOST || 'postgres';
+    const host = process.env.POSTGRES_HOST;
     const port = Number(process.env.POSTGRES_PORT || 5432);
     const deadline = Date.now() + 120000;
     (function tryConnect() {
-      if (Date.now() > deadline) process.exit(1);
+      if (Date.now() > deadline) {
+        console.error('[app] PostgreSQL not reachable at ' + host + ':' + port);
+        process.exit(1);
+      }
       const socket = net.createConnection({ host, port }, () => { socket.end(); process.exit(0); });
       socket.on('error', () => setTimeout(tryConnect, 2000));
     })();

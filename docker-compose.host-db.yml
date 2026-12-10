@@ -32,6 +32,8 @@ services:
       PORT: ${WEB_PORT:-3005}
       HOSTNAME: "0.0.0.0"
       DATABASE_URL: postgresql://${POSTGRES_USER:-ayn}:${POSTGRES_PASSWORD:-ayn_dev_password}@127.0.0.1:5432/${POSTGRES_DB:-ayn_marketplace}?schema=public&connection_limit=3&pool_timeout=10
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: "5432"
       NEXTAUTH_URL: ${NEXTAUTH_URL:-https://web.tradegrnd.com}
       NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://web.tradegrnd.com}
       WEB_SITE_URL: ${WEB_SITE_URL:-https://web.tradegrnd.com}
