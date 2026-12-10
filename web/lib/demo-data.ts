@@ -34,6 +34,7 @@ export function demoBusinesses(lang: Lang): WebBusinessCard[] {
       reviewsCount: 128,
       initials: 'MM',
       coverUrl: DEMO_IMAGES[0],
+      logoUrl: null,
     },
     {
       id: 9002,
@@ -44,6 +45,7 @@ export function demoBusinesses(lang: Lang): WebBusinessCard[] {
       reviewsCount: 64,
       initials: 'KL',
       coverUrl: DEMO_IMAGES[1],
+      logoUrl: null,
     },
     {
       id: 9003,
@@ -54,6 +56,7 @@ export function demoBusinesses(lang: Lang): WebBusinessCard[] {
       reviewsCount: 91,
       initials: 'AW',
       coverUrl: DEMO_IMAGES[2],
+      logoUrl: null,
     },
     {
       id: 9004,
@@ -64,6 +67,7 @@ export function demoBusinesses(lang: Lang): WebBusinessCard[] {
       reviewsCount: 42,
       initials: 'BS',
       coverUrl: DEMO_IMAGES[3],
+      logoUrl: null,
     },
     {
       id: 9005,
@@ -74,6 +78,7 @@ export function demoBusinesses(lang: Lang): WebBusinessCard[] {
       reviewsCount: 73,
       initials: 'HC',
       coverUrl: DEMO_IMAGES[4],
+      logoUrl: null,
     },
   ];
 }

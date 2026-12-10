@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { cityLabel } from '@/lib/cities';
 import { formatPriceLabel, formatRelativeTime } from '@/lib/listing-format';
-import { firstPhotoUrl } from '@/lib/media';
+import { firstPhotoUrl, toPublicUrl } from '@/lib/media';
 import { listingHref } from '@/lib/urls';
 import type { Lang } from '@/lib/i18n';
 
@@ -14,6 +14,7 @@ export type WebBusinessCard = {
   reviewsCount: number;
   initials: string;
   coverUrl: string | null;
+  logoUrl: string | null;
 };
 
 export type WebListingCard = {
@@ -153,7 +154,8 @@ function mapBusinessCard(
     rating: Number(b.user?.rating ?? 5),
     reviewsCount: Number(b.user?.reviewsCount ?? 0),
     initials: initialsFromName(name),
-    coverUrl: firstPhotoUrl(b.coverImage, b.logo),
+    coverUrl: firstPhotoUrl(b.coverImage),
+    logoUrl: b.logo ? toPublicUrl(b.logo) : null,
   };
 }
 

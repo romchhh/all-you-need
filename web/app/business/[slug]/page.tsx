@@ -12,6 +12,8 @@ import {
   User,
 } from 'lucide-react';
 import { ProductCard } from '@/components/ProductCard';
+import { RevealPhone } from '@/components/RevealPhone';
+import { UserAvatar } from '@/components/UserAvatar';
 import { getLocale, type Lang } from '@/lib/i18n';
 import { getBusinessById } from '@/lib/home';
 import { listBusinessVitrine } from '@/lib/listings';
@@ -147,14 +149,6 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
   };
 
   const contacts: ContactRow[] = [];
-  if (business.phone) {
-    contacts.push({
-      key: 'phone',
-      href: `tel:${business.phone}`,
-      icon: Phone,
-      label: business.phone,
-    });
-  }
   if (telegramHref) {
     contacts.push({
       key: 'telegram',
@@ -183,7 +177,9 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
     });
   }
 
-  const primaryCta = contacts[0] || null;
+  const primaryCta = business.phone
+    ? null
+    : contacts[0] || null;
 
   return (
     <article className="pb-12 sm:pb-16">
@@ -204,7 +200,7 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
         </div>
 
         <div className="tg-container relative flex min-h-[220px] flex-col justify-end pb-7 pt-6 sm:min-h-[280px] sm:pb-9 sm:pt-8 lg:min-h-[320px]">
-          <p className="text-[13px] text-white/65">
+          <p className="text-[14px] text-white/65">
             <Link href={withLang('/businesses', lang)} className="hover:text-white">
               {t.allBusinesses}
             </Link>
@@ -214,21 +210,24 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
 
           <div className="mt-8 flex flex-col gap-5 sm:mt-10 sm:flex-row sm:items-end sm:justify-between lg:mt-14">
             <div className="flex min-w-0 items-end gap-4">
-              <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-[20px] bg-white text-[18px] font-bold text-[var(--tg-header)] shadow-[0_10px_30px_rgba(0,0,0,0.28)] sm:h-[4.75rem] sm:w-[4.75rem] sm:rounded-[24px] sm:text-[20px]">
-                {business.initials}
-              </span>
+              <UserAvatar
+                src={business.logoUrl}
+                name={business.name}
+                className="h-16 w-16 shrink-0 rounded-[20px] bg-white text-[var(--tg-header)] shadow-[0_10px_30px_rgba(0,0,0,0.28)] sm:h-[4.75rem] sm:w-[4.75rem] sm:rounded-[24px]"
+                textClassName="text-[18px] sm:text-[20px]"
+              />
               <div className="min-w-0 pb-0.5">
-                <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[36px]">
+                <h1 className="text-[28px] font-bold leading-tight tracking-tight sm:text-[40px]">
                   {business.name}
                 </h1>
-                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-white/75">
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-white/75 sm:text-[15px]">
                   <span className="inline-flex items-center gap-1.5">
-                    <MapPin size={14} className="text-[var(--tg-lime)]" aria-hidden />
+                    <MapPin size={15} className="text-[var(--tg-lime)]" aria-hidden />
                     {business.city}
                   </span>
                   <span className="inline-flex items-center gap-1.5 text-white">
                     <Star
-                      size={14}
+                      size={15}
                       className="fill-[var(--tg-star)] text-[var(--tg-star)]"
                       aria-hidden
                     />
@@ -241,20 +240,16 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
               </div>
             </div>
 
-            {primaryCta ? (
+            {business.phone ? (
+              <RevealPhone phone={business.phone} lang={lang} className="shrink-0 text-[15px]" />
+            ) : primaryCta ? (
               <a
                 href={primaryCta.href}
                 {...(primaryCta.external ? { target: '_blank', rel: 'noreferrer' } : {})}
-                className="tg-btn-lime inline-flex h-11 shrink-0 items-center justify-center gap-2 px-5 text-[14px]"
+                className="tg-btn-lime inline-flex h-11 shrink-0 items-center justify-center gap-2 px-5 text-[15px]"
               >
-                <primaryCta.icon size={15} className="text-[var(--tg-ink)]" aria-hidden />
-                <span className="text-[var(--tg-ink)]">
-                  {primaryCta.key === 'phone'
-                    ? uk
-                      ? 'Зателефонувати'
-                      : 'Позвонить'
-                    : primaryCta.label}
-                </span>
+                <primaryCta.icon size={16} className="text-[var(--tg-ink)]" aria-hidden />
+                <span className="text-[var(--tg-ink)]">{primaryCta.label}</span>
               </a>
             ) : null}
           </div>
@@ -265,24 +260,24 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
         {/* Desktop: description + contacts side by side; mobile: stacked */}
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.85fr)] lg:gap-6 lg:items-start">
           <section className="rounded-[22px] border border-[var(--tg-border)] bg-white p-5 sm:p-6 lg:p-7">
-            <h2 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-[var(--tg-muted)]">
+            <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-[var(--tg-muted)]">
               {t.description}
             </h2>
-            <p className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed text-[var(--tg-ink)] sm:text-[16px]">
+            <p className="mt-3 whitespace-pre-wrap text-[16px] leading-relaxed text-[var(--tg-ink)] sm:text-[17px]">
               {description || '—'}
             </p>
 
             {(business.address || workingHoursText || showOwner) && (
               <div className="mt-5 grid gap-3 border-t border-[var(--tg-border)] pt-5 sm:grid-cols-2">
                 {business.address ? (
-                  <div className="flex gap-2.5 text-[13px] text-[var(--tg-ink)] sm:text-[14px]">
-                    <MapPin size={15} className="mt-0.5 shrink-0 text-[var(--tg-olive)]" aria-hidden />
+                  <div className="flex gap-2.5 text-[14px] text-[var(--tg-ink)] sm:text-[15px]">
+                    <MapPin size={16} className="mt-0.5 shrink-0 text-[var(--tg-olive)]" aria-hidden />
                     <span>{business.address}</span>
                   </div>
                 ) : null}
                 {workingHoursText ? (
-                  <div className="flex gap-2.5 text-[13px] text-[var(--tg-ink)] sm:text-[14px]">
-                    <Clock size={15} className="mt-0.5 shrink-0 text-[var(--tg-olive)]" aria-hidden />
+                  <div className="flex gap-2.5 text-[14px] text-[var(--tg-ink)] sm:text-[15px]">
+                    <Clock size={16} className="mt-0.5 shrink-0 text-[var(--tg-olive)]" aria-hidden />
                     <span className="whitespace-pre-wrap">{workingHoursText}</span>
                   </div>
                 ) : null}
@@ -290,9 +285,9 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
                   <div className="sm:col-span-2">
                     <Link
                       href={ownerHref}
-                      className="inline-flex items-center gap-2 text-[13px] font-medium text-[var(--tg-olive)]"
+                      className="inline-flex items-center gap-2 text-[14px] font-medium text-[var(--tg-olive)]"
                     >
-                      <User size={14} aria-hidden />
+                      <User size={15} aria-hidden />
                       {t.seller}: {ownerName}
                     </Link>
                   </div>
@@ -301,12 +296,17 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
             )}
           </section>
 
-          {contacts.length > 0 ? (
+          {business.phone || contacts.length > 0 ? (
             <aside className="h-fit rounded-[22px] border border-[var(--tg-border)] bg-white p-5 sm:p-6">
-              <h2 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-[var(--tg-muted)]">
+              <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-[var(--tg-muted)]">
                 {uk ? 'Контакти' : 'Контакты'}
               </h2>
               <ul className="mt-3 divide-y divide-[var(--tg-border)]">
+                {business.phone ? (
+                  <li>
+                    <RevealPhone phone={business.phone} lang={lang} variant="row" />
+                  </li>
+                ) : null}
                 {contacts.map((row) => {
                   const Icon = row.icon;
                   return (
@@ -314,10 +314,10 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
                       <a
                         href={row.href}
                         {...(row.external ? { target: '_blank', rel: 'noreferrer' } : {})}
-                        className="flex items-center gap-3 py-3 text-[14px] text-[var(--tg-ink)] hover:text-[var(--tg-olive)]"
+                        className="flex items-center gap-3 py-3 text-[15px] text-[var(--tg-ink)] hover:text-[var(--tg-olive)]"
                       >
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--tg-surface)] text-[var(--tg-olive)]">
-                          <Icon size={15} aria-hidden />
+                          <Icon size={16} aria-hidden />
                         </span>
                         <span className="min-w-0 truncate font-medium">{row.label}</span>
                       </a>
@@ -330,17 +330,17 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
         </div>
 
         <section className="mt-8 sm:mt-10">
-          <h2 className="text-[20px] font-bold tracking-tight text-[var(--tg-ink)] sm:text-[24px]">
+          <h2 className="text-[22px] font-bold tracking-tight text-[var(--tg-ink)] sm:text-[26px]">
             {t.businessListings}
             {listings.length > 0 ? (
-              <span className="ml-2 text-[15px] font-medium text-[var(--tg-muted)]">
+              <span className="ml-2 text-[16px] font-medium text-[var(--tg-muted)]">
                 {listings.length}
               </span>
             ) : null}
           </h2>
 
           {listings.length === 0 ? (
-            <p className="mt-3 text-[14px] text-[var(--tg-muted)]">{t.noListings}</p>
+            <p className="mt-3 text-[15px] text-[var(--tg-muted)]">{t.noListings}</p>
           ) : (
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
               {listings.map((card) => (

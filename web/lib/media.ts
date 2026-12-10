@@ -24,20 +24,35 @@ export function isSyntheticListingImage(imagePath: string | null | undefined): b
 /** App-relative path (`/api/images/...` or `/business/...`). */
 export function toAppPath(imagePath: string | null | undefined): string {
   if (!imagePath) return '';
-  if (isSyntheticListingImage(imagePath)) return '';
-  if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) return imagePath;
-  if (imagePath.startsWith('/uploads/')) return imagePath;
-  if (imagePath.startsWith('data:')) return imagePath;
-  // Shared with Mini App public/ (listings / avatars / business)
+  const trimmed = String(imagePath).trim();
+  if (!trimmed) return '';
+
+  // Remote / data URLs first (Google OAuth avatars, etc.) — never run listing synthetic filters
   if (
-    imagePath.startsWith('/listings/') ||
-    imagePath.startsWith('/avatars/') ||
-    imagePath.startsWith('/business/')
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('data:')
   ) {
-    return imagePath;
+    return trimmed;
   }
 
-  const cleanPath = (imagePath.split('?')[0] || imagePath).replace(/^\/+/, '');
+  // Mini App sometimes stores emoji placeholders as "avatar"
+  if (/^[\p{Emoji}\p{So}\s]+$/u.test(trimmed) || trimmed === '👤') {
+    return '';
+  }
+
+  if (isSyntheticListingImage(trimmed)) return '';
+  if (trimmed.startsWith('/uploads/')) return trimmed;
+  // Shared with Mini App public/ (listings / avatars / business)
+  if (
+    trimmed.startsWith('/listings/') ||
+    trimmed.startsWith('/avatars/') ||
+    trimmed.startsWith('/business/')
+  ) {
+    return trimmed;
+  }
+
+  const cleanPath = (trimmed.split('?')[0] || trimmed).replace(/^\/+/, '');
   if (!cleanPath) return '';
 
   if (cleanPath.startsWith('uploads/')) {
@@ -49,6 +64,10 @@ export function toAppPath(imagePath: string | null | undefined): string {
     cleanPath.startsWith('listings/')
   ) {
     return `/${cleanPath}`;
+  }
+  // Mini App filenames without folder: avatar_123.webp / avatar_user_1.jpg
+  if (/^avatar[_-]/.test(cleanPath)) {
+    return `/avatars/${cleanPath}`;
   }
   if (cleanPath.includes('parsed_photos')) {
     const match = cleanPath.match(/(?:^|\/)parsed_photos\/(.+)$/);

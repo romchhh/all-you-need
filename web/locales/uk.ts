@@ -63,6 +63,8 @@ export const uk: WebLocale = {
   openProfile: 'Відкрити профіль',
   sellerListings: 'Оголошення продавця',
   memberSince: 'На TradeGround з',
+  showPhone: 'Показати номер',
+  onPlatform: 'на платформі',
   views: 'переглядів',
   description: 'Опис',
   location: 'Місцезнаходження',

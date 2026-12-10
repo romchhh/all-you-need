@@ -12,11 +12,13 @@ import {
   Star,
 } from 'lucide-react';
 import { ProfileListingsManager } from '@/components/ProfileListingsManager';
+import { UserAvatar } from '@/components/UserAvatar';
 import { getSessionUser } from '@/lib/session-user';
 import { getUserListingStats, listCatalog } from '@/lib/listings';
 import { listFavoriteIds } from '@/lib/favorites';
 import { getLocale, type Lang } from '@/lib/i18n';
 import { logout } from '@/lib/auth-actions';
+import { formatMemberSinceMonth, formatOnPlatform } from '@/lib/member-since';
 import { pageMetadata } from '@/lib/seo';
 import { toPublicUrl } from '@/lib/media';
 import { getRequestLang } from '@/lib/request-lang';
@@ -74,9 +76,8 @@ export default async function ProfilePage({ searchParams }: PageProps) {
   const displayName =
     user.name || [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email || 'User';
   const avatarUrl = user.avatar ? toPublicUrl(user.avatar) : null;
-  const memberSince = user.createdAt
-    ? new Date(user.createdAt).toLocaleDateString(uk ? 'uk-UA' : 'ru-RU')
-    : '';
+  const onPlatform = formatOnPlatform(user.createdAt, lang);
+  const sinceMonth = formatMemberSinceMonth(user.createdAt, lang);
   const publicSellerHref = withLang(sellerHref(user.id, displayName), lang);
   const publicBusinessHref = user.businessProfile
     ? withLang(businessHref(user.businessProfile.id, user.businessProfile.businessName), lang)
@@ -117,14 +118,12 @@ export default async function ProfilePage({ searchParams }: PageProps) {
         <div className="tg-container py-7 sm:py-10">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="flex min-w-0 items-start gap-4">
-              <div className="flex h-[72px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-[22px] bg-white/10 text-2xl font-bold ring-2 ring-[var(--tg-lime)]/40 sm:h-24 sm:w-24 sm:rounded-[28px]">
-                {avatarUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
-                ) : (
-                  displayName.slice(0, 1).toUpperCase()
-                )}
-              </div>
+              <UserAvatar
+                src={avatarUrl}
+                name={displayName}
+                className="h-[72px] w-[72px] shrink-0 rounded-[22px] bg-white/10 text-white ring-2 ring-[var(--tg-lime)]/40 sm:h-24 sm:w-24 sm:rounded-[28px]"
+                textClassName="text-2xl sm:text-[26px]"
+              />
               <div className="min-w-0 pt-1">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--tg-lime)]">
                   {uk ? 'Особистий кабінет' : 'Личный кабинет'}
@@ -150,13 +149,15 @@ export default async function ProfilePage({ searchParams }: PageProps) {
                   <span>
                     {user.reviewsCount} {t.reviews}
                   </span>
-                  {memberSince ? (
-                    <>
-                      <span className="text-white/40">·</span>
-                      <span>{memberSince}</span>
-                    </>
-                  ) : null}
                 </p>
+                {onPlatform ? (
+                  <p className="mt-2 text-[13px] text-white/70">{onPlatform}</p>
+                ) : null}
+                {sinceMonth ? (
+                  <p className="mt-0.5 text-[12px] text-white/45">
+                    {t.memberSince} {sinceMonth}
+                  </p>
+                ) : null}
               </div>
             </div>
 

@@ -107,7 +107,12 @@ export function EditProfileForm({
             <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full bg-[var(--tg-header)] text-3xl font-bold text-white ring-2 ring-[var(--tg-lime)]/50">
               {avatarPreview ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={avatarPreview} alt="" className="h-full w-full object-cover" />
+                <img
+                  src={avatarPreview}
+                  alt=""
+                  className="h-full w-full object-cover"
+                  referrerPolicy="no-referrer"
+                />
               ) : (
                 <User size={36} />
               )}

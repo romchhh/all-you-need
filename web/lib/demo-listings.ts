@@ -99,6 +99,7 @@ export function getDemoListingDetail(id: number, lang: Lang): ListingDetail | nu
       subtitle: null,
       rating: 5,
       reviewsCount: 0,
+      memberSince: null,
     },
   };
 }

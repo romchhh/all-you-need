@@ -61,8 +61,13 @@ export default async function BusinessesPage({ searchParams }: PageProps) {
                 ) : (
                   <div className="h-[160px] w-full rounded-[20px] bg-gradient-to-br from-[var(--tg-olive)] to-[var(--tg-lime)] sm:h-[176px]" />
                 )}
-                <span className="absolute bottom-0 left-5 flex h-12 w-12 translate-y-1/2 items-center justify-center rounded-full bg-[var(--tg-header)] text-[13px] font-semibold text-[var(--tg-lime)] ring-[3px] ring-white">
-                  {card.initials}
+                <span className="absolute bottom-0 left-5 flex h-12 w-12 translate-y-1/2 items-center justify-center overflow-hidden rounded-full bg-[var(--tg-header)] text-[13px] font-semibold text-[var(--tg-lime)] ring-[3px] ring-white">
+                  {card.logoUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={card.logoUrl} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    card.initials
+                  )}
                 </span>
               </div>
               <div className="px-0.5 pt-8">

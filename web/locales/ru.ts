@@ -61,6 +61,8 @@ export type WebLocale = {
   openProfile: string;
   sellerListings: string;
   memberSince: string;
+  showPhone: string;
+  onPlatform: string;
   views: string;
   description: string;
   location: string;
@@ -180,6 +182,8 @@ export const ru: WebLocale = {
   openProfile: 'Открыть профиль',
   sellerListings: 'Объявления продавца',
   memberSince: 'На TradeGround с',
+  showPhone: 'Показать номер',
+  onPlatform: 'на платформе',
   views: 'просмотров',
   description: 'Описание',
   location: 'Местоположение',

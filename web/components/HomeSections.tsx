@@ -27,7 +27,7 @@ export function HomeSections({
   return (
     <div className="tg-container pb-4 pt-5 sm:pb-9 sm:pt-7">
       <section>
-        <div className="grid items-start gap-3 lg:grid-cols-[180px_minmax(0,1fr)] lg:gap-5 xl:grid-cols-[200px_minmax(0,1fr)] xl:gap-6">
+        <div className="grid items-start gap-3 lg:grid-cols-[188px_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[208px_minmax(0,1fr)] xl:gap-10">
           <div className="flex items-end justify-between gap-3 pt-1 lg:block">
             <div className="min-w-0 flex-1">
               <h1 className="text-[20px] font-bold leading-none tracking-tight text-[var(--tg-ink)] sm:text-[26px]">
@@ -46,7 +46,7 @@ export function HomeSections({
             </Link>
           </div>
 
-          <div className="min-w-0">
+          <div className="min-w-0 lg:pl-2 xl:pl-3">
             <BusinessStrip cards={businesses} reviewsWord={t.reviews} />
             <div className="mt-4 border-t border-[var(--tg-border)] pt-3.5 sm:mt-5 sm:pt-4">
               <div className="flex flex-col items-center gap-2.5 text-center sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:text-left">

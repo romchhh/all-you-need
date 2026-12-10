@@ -255,6 +255,7 @@ export type ListingSeller = {
   subtitle: string | null;
   rating: number | null;
   reviewsCount: number | null;
+  memberSince: Date | null;
 };
 
 export type ListingDetail = {
@@ -311,6 +312,7 @@ const listingDetailSelect = {
       phone: true,
       rating: true,
       reviewsCount: true,
+      createdAt: true,
       businessProfile: {
         select: {
           id: true,
@@ -321,6 +323,7 @@ const listingDetailSelect = {
           city: true,
           isPublished: true,
           subscriptionStatus: true,
+          createdAt: true,
         },
       },
     },
@@ -367,6 +370,7 @@ export async function getListingDetail(id: number, lang: Lang): Promise<ListingD
         subtitle: biz.city?.trim() || null,
         rating: user.rating ?? null,
         reviewsCount: user.reviewsCount ?? null,
+        memberSince: biz.createdAt || user.createdAt,
       };
     } else {
       seller = {
@@ -382,6 +386,7 @@ export async function getListingDetail(id: number, lang: Lang): Promise<ListingD
         subtitle: user.username ? `@${user.username}` : null,
         rating: user.rating ?? null,
         reviewsCount: user.reviewsCount ?? null,
+        memberSince: user.createdAt,
       };
     }
 

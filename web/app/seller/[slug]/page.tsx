@@ -1,9 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { Building2, ChevronRight, MapPin, Phone, Send, Star } from 'lucide-react';
+import { Building2, ChevronRight, MapPin, Send, Star } from 'lucide-react';
 import { ProductCard } from '@/components/ProductCard';
+import { RevealPhone } from '@/components/RevealPhone';
+import { UserAvatar } from '@/components/UserAvatar';
 import { getLocale, type Lang } from '@/lib/i18n';
+import { formatMemberSinceMonth, formatOnPlatform } from '@/lib/member-since';
 import { withLang } from '@/lib/locale-path';
 import { getRequestLang } from '@/lib/request-lang';
 import { pageMetadata } from '@/lib/seo';
@@ -59,12 +62,8 @@ export default async function SellerPage({ params, searchParams }: PageProps) {
     redirect(withLang(canonical, lang));
   }
 
-  const memberLabel = seller.memberSince.toLocaleDateString(lang === 'uk' ? 'uk-UA' : 'ru-RU', {
-    month: 'long',
-    year: 'numeric',
-  });
-
-  const phoneHref = seller.phone ? `tel:${seller.phone}` : null;
+  const onPlatform = formatOnPlatform(seller.memberSince, lang);
+  const sinceMonth = formatMemberSinceMonth(seller.memberSince, lang);
   const telegramHref = seller.username ? `https://t.me/${seller.username}` : null;
 
   return (
@@ -81,14 +80,12 @@ export default async function SellerPage({ params, searchParams }: PageProps) {
 
           <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
             <div className="flex items-start gap-4">
-              <div className="flex h-[72px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-[22px] bg-white/10 text-[22px] font-bold ring-2 ring-[var(--tg-lime)]/35 sm:h-24 sm:w-24 sm:rounded-[28px]">
-                {seller.avatar ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={seller.avatar} alt="" className="h-full w-full object-cover" />
-                ) : (
-                  seller.name.slice(0, 1).toUpperCase()
-                )}
-              </div>
+              <UserAvatar
+                src={seller.avatar}
+                name={seller.name}
+                className="h-[72px] w-[72px] shrink-0 rounded-[22px] bg-white/10 text-white ring-2 ring-[var(--tg-lime)]/35 sm:h-24 sm:w-24 sm:rounded-[28px]"
+                textClassName="text-[22px] sm:text-[26px]"
+              />
               <div className="min-w-0 pt-1">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--tg-lime)]">
                   {t.seller}
@@ -116,19 +113,19 @@ export default async function SellerPage({ params, searchParams }: PageProps) {
                     </span>
                   </span>
                 </div>
-                <p className="mt-2 text-[13px] text-white/55">
-                  {t.memberSince} {memberLabel}
-                </p>
+                {onPlatform ? (
+                  <p className="mt-2 text-[13px] text-white/70">{onPlatform}</p>
+                ) : null}
+                {sinceMonth ? (
+                  <p className="mt-0.5 text-[12px] text-white/45">
+                    {t.memberSince} {sinceMonth}
+                  </p>
+                ) : null}
               </div>
             </div>
 
             <div className="flex flex-wrap gap-2">
-              {phoneHref ? (
-                <a href={phoneHref} className="tg-btn-lime h-11 px-5 text-[13px]">
-                  <Phone size={15} className="text-[var(--tg-ink)]" aria-hidden />
-                  <span className="text-[var(--tg-ink)]">{t.contactSeller}</span>
-                </a>
-              ) : null}
+              {seller.phone ? <RevealPhone phone={seller.phone} lang={lang} /> : null}
               {telegramHref ? (
                 <a
                   href={telegramHref}

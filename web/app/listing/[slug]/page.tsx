@@ -6,6 +6,8 @@ import { JsonLd } from '@/components/JsonLd';
 import { ListingActions } from '@/components/ListingActions';
 import { ListingGallery } from '@/components/ListingGallery';
 import { ListingStrip } from '@/components/ListingStrip';
+import { RevealPhone } from '@/components/RevealPhone';
+import { UserAvatar } from '@/components/UserAvatar';
 import { auth } from '@/auth';
 import { descriptionWithLinks } from '@/lib/description-links';
 import { isFavorited } from '@/lib/favorites';
@@ -17,6 +19,7 @@ import {
 } from '@/lib/listings';
 import { formatConditionLabel, formatSubcategoryLabel } from '@/lib/listing-labels';
 import { withLang } from '@/lib/locale-path';
+import { formatOnPlatform } from '@/lib/member-since';
 import { getRequestLang } from '@/lib/request-lang';
 import {
   absoluteUrl,
@@ -31,12 +34,10 @@ type PageProps = {
   searchParams?: Promise<{ lang?: string; city?: string }> | { lang?: string; city?: string };
 };
 
-function contactHref(seller: {
-  phone: string | null;
+function telegramContactHref(seller: {
   username: string | null;
   telegram: string | null;
 }): string | null {
-  if (seller.phone) return `tel:${seller.phone}`;
   if (seller.telegram) {
     const handle = seller.telegram.replace(/^@/, '').replace(/^https?:\/\/t\.me\//, '');
     if (handle) return `https://t.me/${handle}`;
@@ -102,7 +103,8 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
   const conditionLabel = formatConditionLabel(listing.condition, lang);
   const subcategoryLabel = formatSubcategoryLabel(listing.subcategory, lang);
   const sellerProfileHref = withLang(listing.seller.href, lang);
-  const sellerContact = contactHref(listing.seller);
+  const telegramContact = telegramContactHref(listing.seller);
+  const onPlatform = formatOnPlatform(listing.seller.memberSince, lang);
   const sharePath = withLang(canonical, lang);
   const shareUrl = absoluteUrl(sharePath);
 
@@ -223,16 +225,18 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
               {listing.seller.kind === 'business' ? t.businessSeller : t.seller}
             </p>
             <div className="mt-2 flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full bg-[var(--tg-header)] text-sm font-bold text-white">
-                {listing.seller.avatar ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={listing.seller.avatar} alt="" className="h-full w-full object-cover" />
-                ) : listing.seller.kind === 'business' ? (
+              {listing.seller.avatar || listing.seller.kind === 'user' ? (
+                <UserAvatar
+                  src={listing.seller.avatar}
+                  name={listing.seller.name}
+                  className="h-11 w-11 shrink-0 rounded-full bg-[var(--tg-header)] text-white"
+                  textClassName="text-sm"
+                />
+              ) : (
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--tg-header)] text-white">
                   <Building2 size={18} aria-hidden />
-                ) : (
-                  listing.seller.name.slice(0, 1).toUpperCase()
-                )}
-              </div>
+                </div>
+              )}
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[15px] font-semibold text-[var(--tg-ink)]">
                   {listing.seller.name}
@@ -255,6 +259,9 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
                     </span>
                   ) : null}
                 </div>
+                {onPlatform ? (
+                  <p className="mt-1 text-[12px] text-[var(--tg-muted)]">{onPlatform}</p>
+                ) : null}
               </div>
               <span className="shrink-0 text-[12px] font-medium text-[var(--tg-olive)]">
                 {t.openProfile}
@@ -270,9 +277,17 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
               >
                 {t.editListing}
               </Link>
-            ) : sellerContact ? (
+            ) : listing.seller.phone ? (
+              <RevealPhone
+                phone={listing.seller.phone}
+                lang={lang}
+                className="flex-1 justify-center py-3.5 text-[14px]"
+              />
+            ) : telegramContact ? (
               <a
-                href={sellerContact}
+                href={telegramContact}
+                target="_blank"
+                rel="noreferrer"
                 className="inline-flex flex-1 items-center justify-center rounded-full bg-[var(--tg-lime)] px-5 py-3.5 text-[14px] font-semibold text-[var(--tg-ink)]"
               >
                 {t.contactSeller}
