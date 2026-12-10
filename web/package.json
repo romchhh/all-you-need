@@ -9,6 +9,9 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "db:generate": "prisma generate --schema=../app/prisma/schema.prisma && node -e \"const fs=require('fs');const p=require('path');const src=p.join('..','app','node_modules','.prisma');const dest=p.join('node_modules','.prisma');if(fs.existsSync(src)){fs.cpSync(src,dest,{recursive:true});console.log('synced .prisma → web/node_modules')}\"",
+    "db:migrate": "npm --prefix ../app run db:migrate",
+    "db:migrate:dev": "npm --prefix ../app run db:migrate:dev",
+    "db:status": "npm --prefix ../app run db:status",
     "db:seed": "node --experimental-strip-types scripts/seed-demo.ts"
   },
   "dependencies": {

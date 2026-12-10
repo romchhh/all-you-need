@@ -45,10 +45,12 @@ COPY --from=builder /src/app/prisma ./prisma
 COPY --from=builder /src/web/node_modules/.prisma ./node_modules/.prisma
 COPY --from=builder /src/web/node_modules/@prisma ./node_modules/@prisma
 COPY --from=builder /src/web/node_modules/prisma ./node_modules/prisma
-RUN mkdir -p public/listings/web public/avatars public/uploads/listings public/uploads/avatars \
+COPY docker/web-entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh \
+ && mkdir -p public/listings/web public/avatars public/uploads/listings public/uploads/avatars \
  && node ./node_modules/prisma/build/index.js generate --schema=./prisma/schema.prisma \
  && set -e; \
     ALIAS="$(grep -Roh '@prisma/client-[a-f0-9]\{16\}' .next/server/chunks 2>/dev/null | sed 's|@prisma/||' | head -1)"; \
     if [ -n "$ALIAS" ]; then ln -sfn client "node_modules/@prisma/$ALIAS"; echo "linked node_modules/@prisma/$ALIAS -> client"; fi
 EXPOSE 3005
-CMD ["node", "server.js"]
+ENTRYPOINT ["/entrypoint.sh"]
