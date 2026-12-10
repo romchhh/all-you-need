@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { ChevronRight, Clock3, Eye, MapPin } from 'lucide-react';
 import { JsonLd } from '@/components/JsonLd';
+import { ListingGallery } from '@/components/ListingGallery';
 import { getListingDetail } from '@/lib/listings';
 import { getLocale, type Lang } from '@/lib/i18n';
 import { auth } from '@/auth';
@@ -75,7 +76,6 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
   const categoryLabel = localeKey ? t.categories[localeKey] : listing.category;
   const conditionLabel = formatConditionLabel(listing.condition, lang);
   const subcategoryLabel = formatSubcategoryLabel(listing.subcategory, lang);
-  const mainImage = listing.images[0] || null;
 
   return (
     <div className="tg-container py-6 sm:py-10">
@@ -104,33 +104,7 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
 
       <div className="grid gap-8 lg:grid-cols-[1.2fr_0.8fr]">
         <div>
-          <div className="overflow-hidden rounded-[24px] bg-[#eceee8]">
-            {mainImage ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={mainImage}
-                alt={listing.title}
-                className="aspect-[4/3] w-full object-cover"
-              />
-            ) : (
-              <div className="flex aspect-[4/3] items-center justify-center bg-[var(--tg-lime-soft)] text-sm font-semibold text-[#3F5331]">
-                TradeGround
-              </div>
-            )}
-          </div>
-          {listing.images.length > 1 ? (
-            <div className="mt-3 flex gap-2 overflow-x-auto scrollbar-hide">
-              {listing.images.map((src) => (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  key={src}
-                  src={src}
-                  alt=""
-                  className="h-20 w-20 shrink-0 rounded-xl object-cover"
-                />
-              ))}
-            </div>
-          ) : null}
+          <ListingGallery images={listing.images} title={listing.title} />
         </div>
 
         <div>
