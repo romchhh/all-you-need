@@ -25,18 +25,23 @@ import { getRequestLang } from '@/lib/request-lang';
 import { withLang } from '@/lib/locale-path';
 import { businessHref, sellerHref } from '@/lib/urls';
 
-export const metadata: Metadata = pageMetadata({
-  title: 'Профиль',
-  description: 'Личный кабинет TradeGround',
-  path: '/profile',
-  noIndex: true,
-});
-
 type PageProps = {
   searchParams?:
     | Promise<{ lang?: string; city?: string; status?: string }>
     | { lang?: string; city?: string; status?: string };
 };
+
+export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
+  const sp = searchParams instanceof Promise ? await searchParams : searchParams;
+  const lang: Lang = await getRequestLang(sp?.lang);
+  return pageMetadata({
+    title: lang === 'uk' ? 'Профіль' : 'Профиль',
+    description: lang === 'uk' ? 'Особистий кабінет TradeGround' : 'Личный кабинет TradeGround',
+    path: '/profile',
+    noIndex: true,
+    lang,
+  });
+}
 
 function statusLabel(status: string, lang: Lang) {
   const map: Record<string, { ru: string; uk: string }> = {
@@ -56,7 +61,11 @@ export default async function ProfilePage({ searchParams }: PageProps) {
   const uk = lang === 'uk';
   const t = getLocale(lang);
   const user = await getSessionUser();
-  if (!user) redirect(`${withLang('/login', lang)}?callbackUrl=/profile`);
+  if (!user) {
+    redirect(
+      `${withLang('/login', lang)}?callbackUrl=${encodeURIComponent(withLang('/profile', lang))}`,
+    );
+  }
 
   const statusFilter =
     sp?.status === 'active' ||

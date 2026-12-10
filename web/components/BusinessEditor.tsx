@@ -30,6 +30,7 @@ export function BusinessEditor({
   initial?: Initial;
 }) {
   const router = useRouter();
+  const uk = lang === 'uk';
   const [businessName, setBusinessName] = useState(initial?.businessName || '');
   const [category, setCategory] = useState(initial?.category || 'services_work');
   const [description, setDescription] = useState(initial?.description || '');
@@ -87,7 +88,7 @@ export function BusinessEditor({
       <input
         value={businessName}
         onChange={(e) => setBusinessName(e.target.value)}
-        placeholder="Business name"
+        placeholder={uk ? 'Назва бізнесу' : 'Название бизнеса'}
         required
         maxLength={80}
         className="w-full rounded-2xl border border-[var(--tg-border)] px-4 py-3 text-[14px] outline-none focus:border-[var(--tg-lime)]"
@@ -115,14 +116,14 @@ export function BusinessEditor({
         <input
           value={city}
           onChange={(e) => setCity(e.target.value)}
-          placeholder="City"
+          placeholder={uk ? 'Місто' : 'Город'}
           required
           className="rounded-2xl border border-[var(--tg-border)] px-4 py-3 text-[14px]"
         />
         <input
           value={address}
           onChange={(e) => setAddress(e.target.value)}
-          placeholder="Address"
+          placeholder={uk ? 'Адреса' : 'Адрес'}
           className="rounded-2xl border border-[var(--tg-border)] px-4 py-3 text-[14px]"
         />
       </div>
@@ -131,9 +132,9 @@ export function BusinessEditor({
         onChange={(e) => setServiceArea(e.target.value)}
         className="w-full rounded-2xl border border-[var(--tg-border)] px-4 py-3 text-[14px]"
       >
-        <option value="city_only">city_only</option>
-        <option value="city_radius">city_radius</option>
-        <option value="all_germany">all_germany</option>
+        <option value="city_only">{uk ? 'Лише місто' : 'Только город'}</option>
+        <option value="city_radius">{uk ? 'Місто + околиці' : 'Город + окрестности'}</option>
+        <option value="all_germany">{uk ? 'Вся Німеччина' : 'Вся Германия'}</option>
       </select>
       <div className="grid gap-3 sm:grid-cols-2">
         <input
@@ -145,7 +146,7 @@ export function BusinessEditor({
         <input
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
-          placeholder="Phone"
+          placeholder={uk ? 'Телефон' : 'Телефон'}
           className="rounded-2xl border border-[var(--tg-border)] px-4 py-3 text-[14px]"
         />
         <input
@@ -157,7 +158,7 @@ export function BusinessEditor({
         <input
           value={website}
           onChange={(e) => setWebsite(e.target.value)}
-          placeholder="Website"
+          placeholder={uk ? 'Сайт' : 'Сайт'}
           className="rounded-2xl border border-[var(--tg-border)] px-4 py-3 text-[14px]"
         />
       </div>
@@ -167,7 +168,7 @@ export function BusinessEditor({
         disabled={loading}
         className="w-full rounded-full bg-[var(--tg-lime)] px-5 py-3.5 text-[14px] font-semibold text-[var(--tg-ink)] disabled:opacity-60"
       >
-        {t.save}
+        {loading ? (uk ? 'Зберігаємо…' : 'Сохраняем…') : t.save}
       </button>
     </form>
   );

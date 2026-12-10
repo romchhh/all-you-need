@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { MapPin } from 'lucide-react';
 import { ListingAutoCover } from '@/components/ListingAutoCover';
+import { useLang } from '@/components/LocaleProvider';
 import type { WebListingCard } from '@/lib/home';
-import { langFromPathname, withLang } from '@/lib/locale-path';
+import { withLang } from '@/lib/locale-path';
 
 export function ListingOverlayCard({
   card,
@@ -15,8 +15,7 @@ export function ListingOverlayCard({
   card: WebListingCard;
   className?: string;
 }) {
-  const pathname = usePathname();
-  const lang = langFromPathname(pathname) || 'ru';
+  const lang = useLang();
   const href = withLang(card.href, lang);
   const [imageError, setImageError] = useState(false);
   const showPhoto = Boolean(card.imageUrl) && !imageError;

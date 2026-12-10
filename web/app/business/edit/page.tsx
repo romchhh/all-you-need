@@ -15,7 +15,11 @@ export default async function BusinessEditPage({ searchParams }: PageProps) {
   const lang: Lang = await getRequestLang(sp?.lang);
   const t = getLocale(lang);
   const userId = await requireSessionUserId();
-  if (userId == null) redirect(`${withLang('/login', lang)}?callbackUrl=/business/edit`);
+  if (userId == null) {
+    redirect(
+      `${withLang('/login', lang)}?callbackUrl=${encodeURIComponent(withLang('/business/edit', lang))}`,
+    );
+  }
 
   const profile = await prisma.businessProfile.findUnique({ where: { userId } });
 

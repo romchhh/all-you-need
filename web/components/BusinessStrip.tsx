@@ -1,11 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { MapPin, Star } from 'lucide-react';
 import { HorizontalScroller } from '@/components/HorizontalScroller';
+import { useLang } from '@/components/LocaleProvider';
 import type { WebBusinessCard } from '@/lib/home';
-import { langFromPathname, withLang } from '@/lib/locale-path';
+import { withLang } from '@/lib/locale-path';
 import { businessHref } from '@/lib/urls';
 
 export function BusinessStrip({
@@ -15,8 +15,7 @@ export function BusinessStrip({
   cards: WebBusinessCard[];
   reviewsWord: string;
 }) {
-  const pathname = usePathname();
-  const lang = langFromPathname(pathname) || 'ru';
+  const lang = useLang();
 
   if (cards.length === 0) return null;
 

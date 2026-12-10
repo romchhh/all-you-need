@@ -1,52 +1,54 @@
 'use client';
 
 import { Suspense } from 'react';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
+import { LocaleProvider } from '@/components/LocaleProvider';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { ALL_GERMANY_CITY_ID, resolveHeaderCity } from '@/lib/cities';
 import { getLocale, type Lang } from '@/lib/i18n';
-import { langFromPathname } from '@/lib/locale-path';
 
 type Props = {
   children: React.ReactNode;
+  lang: Lang;
   signedIn: boolean;
   email?: string | null;
 };
 
-function SiteChromeInner({ children, signedIn, email }: Props) {
-  const pathname = usePathname();
+function SiteChromeInner({ children, lang, signedIn, email }: Props) {
   const searchParams = useSearchParams();
-  const lang: Lang = langFromPathname(pathname) || 'ru';
   const city = resolveHeaderCity(searchParams.get('city'));
   const t = getLocale(lang);
 
   return (
-    <div className="flex min-h-screen flex-col bg-white">
-      <SiteHeader
-        lang={lang}
-        city={city}
-        t={t}
-        signedIn={signedIn}
-        email={email}
-      />
-      <main className="flex-1">{children}</main>
-      <SiteFooter lang={lang} t={t} />
-    </div>
+    <LocaleProvider lang={lang}>
+      <div className="flex min-h-screen flex-col bg-white">
+        <SiteHeader
+          lang={lang}
+          city={city}
+          t={t}
+          signedIn={signedIn}
+          email={email}
+        />
+        <main className="flex-1">{children}</main>
+        <SiteFooter lang={lang} t={t} />
+      </div>
+    </LocaleProvider>
   );
 }
 
-function SiteChromeFallback({ children, signedIn, email }: Props) {
-  const lang: Lang = 'ru';
+function SiteChromeFallback({ children, lang, signedIn, email }: Props) {
   const city = ALL_GERMANY_CITY_ID;
   const t = getLocale(lang);
 
   return (
-    <div className="flex min-h-screen flex-col bg-white">
-      <SiteHeader lang={lang} city={city} t={t} signedIn={signedIn} email={email} />
-      <main className="flex-1">{children}</main>
-      <SiteFooter lang={lang} t={t} />
-    </div>
+    <LocaleProvider lang={lang}>
+      <div className="flex min-h-screen flex-col bg-white">
+        <SiteHeader lang={lang} city={city} t={t} signedIn={signedIn} email={email} />
+        <main className="flex-1">{children}</main>
+        <SiteFooter lang={lang} t={t} />
+      </div>
+    </LocaleProvider>
   );
 }
 

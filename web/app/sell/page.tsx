@@ -7,23 +7,33 @@ import { pageMetadata } from '@/lib/seo';
 import { getRequestLang } from '@/lib/request-lang';
 import { withLang } from '@/lib/locale-path';
 
-export const metadata: Metadata = pageMetadata({
-  title: 'Разместить объявление',
-  description: 'Создание объявления на TradeGround',
-  path: '/sell',
-  noIndex: true,
-});
-
 type PageProps = {
   searchParams?: Promise<{ lang?: string; city?: string }> | { lang?: string; city?: string };
 };
+
+export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
+  const sp = searchParams instanceof Promise ? await searchParams : searchParams;
+  const lang: Lang = await getRequestLang(sp?.lang);
+  return pageMetadata({
+    title: lang === 'uk' ? 'Розмістити оголошення' : 'Разместить объявление',
+    description:
+      lang === 'uk' ? 'Створення оголошення на TradeGround' : 'Создание объявления на TradeGround',
+    path: '/sell',
+    noIndex: true,
+    lang,
+  });
+}
 
 export default async function SellPage({ searchParams }: PageProps) {
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
   const lang: Lang = await getRequestLang(sp?.lang);
   const t = getLocale(lang);
   const userId = await requireSessionUserId();
-  if (userId == null) redirect(`${withLang('/login', lang)}?callbackUrl=/sell`);
+  if (userId == null) {
+    redirect(
+      `${withLang('/login', lang)}?callbackUrl=${encodeURIComponent(withLang('/sell', lang))}`,
+    );
+  }
 
   return (
     <div className="tg-container py-8 sm:py-10">

@@ -8,22 +8,34 @@ import type { Lang } from '@/lib/i18n';
 import { getRequestLang } from '@/lib/request-lang';
 import { withLang } from '@/lib/locale-path';
 
-export const metadata: Metadata = pageMetadata({
-  title: 'Редактировать профиль',
-  description: 'Редактирование профиля TradeGround',
-  path: '/profile/edit',
-  noIndex: true,
-});
-
 type PageProps = {
   searchParams?: Promise<{ lang?: string }> | { lang?: string };
 };
+
+export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
+  const sp = searchParams instanceof Promise ? await searchParams : searchParams;
+  const lang: Lang = await getRequestLang(sp?.lang);
+  return pageMetadata({
+    title: lang === 'uk' ? 'Редагувати профіль' : 'Редактировать профиль',
+    description:
+      lang === 'uk'
+        ? 'Редагування профілю TradeGround'
+        : 'Редактирование профиля TradeGround',
+    path: '/profile/edit',
+    noIndex: true,
+    lang,
+  });
+}
 
 export default async function EditProfilePage({ searchParams }: PageProps) {
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
   const lang: Lang = await getRequestLang(sp?.lang);
   const user = await getSessionUser();
-  if (!user) redirect(`${withLang('/login', lang)}?callbackUrl=/profile/edit`);
+  if (!user) {
+    redirect(
+      `${withLang('/login', lang)}?callbackUrl=${encodeURIComponent(withLang('/profile/edit', lang))}`,
+    );
+  }
 
   return (
     <div className="tg-container py-6 sm:py-10">

@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { Clock3, Heart, MapPin } from 'lucide-react';
 import { ListingAutoCover } from '@/components/ListingAutoCover';
+import { useLang } from '@/components/LocaleProvider';
 import type { WebListingCard } from '@/lib/home';
-import { langFromPathname, withLang } from '@/lib/locale-path';
+import { withLang } from '@/lib/locale-path';
 
 type Props = {
   card: WebListingCard;
@@ -17,8 +18,7 @@ type Props = {
 /** One card: photo + text flush; text panel has rounded top corners over the image. */
 export function ProductCard({ card, className = '', initialFavorited }: Props) {
   const router = useRouter();
-  const pathname = usePathname();
-  const lang = langFromPathname(pathname) || 'ru';
+  const lang = useLang();
   const href = withLang(card.href, lang);
   const [favorited, setFavorited] = useState(!!(initialFavorited ?? card.favorited));
   const [busy, setBusy] = useState(false);

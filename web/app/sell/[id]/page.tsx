@@ -18,7 +18,11 @@ export default async function EditSellPage({ params, searchParams }: PageProps) 
   const lang: Lang = await getRequestLang(sp?.lang);
   const t = getLocale(lang);
   const userId = await requireSessionUserId();
-  if (userId == null) redirect(`${withLang('/login', lang)}?callbackUrl=/sell/${p?.id}`);
+  if (userId == null) {
+    redirect(
+      `${withLang('/login', lang)}?callbackUrl=${encodeURIComponent(withLang(`/sell/${p?.id}`, lang))}`,
+    );
+  }
 
   const listingId = Number(p?.id);
   const listing = await prisma.listing.findFirst({

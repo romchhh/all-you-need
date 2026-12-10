@@ -10,23 +10,33 @@ import { pageMetadata } from '@/lib/seo';
 import { getRequestLang } from '@/lib/request-lang';
 import { withLang } from '@/lib/locale-path';
 
-export const metadata: Metadata = pageMetadata({
-  title: 'Избранное',
-  description: 'Избранные объявления TradeGround',
-  path: '/favorites',
-  noIndex: true,
-});
-
 type PageProps = {
   searchParams?: Promise<{ lang?: string; city?: string }> | { lang?: string; city?: string };
 };
+
+export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
+  const sp = searchParams instanceof Promise ? await searchParams : searchParams;
+  const lang: Lang = await getRequestLang(sp?.lang);
+  return pageMetadata({
+    title: lang === 'uk' ? 'Обране' : 'Избранное',
+    description:
+      lang === 'uk' ? 'Обрані оголошення TradeGround' : 'Избранные объявления TradeGround',
+    path: '/favorites',
+    noIndex: true,
+    lang,
+  });
+}
 
 export default async function FavoritesPage({ searchParams }: PageProps) {
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
   const lang: Lang = await getRequestLang(sp?.lang);
   const t = getLocale(lang);
   const userId = await requireSessionUserId();
-  if (userId == null) redirect(`${withLang('/login', lang)}?callbackUrl=/favorites`);
+  if (userId == null) {
+    redirect(
+      `${withLang('/login', lang)}?callbackUrl=${encodeURIComponent(withLang('/favorites', lang))}`,
+    );
+  }
 
   const cards = await listFavoriteCards(userId, lang);
 

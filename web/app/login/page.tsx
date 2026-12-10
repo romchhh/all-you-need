@@ -12,12 +12,18 @@ type PageProps = {
     | { lang?: string; callbackUrl?: string };
 };
 
-export const metadata: Metadata = pageMetadata({
-  title: 'Вход',
-  description: 'Войдите в TradeGround через Google или email.',
-  path: '/login',
-  noIndex: true,
-});
+export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
+  const sp = searchParams instanceof Promise ? await searchParams : searchParams;
+  const lang: Lang = await getRequestLang(sp?.lang);
+  const t = getLocale(lang);
+  return pageMetadata({
+    title: t.loginTitle,
+    description: t.loginHint,
+    path: '/login',
+    noIndex: true,
+    lang,
+  });
+}
 
 export default async function LoginPage({ searchParams }: PageProps) {
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
