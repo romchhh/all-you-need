@@ -99,7 +99,6 @@ export async function GET(request: NextRequest) {
     const createdAtRaw = userData.createdAt as unknown;
     const createdAtIso =
       createdAtRaw instanceof Date ? createdAtRaw.toISOString() : String(createdAtRaw);
-    const listingStats = await getUserListingStatsForUserId(userId, createdAtIso);
 
     // Отримуємо оголошення користувача
     // Для чужого профілю показуємо тільки активні оголошення
@@ -109,6 +108,12 @@ export async function GET(request: NextRequest) {
       profileTypeParam === 'business' || profileTypeParam === 'personal'
         ? profileTypeParam
         : 'personal';
+
+    const listingStats = await getUserListingStatsForUserId(
+      userId,
+      createdAtIso,
+      profileTypeFilter
+    );
 
     let whereClause = "WHERE l.userId = ?";
     const queryParams: any[] = [userId];

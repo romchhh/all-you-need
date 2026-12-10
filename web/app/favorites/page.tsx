@@ -1,0 +1,69 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { ListingCard } from '@/components/ListingCard';
+import { EmptyState } from '@/components/EmptyState';
+import { requireSessionUserId } from '@/lib/session-user';
+import { listFavoriteCards } from '@/lib/favorites';
+import { getLocale, type Lang } from '@/lib/i18n';
+import { pageMetadata } from '@/lib/seo';
+
+export const metadata: Metadata = pageMetadata({
+  title: 'Избранное',
+  description: 'Избранные объявления TradeGround',
+  path: '/favorites',
+  noIndex: true,
+});
+
+type PageProps = {
+  searchParams?: Promise<{ lang?: string; city?: string }> | { lang?: string; city?: string };
+};
+
+export default async function FavoritesPage({ searchParams }: PageProps) {
+  const sp = searchParams instanceof Promise ? await searchParams : searchParams;
+  const lang: Lang = sp?.lang === 'uk' ? 'uk' : 'ru';
+  const t = getLocale(lang);
+  const userId = await requireSessionUserId();
+  if (userId == null) redirect(`/login?lang=${lang}&callbackUrl=/favorites`);
+
+  const cards = await listFavoriteCards(userId, lang);
+
+  return (
+    <div className="tg-container py-8 sm:py-10">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-[28px] font-bold tracking-tight text-[var(--tg-ink)] sm:text-[32px]">
+            {t.favorites}
+          </h1>
+          <p className="mt-2 text-[14px] text-[var(--tg-muted)]">
+            {lang === 'uk' ? `${cards.length} оголошень` : `${cards.length} объявлений`}
+          </p>
+        </div>
+        <Link href={`/?lang=${lang}`} className="text-[13px] text-[var(--tg-muted)] hover:text-[var(--tg-ink)]">
+          {lang === 'uk' ? 'На головну' : 'На главную'}
+        </Link>
+      </div>
+
+      {cards.length === 0 ? (
+        <div className="mt-10">
+          <EmptyState
+            title={t.noListings}
+            hint={
+              lang === 'uk'
+                ? 'Додавайте оголошення в обране сердечком на картці.'
+                : 'Добавляйте объявления в избранное сердечком на карточке.'
+            }
+            href={`/?lang=${lang}`}
+            cta={lang === 'uk' ? 'Дивитись оголошення' : 'Смотреть объявления'}
+          />
+        </div>
+      ) : (
+        <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+          {cards.map((card) => (
+            <ListingCard key={card.id} card={card} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -39,14 +39,59 @@ const SERVICE_CATEGORY_IDS = new Set([
   'beauty_health',
 ]);
 
+/** Ключові слова в назві групи → категорія маркетплейсу (більшість parser-груп без categorySlug). */
+const CATEGORY_TITLE_HINTS: Record<string, RegExp> = {
+  auto: /\b(auto|car|cars|fahrzeug|авто|машин|motorrad|garage)\b/i,
+  electronics: /\b(electro|elektronik|technik|iphone|phone|gadget|електрон|техника)\b/i,
+  fashion: /\b(fashion|одежд|одежа|clothes|second\s*hand|barahlo|барахл)\b/i,
+  home_garden: /\b(home|haus|garden|сад|мебел|möbel)\b/i,
+  beauty_wellness: /\b(beauty|salon|hair|маникюр|красот|beauty)\b/i,
+  beauty_services: /\b(beauty|salon|hair|маникюр|красот)\b/i,
+  pets: /\b(pet|tier|собак|кот|cat|dog|животн)\b/i,
+  kids: /\b(kind|kids|детск|baby|mam[ay])\b/i,
+  sports: /\b(sport|fitness|велосипед|bike)\b/i,
+};
+
+/** Наскільки група пасує до категорії (0 = ні). */
+export function shareChatCategoryAffinity(
+  title: string,
+  subtitle: string | null | undefined,
+  categorySlug: string | null | undefined,
+  catWant: string | null
+): number {
+  if (!catWant || catWant === 'all') return 0;
+  if (categorySlug && categorySlug === catWant) return 100;
+
+  const text = `${title} ${subtitle || ''}`;
+  const direct = CATEGORY_TITLE_HINTS[catWant];
+  if (direct?.test(text)) return 85;
+
+  // Підкатегорії авто
+  if (
+    (catWant === 'cars' ||
+      catWant === 'transportation' ||
+      catWant === 'auto_services' ||
+      catWant === 'motorbike') &&
+    CATEGORY_TITLE_HINTS.auto.test(text)
+  ) {
+    return 85;
+  }
+  return 0;
+}
+
 /** Чи група відповідає фільтру категорії маркетплейсу. */
 export function shareChatMatchesCategory(
   categorySlug: string | null | undefined,
   kind: 'goods' | 'services' | null | undefined,
-  catWant: string | null
+  catWant: string | null,
+  title?: string,
+  subtitle?: string | null
 ): boolean {
   if (!catWant || catWant === 'all') return true;
   if (categorySlug && categorySlug === catWant) return true;
+  if (title && shareChatCategoryAffinity(title, subtitle, categorySlug, catWant) > 0) {
+    return true;
+  }
 
   const slug = (categorySlug || '').toLowerCase();
   const isServiceGroup =
@@ -99,19 +144,30 @@ export function listParserShareGroupsForListing(params: {
   for (const g of PARSER_GROUPS) {
     const cityFold = foldCityKey(g.city);
 
-    if (!shareChatMatchesCategory(g.categorySlug, g.kind, catWant)) {
+    if (!shareChatMatchesCategory(g.categorySlug, g.kind, catWant, g.title, g.notes)) {
       continue;
     }
+
+    const categoryAffinity = shareChatCategoryAffinity(
+      g.title,
+      g.notes,
+      g.categorySlug,
+      catWant || params.listingCategory || null
+    );
 
     let relevance = g.kind === 'goods' ? 20 : 10;
     if (preferServices && g.kind === 'services') relevance += 15;
     if (!preferServices && g.kind === 'goods') relevance += 15;
+    // Категорія важливіша за місто — авто-групи не мають тонути під secondhand того ж міста
+    relevance += categoryAffinity * 3;
 
     if (cityWant) {
       if (cityFold === cityWant) {
         relevance += 120;
       } else if (g.city === 'Germany' || g.city === 'Deutschland') {
         relevance += 40;
+      } else if (categoryAffinity > 0) {
+        relevance += 25;
       } else {
         continue;
       }

@@ -40,11 +40,22 @@ function readStatNumber(row: Record<string, unknown> | undefined, key: string): 
   return Number.isFinite(n) ? n : 0;
 }
 
-/** Та сама агрегація, що GET /api/user/stats. */
+/**
+ * Агрегація для особистого кабінету / GET /api/user/stats.
+ * За замовчуванням лише personal — інакше в «Личный» потрапляють business-оголошення.
+ */
 export async function getUserListingStatsForUserId(
   userId: number,
-  createdAt: string
+  createdAt: string,
+  profileType: 'personal' | 'business' | 'all' = 'personal'
 ): Promise<UserListingStatsPayload> {
+  const params: Array<number | string> = [userId];
+  let profileFilter = '';
+  if (profileType !== 'all') {
+    profileFilter = ` AND COALESCE(profileType, 'personal') = ?`;
+    params.push(profileType === 'business' ? 'business' : 'personal');
+  }
+
   const stats = (await prisma.$queryRawUnsafe(
     `SELECT 
         COUNT(*) as totalListings,
@@ -52,8 +63,8 @@ export async function getUserListingStatsForUserId(
         COALESCE(SUM(CASE WHEN status = 'sold' THEN 1 ELSE 0 END), 0) as soldListings,
         COALESCE(SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END), 0) as activeListings
       FROM Listing
-      WHERE userId = ?`,
-    userId
+      WHERE userId = ?${profileFilter}`,
+    ...params
   )) as Array<Record<string, unknown>>;
 
   const stat = stats[0];

@@ -4,6 +4,7 @@ import { ensureShareChatTables } from '@/lib/share/shareChatTables';
 import { normalizePgBoolean, rawRowGet, sqlBooleanIsTrue } from '@/lib/dbSql';
 import {
   listParserShareGroupsForListing,
+  shareChatCategoryAffinity,
   shareChatMatchesCategory,
   stableParserChatId,
 } from '@/lib/share/parserShareGroups';
@@ -168,9 +169,24 @@ export async function listShareChatsForListing(params: {
     const language = rowStr(row, 'language') || 'ru';
     const inviteLink = rowStr(row, 'inviteLink');
 
+    const title = rowStr(row, 'title') || '';
+    const subtitle = rowStr(row, 'subtitle');
     if (langWant && language !== langWant) continue;
-    if (!shareChatMatchesCategory(categorySlug, null, catWant)) continue;
-    if (cityWant && cityKey && foldCityKey(cityKey) !== cityWant) {
+    if (!shareChatMatchesCategory(categorySlug, null, catWant, title, subtitle)) continue;
+
+    const categoryAffinity = shareChatCategoryAffinity(
+      title,
+      subtitle,
+      categorySlug,
+      catWant || params.listingCategory || null
+    );
+
+    if (
+      cityWant &&
+      cityKey &&
+      foldCityKey(cityKey) !== cityWant &&
+      categoryAffinity <= 0
+    ) {
       continue;
     }
     if (inviteLink && seenLinks.has(inviteLink.toLowerCase())) continue;
@@ -179,9 +195,7 @@ export async function listShareChatsForListing(params: {
     if (cityKey && params.listingCityFold && foldCityKey(cityKey) === foldCityKey(params.listingCityFold)) {
       relevance += 100;
     }
-    if (categorySlug && params.listingCategory && categorySlug === params.listingCategory) {
-      relevance += 50;
-    }
+    relevance += categoryAffinity * 3;
     if (!cityKey) relevance += 10;
 
     const username = extractPublicTelegramUsername(inviteLink);

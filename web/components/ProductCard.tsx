@@ -1,0 +1,110 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Clock3, Heart, MapPin } from 'lucide-react';
+import type { WebListingCard } from '@/lib/home';
+
+type Props = {
+  card: WebListingCard;
+  className?: string;
+  initialFavorited?: boolean;
+};
+
+/** One card: photo + text flush; text panel has rounded top corners over the image. */
+export function ProductCard({ card, className = '', initialFavorited }: Props) {
+  const router = useRouter();
+  const [favorited, setFavorited] = useState(!!(initialFavorited ?? card.favorited));
+  const [busy, setBusy] = useState(false);
+
+  async function onFavorite(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (busy) return;
+    setBusy(true);
+    const prev = favorited;
+    setFavorited(!prev);
+    try {
+      const res = await fetch('/api/favorites', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ listingId: card.id }),
+      });
+      if (res.status === 401) {
+        setFavorited(prev);
+        router.push(`/login?callbackUrl=${encodeURIComponent(card.href)}`);
+        return;
+      }
+      const data = await res.json();
+      if (!res.ok) {
+        setFavorited(prev);
+        return;
+      }
+      setFavorited(!!data.favorited);
+      router.refresh();
+    } catch {
+      setFavorited(prev);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Link
+      href={card.href}
+      className={`group flex w-full min-w-0 flex-col overflow-hidden rounded-[18px] border border-[#E5E5E5] bg-white sm:rounded-[24px] ${className}`}
+    >
+      <div className="relative aspect-square w-full bg-[#F2F2F2]">
+        {card.imageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={card.imageUrl}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover"
+            loading="lazy"
+          />
+        ) : null}
+        <button
+          type="button"
+          onClick={onFavorite}
+          disabled={busy}
+          className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-[#E5E5E5] bg-white text-black shadow-sm disabled:opacity-60 sm:right-3 sm:top-3 sm:h-9 sm:w-9"
+          aria-label="Favorite"
+        >
+          <Heart
+            size={14}
+            strokeWidth={1.75}
+            className={favorited ? 'fill-red-500 text-red-500' : ''}
+          />
+        </button>
+        {card.status && card.status !== 'active' && card.status !== 'approved' ? (
+          <span className="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-white sm:left-3 sm:top-3">
+            {card.status}
+          </span>
+        ) : null}
+      </div>
+
+      <div className="relative z-[1] -mt-3 rounded-t-[16px] border border-[#E5E5E5] bg-white px-2.5 py-2.5 sm:-mt-4 sm:rounded-t-[20px] sm:px-4 sm:py-3.5">
+        <p className="text-[14px] font-bold leading-none tracking-tight text-black sm:text-[17px]">
+          {card.priceLabel}
+        </p>
+        <p className="mt-1.5 truncate text-[12px] font-semibold leading-snug text-black sm:mt-2 sm:text-[14px]">
+          {card.title}
+        </p>
+        <div className="mt-2 flex min-w-0 items-center gap-2 text-[10px] leading-none text-[#8A8A8A] sm:mt-2.5 sm:gap-3 sm:text-[12px]">
+          <span className="inline-flex min-w-0 max-w-[48%] items-center gap-0.5 sm:gap-1">
+            <MapPin size={11} strokeWidth={1.7} className="shrink-0 sm:h-[13px] sm:w-[13px]" aria-hidden />
+            <span className="truncate">{card.city}</span>
+          </span>
+          {card.timeAgo ? (
+            <span className="inline-flex min-w-0 flex-1 items-center gap-0.5 sm:gap-1">
+              <Clock3 size={11} strokeWidth={1.7} className="shrink-0 sm:h-[13px] sm:w-[13px]" aria-hidden />
+              <span className="truncate">{card.timeAgo}</span>
+            </span>
+          ) : null}
+        </div>
+      </div>
+    </Link>
+  );
+}

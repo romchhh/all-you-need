@@ -1,0 +1,14 @@
+node_modules
+.next
+.git
+.gitignore
+*.md
+.env*
+!.env.example
+**/*.tsbuildinfo
+coverage
+.DS_Store
+public/uploads/listings/**
+!public/uploads/listings/.gitkeep
+public/uploads/avatars/**
+!public/uploads/avatars/.gitkeep

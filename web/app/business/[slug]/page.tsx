@@ -1,0 +1,189 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { Globe, Instagram, MapPin, Phone, Star } from 'lucide-react';
+import { getLocale, type Lang } from '@/lib/i18n';
+import { getBusinessById } from '@/lib/home';
+import { pageMetadata } from '@/lib/seo';
+import { parseBusinessParam } from '@/lib/urls';
+
+type PageProps = {
+  params?: Promise<{ slug: string }> | { slug: string };
+  searchParams?: Promise<{ lang?: string; city?: string }> | { lang?: string; city?: string };
+};
+
+export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
+  const p = params instanceof Promise ? await params : params;
+  const sp = searchParams instanceof Promise ? await searchParams : searchParams;
+  const lang: Lang = sp?.lang === 'uk' ? 'uk' : 'ru';
+  const id = parseBusinessParam(p?.slug || '');
+  if (!id) {
+    return pageMetadata({
+      title: 'Business',
+      description: 'TradeGround business profile',
+      path: '/businesses',
+      lang,
+    });
+  }
+  const business = await getBusinessById(id, lang);
+  if (!business) {
+    return pageMetadata({
+      title: 'Business',
+      description: 'TradeGround business profile',
+      path: '/businesses',
+      lang,
+    });
+  }
+  return pageMetadata({
+    title: business.name,
+    description: business.description || business.fullDescription.slice(0, 160),
+    path: `/business/${p?.slug}`,
+    lang,
+  });
+}
+
+export default async function BusinessPage({ params, searchParams }: PageProps) {
+  const p = params instanceof Promise ? await params : params;
+  const sp = searchParams instanceof Promise ? await searchParams : searchParams;
+  const lang: Lang = sp?.lang === 'uk' ? 'uk' : 'ru';
+  const t = getLocale(lang);
+  const id = parseBusinessParam(p?.slug || '');
+  if (!id) notFound();
+
+  const business = await getBusinessById(id, lang);
+  if (!business) notFound();
+
+  const telegramHref = business.telegram
+    ? business.telegram.startsWith('http')
+      ? business.telegram
+      : `https://t.me/${business.telegram.replace(/^@/, '')}`
+    : null;
+  const instagramHref = business.instagram
+    ? business.instagram.startsWith('http')
+      ? business.instagram
+      : `https://instagram.com/${business.instagram.replace(/^@/, '')}`
+    : null;
+  const websiteHref = business.website
+    ? business.website.startsWith('http')
+      ? business.website
+      : `https://${business.website}`
+    : null;
+
+  return (
+    <article className="tg-container py-8 sm:py-12">
+      <p className="text-[13px] text-[var(--tg-muted)]">
+        <Link href={`/businesses?lang=${lang}`} className="hover:text-[var(--tg-ink)]">
+          {t.allBusinesses}
+        </Link>
+        <span className="mx-2">/</span>
+        <span className="text-[var(--tg-ink)]">{business.name}</span>
+      </p>
+
+      <div className="mt-5 overflow-hidden rounded-[24px]">
+        {business.coverUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={business.coverUrl}
+            alt=""
+            className="h-[200px] w-full object-cover sm:h-[280px]"
+          />
+        ) : (
+          <div className="h-[200px] w-full bg-gradient-to-br from-[var(--tg-olive)] to-[var(--tg-lime)] sm:h-[280px]" />
+        )}
+      </div>
+
+      <div className="relative -mt-8 flex items-end gap-4 px-1 sm:-mt-10">
+        <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--tg-header)] text-[16px] font-semibold text-[var(--tg-lime)] ring-[4px] ring-white sm:h-20 sm:w-20 sm:text-[18px]">
+          {business.initials}
+        </span>
+        <div className="pb-1">
+          <h1 className="text-[24px] font-bold tracking-tight text-[var(--tg-ink)] sm:text-[32px]">
+            {business.name}
+          </h1>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[var(--tg-muted)]">
+            <span className="inline-flex items-center gap-1">
+              <MapPin size={14} aria-hidden />
+              {business.city}
+            </span>
+            <span className="inline-flex items-center gap-1 text-[var(--tg-ink)]">
+              <Star size={14} className="fill-[var(--tg-star)] text-[var(--tg-star)]" aria-hidden />
+              <span className="font-medium">{business.rating.toFixed(1)}</span>
+              <span className="text-[var(--tg-muted)]">
+                ({business.reviewsCount} {t.reviews})
+              </span>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-8 grid gap-8 lg:grid-cols-[1.4fr_0.8fr]">
+        <section>
+          <h2 className="text-[16px] font-semibold text-[var(--tg-ink)]">{t.description}</h2>
+          <p className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed text-[#4b5563]">
+            {business.fullDescription || '—'}
+          </p>
+        </section>
+
+        <aside className="h-fit rounded-[20px] border border-[var(--tg-border)] bg-white p-5">
+          <h2 className="text-[14px] font-semibold uppercase tracking-[0.06em] text-[var(--tg-muted)]">
+            {lang === 'uk' ? 'Контакти' : 'Контакты'}
+          </h2>
+          <ul className="mt-4 space-y-3 text-[14px] text-[var(--tg-ink)]">
+            {business.address ? (
+              <li className="flex gap-2">
+                <MapPin size={16} className="mt-0.5 shrink-0 text-[var(--tg-muted)]" aria-hidden />
+                <span>{business.address}</span>
+              </li>
+            ) : null}
+            {business.phone ? (
+              <li>
+                <a href={`tel:${business.phone}`} className="inline-flex items-center gap-2 hover:underline">
+                  <Phone size={16} className="text-[var(--tg-muted)]" aria-hidden />
+                  {business.phone}
+                </a>
+              </li>
+            ) : null}
+            {telegramHref ? (
+              <li>
+                <a href={telegramHref} target="_blank" rel="noreferrer" className="hover:underline">
+                  Telegram
+                </a>
+              </li>
+            ) : null}
+            {instagramHref ? (
+              <li>
+                <a
+                  href={instagramHref}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-2 hover:underline"
+                >
+                  <Instagram size={16} className="text-[var(--tg-muted)]" aria-hidden />
+                  Instagram
+                </a>
+              </li>
+            ) : null}
+            {websiteHref ? (
+              <li>
+                <a
+                  href={websiteHref}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-2 hover:underline"
+                >
+                  <Globe size={16} className="text-[var(--tg-muted)]" aria-hidden />
+                  Website
+                </a>
+              </li>
+            ) : null}
+            {business.workingHours ? (
+              <li className="text-[var(--tg-muted)]">
+                {lang === 'uk' ? 'Години роботи' : 'Часы работы'}: {business.workingHours}
+              </li>
+            ) : null}
+          </ul>
+        </aside>
+      </div>
+    </article>
+  );
+}

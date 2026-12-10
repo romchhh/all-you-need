@@ -1,0 +1,60 @@
+import { redirect } from 'next/navigation';
+import { ListingEditor } from '@/components/ListingEditor';
+import { requireSessionUserId } from '@/lib/session-user';
+import { prisma } from '@/lib/prisma';
+import { parseImageList, toPublicUrl } from '@/lib/media';
+import { getLocale, type Lang } from '@/lib/i18n';
+
+type PageProps = {
+  params?: Promise<{ id: string }> | { id: string };
+  searchParams?: Promise<{ lang?: string; city?: string }> | { lang?: string; city?: string };
+};
+
+export default async function EditSellPage({ params, searchParams }: PageProps) {
+  const p = params instanceof Promise ? await params : params;
+  const sp = searchParams instanceof Promise ? await searchParams : searchParams;
+  const lang: Lang = sp?.lang === 'uk' ? 'uk' : 'ru';
+  const t = getLocale(lang);
+  const userId = await requireSessionUserId();
+  if (userId == null) redirect(`/login?lang=${lang}&callbackUrl=/sell/${p?.id}`);
+
+  const listingId = Number(p?.id);
+  const listing = await prisma.listing.findFirst({
+    where: { id: listingId, userId },
+  });
+  if (!listing) redirect(`/profile?lang=${lang}`);
+
+  const images = Array.from(
+    new Set(
+      [...parseImageList(listing.optimizedImages), ...parseImageList(listing.images)]
+        .map((p) => toPublicUrl(p))
+        .filter((u): u is string => !!u),
+    ),
+  );
+
+  return (
+    <div className="tg-container py-8 sm:py-10">
+      <ListingEditor
+        t={t}
+        lang={lang}
+        ownerKey={`user:${userId}`}
+        initial={{
+          id: listing.id,
+          title: listing.title,
+          description: listing.description,
+          price: listing.price,
+          currency: listing.currency || 'EUR',
+          isFree: listing.isFree,
+          category: listing.category,
+          subcategory: listing.subcategory,
+          location: listing.location,
+          condition: listing.condition || 'good',
+          autoRenew: listing.autoRenew,
+          profileType: listing.profileType,
+          images,
+          status: listing.status,
+        }}
+      />
+    </div>
+  );
+}

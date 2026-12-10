@@ -1,5 +1,5 @@
 // Prisma schema для AYN Marketplace
-// Спільна база даних для бота та міні-додатку
+// Спільна БД: Telegram Mini App (app/) + Web Google (web/)
 
 generator client {
   provider      = "prisma-client-js"
@@ -11,25 +11,33 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// Користувачі
+// Користувачі (Telegram і/або Google через AuthIdentity)
 model User {
-  id                      Int      @id @default(autoincrement())
-  telegramId              BigInt   @unique
+  id                      Int       @id @default(autoincrement())
+  /** Nullable: веб-користувачі з Google не мають Telegram. */
+  telegramId              BigInt?   @unique
+  email                   String?   @unique
+  emailVerifiedAt         DateTime?
+  /** Хеш пароля для веб-логіну (email). Google-only юзери — null. */
+  passwordHash            String?
+  /** Відображуване ім’я (часто з Google). */
+  name                    String?
   username                String?
   firstName               String?
   lastName                String?
   phone                   String?
   avatar                  String?
-  balance                 Float    @default(0)
-  rating                  Float    @default(5.0)
-  reviewsCount            Int      @default(0)
-  isActive                Boolean  @default(true)
-  listingPackagesBalance  Int      @default(1) // Перше оголошення безкоштовне
-  hasUsedFreeAd           Boolean  @default(false) // Чи використав перше безкоштовне оголошення
-  agreementAccepted       Boolean  @default(false) // Згода з офертою (синхронно з ботом)
-  createdAt               DateTime @default(now())
-  updatedAt               DateTime @updatedAt
+  balance                 Float     @default(0)
+  rating                  Float     @default(5.0)
+  reviewsCount            Int       @default(0)
+  isActive                Boolean   @default(true)
+  listingPackagesBalance  Int       @default(1) // Перше оголошення безкоштовне
+  hasUsedFreeAd           Boolean   @default(false) // Чи використав перше безкоштовне оголошення
+  agreementAccepted       Boolean   @default(false) // Згода з офертою (синхронно з ботом)
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
 
+  authIdentities          AuthIdentity[]
   listings                Listing[]
   telegramListings        TelegramListing[]
   favorites               Favorite[]
@@ -47,7 +55,41 @@ model User {
   businessFollows         BusinessFollow[]
 
   @@index([telegramId])
+  @@index([email])
   @@index([isActive])
+}
+
+/**
+ * Зовнішні логіни: telegram | google.
+ * Один User може мати кілька identity (злиття акаунтів — пізніше).
+ */
+model AuthIdentity {
+  id             Int      @id @default(autoincrement())
+  userId         Int
+  provider       String // telegram | google
+  providerUserId String // telegramId як string | Google sub
+  email          String?
+  rawProfile     String? // JSON
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerUserId])
+  @@index([userId])
+  @@index([provider])
+}
+
+/** 6-значні коди: email-verify / password-reset (веб). */
+model EmailVerificationToken {
+  id         Int      @id @default(autoincrement())
+  identifier String
+  token      String
+  expires    DateTime
+  createdAt  DateTime @default(now())
+
+  @@unique([identifier, token])
+  @@index([identifier])
 }
 
 // Оголошення

@@ -1,0 +1,43 @@
+import { auth } from '@/auth';
+import { prisma } from '@/lib/prisma';
+
+export async function requireSessionUserId(): Promise<number | null> {
+  const session = await auth();
+  const id = session?.user?.id;
+  return typeof id === 'number' ? id : null;
+}
+
+export async function getSessionUser() {
+  const userId = await requireSessionUserId();
+  if (userId == null) return null;
+  return prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      firstName: true,
+      lastName: true,
+      avatar: true,
+      phone: true,
+      username: true,
+      balance: true,
+      rating: true,
+      reviewsCount: true,
+      listingPackagesBalance: true,
+      hasUsedFreeAd: true,
+      telegramId: true,
+      emailVerifiedAt: true,
+      createdAt: true,
+      businessProfile: {
+        select: {
+          id: true,
+          businessName: true,
+          logo: true,
+          isPublished: true,
+          subscriptionStatus: true,
+        },
+      },
+    },
+  });
+}

@@ -1,0 +1,230 @@
+@import 'tailwindcss';
+
+:root {
+  /* Palette from design screenshot pixels */
+  --tg-header: #1e201d;
+  --tg-footer: #161815;
+  --tg-footer-muted: #b9b9b8;
+  --tg-footer-nav: #e7e7e7;
+  --tg-footer-line: #323431;
+  --tg-footer-qr: #1f211e;
+  --tg-footer-qr-border: #474947;
+  --tg-footer-social-border: #505250;
+  --tg-lime: #ddefbc;
+  --tg-ink: #131313;
+  --tg-olive: #313b2a;
+  --tg-muted: #6e6e73;
+  --tg-surface: #eff4e7;
+  --tg-border: #ececec;
+  --tg-white: #ffffff;
+  --tg-star: #f3ba4c;
+  --tg-search: #2e302d;
+  --tg-chip: #30312f;
+  --tg-chip-border: #484a48;
+  --tg-search-muted: #abacab;
+  --tg-search-border: #474947;
+  --tg-slider-btn: #fbfbfb;
+  --tg-lime-soft: #ddefbc;
+  --tg-lime-hover: #d4e8b0;
+  --font-sans: var(--font-montserrat), 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
+  --tg-container: 1760px;
+  --tg-gutter: 16px;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --tg-gutter: 20px;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --tg-gutter: 47px;
+  }
+}
+
+@media (min-width: 1400px) {
+  :root {
+    --tg-gutter: 57px;
+  }
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--tg-white);
+  color: var(--tg-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+img {
+  max-width: 100%;
+}
+
+.tg-container {
+  width: 100%;
+  max-width: var(--tg-container);
+  margin-inline: auto;
+  padding-inline: var(--tg-gutter);
+}
+
+.tg-btn-lime {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 9999px;
+  background: var(--tg-lime);
+  color: var(--tg-ink);
+  font-weight: 600;
+  transition: background 0.15s ease;
+}
+
+.tg-btn-lime:hover {
+  background: var(--tg-lime-hover);
+}
+
+.tg-btn-lime-soft {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 9999px;
+  background: var(--tg-lime);
+  color: var(--tg-ink);
+  font-weight: 600;
+  transition: background 0.15s ease;
+}
+
+.tg-btn-lime-soft:hover {
+  background: var(--tg-lime-hover);
+}
+
+.safe-bottom {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+a {
+  text-decoration: none;
+}
+
+button {
+  font-family: inherit;
+}
+
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes login-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.login-reveal {
+  animation: login-fade-up 0.55s ease-out both;
+}
+
+.login-reveal-delay {
+  animation: login-fade-up 0.55s ease-out both;
+  animation-delay: 0.12s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-reveal,
+  .login-reveal-delay {
+    animation: none;
+  }
+}
+
+@keyframes tg-logo-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Cold-start splash — same pattern as Mini App */
+#app-boot-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(245, 247, 242, 0.92);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  transition: opacity 0.2s ease;
+}
+
+#app-boot-splash.is-done {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.app-boot-splash-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  padding: 0 1.5rem;
+}
+
+.app-boot-splash-logo-wrap {
+  display: flex;
+  height: 9rem;
+  width: 9rem;
+  align-items: center;
+  justify-content: center;
+  animation: tg-logo-spin 1.05s linear infinite;
+  transform-origin: center center;
+}
+
+#app-boot-splash-logo {
+  height: 3rem;
+  width: auto;
+  max-width: 9.5rem;
+  object-fit: contain;
+  user-select: none;
+  pointer-events: none;
+}
+
+.app-boot-splash-text {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0.025em;
+  color: rgb(75, 85, 99);
+}
+
+.animate-tg-logo-spin {
+  animation: tg-logo-spin 1.05s linear infinite !important;
+  transform-origin: center center;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-boot-splash-logo-wrap,
+  .animate-tg-logo-spin {
+    animation: none !important;
+  }
+}

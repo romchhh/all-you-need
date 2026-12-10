@@ -406,6 +406,40 @@ export const germanCities = [
   'Uebigau-Wahrenbrück',
 ].sort((a, b) => a.localeCompare(b, 'de'));
 
+/** Великі міста — одразу у випадаючому фільтрі розсилки (порядок за розміром). */
+export const MAJOR_GERMAN_CITIES = [
+  'Berlin',
+  'Hamburg',
+  'München',
+  'Köln',
+  'Frankfurt',
+  'Stuttgart',
+  'Düsseldorf',
+  'Dortmund',
+  'Essen',
+  'Leipzig',
+  'Bremen',
+  'Dresden',
+  'Hannover',
+  'Nürnberg',
+  'Duisburg',
+  'Bochum',
+  'Wuppertal',
+  'Bielefeld',
+  'Bonn',
+  'Münster',
+  'Karlsruhe',
+  'Mannheim',
+  'Augsburg',
+  'Wiesbaden',
+  'Aachen',
+  'Kiel',
+  'Freiburg im Breisgau',
+  'Lübeck',
+  'Rostock',
+  'Mainz',
+] as const;
+
 // Функція пошуку міст (локально, для обратної совместимости)
 export function searchGermanCities(query: string, limit: number = 10): string[] {
   const normalizedQuery = query.toLowerCase().trim();

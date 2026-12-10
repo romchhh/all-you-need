@@ -78,6 +78,12 @@ app/public/listings/originals/*
 !app/public/avatars/.gitkeep
 !app/public/listings/.gitkeep
 
+# Web uploads
+web/public/uploads/listings/**
+web/public/uploads/avatars/**
+!web/public/uploads/listings/.gitkeep
+!web/public/uploads/avatars/.gitkeep
+
 # Testing
 coverage/
 .nyc_output/

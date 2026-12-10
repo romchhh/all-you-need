@@ -490,7 +490,7 @@
     "title": "Auto Club Markt",
     "city": "Germany",
     "kind": "goods",
-    "categorySlug": null,
+    "categorySlug": "auto",
     "inviteLink": "https://t.me/autoclub_markt_deutschland",
     "notes": "Авто"
   },
@@ -499,7 +499,7 @@
     "title": "Auto Basar",
     "city": "Germany",
     "kind": "goods",
-    "categorySlug": null,
+    "categorySlug": "auto",
     "inviteLink": "https://t.me/auto_basar",
     "notes": "Авто"
   },

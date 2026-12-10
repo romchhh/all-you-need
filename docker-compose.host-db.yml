@@ -21,6 +21,17 @@ services:
       POSTGRES_PORT: "5432"
     depends_on: !reset
 
+  web:
+    network_mode: host
+    ports: !reset []
+    environment:
+      PORT: ${WEB_PORT:-3005}
+      HOSTNAME: "0.0.0.0"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-ayn}:${POSTGRES_PASSWORD:-ayn_dev_password}@127.0.0.1:5432/${POSTGRES_DB:-ayn_marketplace}?schema=public
+      NEXTAUTH_URL: ${NEXTAUTH_URL:-https://web.tradegrnd.com}
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://web.tradegrnd.com}
+    depends_on: !reset
+
   bot:
     network_mode: host
     environment:

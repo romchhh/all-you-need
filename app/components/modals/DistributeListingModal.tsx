@@ -14,7 +14,6 @@ import {
   Share2,
   Users,
   Bookmark,
-  ExternalLink,
 } from 'lucide-react';
 import { formatMemberCount } from '@/lib/share/formatMemberCount';
 import { Listing } from '@/types';
@@ -37,7 +36,9 @@ import {
   formatCityFilterLabel,
   listingCityKeyFromLocation,
 } from '@/lib/city/cityNormalization';
+import { MAJOR_GERMAN_CITIES } from '@/constants/german-cities';
 import { getCategories } from '@/constants/categories';
+import { shareChatCategoryAffinity } from '@/lib/share/parserShareGroups';
 import {
   canUseShareMessage,
   openShareGroupChat,
@@ -334,12 +335,22 @@ export function DistributeListingModal({
   }, [isOpen, hydrated, step, loadChats]);
 
   const cityOptions = useMemo(() => {
-    const set = new Set<string>();
+    const foldSeen = new Set<string>();
+    const ordered: string[] = [];
+    const pushCity = (raw: string) => {
+      const label = formatCityFilterLabel(raw) || raw;
+      const fold = foldCityKey(label);
+      if (!fold || foldSeen.has(fold)) return;
+      foldSeen.add(fold);
+      ordered.push(label);
+    };
+    // Спочатку всі великі міста — одразу у випадаючому
+    for (const city of MAJOR_GERMAN_CITIES) pushCity(city);
+    if (cityFilter && cityFilter !== '__all__') pushCity(cityFilter);
     for (const c of chats) {
-      if (c.cityKey) set.add(c.cityKey);
+      if (c.cityKey) pushCity(c.cityKey);
     }
-    if (cityFilter) set.add(cityFilter);
-    return Array.from(set).sort((a, b) => a.localeCompare(b));
+    return ordered;
   }, [chats, cityFilter]);
 
   const listingCityFold = useMemo(() => {
@@ -351,7 +362,7 @@ export function DistributeListingModal({
   }, [cityFilter, listing.location]);
 
   const listingCategoryId = useMemo(
-    () => String(listing.category || categoryFilter || '').trim(),
+    () => String(categoryFilter || listing.category || '').trim(),
     [listing.category, categoryFilter]
   );
 
@@ -361,18 +372,21 @@ export function DistributeListingModal({
         ? chats.filter((c) => c.isSaved || c.isCustom)
         : chats.filter((c) => !c.isCustom);
 
+    const catWant =
+      listingCategoryId && listingCategoryId !== 'all' ? listingCategoryId : null;
+
     const score = (c: ShareChatItem) => {
       let s = Number(c.relevance) || 0;
       const chatCity = c.cityKey ? foldCityKey(c.cityKey) : '';
-      if (listingCityFold && chatCity && chatCity === listingCityFold) s += 500;
-      if (
-        listingCategoryId &&
-        listingCategoryId !== 'all' &&
-        c.categorySlug &&
-        c.categorySlug === listingCategoryId
-      ) {
-        s += 200;
-      }
+      const categoryBoost = shareChatCategoryAffinity(
+        c.title,
+        c.subtitle,
+        c.categorySlug,
+        catWant
+      );
+      // Категорія важливіша за місто (авто не має бути внизу під secondhand)
+      s += categoryBoost * 20;
+      if (listingCityFold && chatCity && chatCity === listingCityFold) s += 300;
       if (c.isSaved) s += 40;
       s += Math.min(80, Math.log10((c.memberCount || 0) + 1) * 20);
       return s;
@@ -526,8 +540,8 @@ export function DistributeListingModal({
     }
   };
 
-  /** Лише відкрити групу (вступ / перегляд) — без вікна пересилання. */
-  const openGroupOnly = async (item: ShareChatItem) => {
+  /** Натискання на рядок — відкрити групу (вступ). Пересилання — кнопка знизу. */
+  const openGroupFromRow = async (item: ShareChatItem) => {
     if (!item.inviteLink) {
       showToast(t('distribute.noInviteLink'), 'error');
       return;
@@ -539,27 +553,6 @@ export function DistributeListingModal({
       return;
     }
     showToast(t('distribute.groupOpened'), 'info');
-  };
-
-  /** Переслати оголошення: нативне вікно або бот + підказка обрати цю групу. */
-  const forwardToGroup = async (item: ShareChatItem) => {
-    if (!item.inviteLink) {
-      showToast(t('distribute.noInviteLink'), 'error');
-      return;
-    }
-    tg?.HapticFeedback?.impactOccurred('light');
-    showToast(t('distribute.pickGroupInShare', { name: item.title }), 'info');
-
-    if (shareMessageReady) {
-      await shareViaTelegramNative();
-      return;
-    }
-
-    if (selectedPhotoPath) {
-      await sendToBot();
-    } else {
-      await copyText();
-    }
   };
 
   const addCustomChat = async () => {
@@ -884,12 +877,10 @@ export function DistributeListingModal({
                   iconClass={selectIconCls}
                   options={[
                     { value: '__all__', label: t('distribute.allCities') },
-                    ...cityOptions
-                      .filter((c) => c && c !== '__all__')
-                      .map((c) => ({
-                        value: c,
-                        label: formatCityFilterLabel(c) || c,
-                      })),
+                    ...cityOptions.map((c) => ({
+                      value: c,
+                      label: formatCityFilterLabel(c) || c,
+                    })),
                   ]}
                 />
                 <FilterSelect
@@ -977,12 +968,22 @@ export function DistributeListingModal({
                     {visibleChats.map((chat) => {
                       const rowKey = chatRowKey(chat);
                       const saving = savingChatKey === rowKey;
-                      const btnCls = isLight
-                        ? 'border-gray-200 bg-white text-gray-800 hover:bg-gray-50'
-                        : 'border-white/15 bg-white/5 text-white hover:bg-white/10';
                       return (
-                        <li key={rowKey} className="p-3.5">
-                          <div className="flex items-start gap-3">
+                        <li key={rowKey}>
+                          <div
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => void openGroupFromRow(chat)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                void openGroupFromRow(chat);
+                              }
+                            }}
+                            className={`flex w-full items-start gap-3 p-3.5 text-left cursor-pointer transition-colors ${
+                              isLight ? 'hover:bg-gray-100/80 active:bg-gray-100' : 'hover:bg-white/[0.06] active:bg-white/10'
+                            }`}
+                          >
                             <ChatRowAvatar title={chat.title} avatarUrl={chat.avatarUrl} />
                             <div className="flex-1 min-w-0">
                               <div
@@ -1007,56 +1008,33 @@ export function DistributeListingModal({
                                   {chat.subtitle || chat.cityKey || ''}
                                 </span>
                               </div>
-                              <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => void openGroupOnly(chat)}
-                                  className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold ${btnCls}`}
-                                >
-                                  <ExternalLink size={14} />
-                                  {t('distribute.openGroup')}
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={sharingNative || sending}
-                                  onClick={() => void forwardToGroup(chat)}
-                                  className="inline-flex items-center gap-1.5 rounded-xl border border-transparent bg-[#C8E6A0] px-2.5 py-1.5 text-xs font-semibold text-[#1a1a1a] disabled:opacity-60"
-                                >
-                                  {sharingNative || sending ? (
-                                    <Loader2 size={14} className="animate-spin" />
-                                  ) : (
-                                    <Share2 size={14} />
-                                  )}
-                                  {t('distribute.forwardToGroup')}
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={saving}
-                                  onClick={(e) => void toggleSaved(chat, e)}
-                                  className={`ml-auto p-2 rounded-full disabled:opacity-60 ${
-                                    chat.isSaved
-                                      ? isLight
-                                        ? 'text-gray-900'
-                                        : 'text-white'
-                                      : isLight
-                                        ? 'text-gray-400 hover:text-gray-700'
-                                        : 'text-white/40 hover:text-white/80'
-                                  }`}
-                                  aria-label={
-                                    chat.isSaved
-                                      ? t('distribute.unsaveChat')
-                                      : t('distribute.saveChat')
-                                  }
-                                  aria-pressed={chat.isSaved}
-                                >
-                                  <Bookmark
-                                    size={18}
-                                    fill={chat.isSaved ? 'currentColor' : 'none'}
-                                    strokeWidth={chat.isSaved ? 2.25 : 2}
-                                  />
-                                </button>
-                              </div>
                             </div>
+                            <button
+                              type="button"
+                              disabled={saving}
+                              onClick={(e) => void toggleSaved(chat, e)}
+                              className={`shrink-0 p-2 rounded-full disabled:opacity-60 ${
+                                chat.isSaved
+                                  ? isLight
+                                    ? 'text-gray-900'
+                                    : 'text-white'
+                                  : isLight
+                                    ? 'text-gray-400 hover:text-gray-700'
+                                    : 'text-white/40 hover:text-white/80'
+                              }`}
+                              aria-label={
+                                chat.isSaved
+                                  ? t('distribute.unsaveChat')
+                                  : t('distribute.saveChat')
+                              }
+                              aria-pressed={chat.isSaved}
+                            >
+                              <Bookmark
+                                size={18}
+                                fill={chat.isSaved ? 'currentColor' : 'none'}
+                                strokeWidth={chat.isSaved ? 2.25 : 2}
+                              />
+                            </button>
                           </div>
                         </li>
                       );
@@ -1203,6 +1181,7 @@ function FilterSelect({
       >
         <span className="min-w-0 flex-1 truncate text-left">{label}</span>
       </div>
+      {/* Стрілка лише справа — нативну select-стрілку ховаємо appearance-none */}
       <ChevronDown
         size={16}
         className={`pointer-events-none absolute right-2.5 top-1/2 z-20 -translate-y-1/2 ${iconClass}`}
@@ -1212,7 +1191,8 @@ function FilterSelect({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         aria-label={label}
-        className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
+        className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 appearance-none"
+        style={{ WebkitAppearance: 'none', appearance: 'none' }}
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
