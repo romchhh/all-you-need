@@ -29,7 +29,8 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3005
 ENV HOSTNAME=0.0.0.0
 ENV NODE_OPTIONS=--max-old-space-size=288
-COPY --from=builder /src/web/.next/standalone ./
+# Next standalone mirrors package path: .next/standalone/web/server.js (repo root build context).
+COPY --from=builder /src/web/.next/standalone/web ./
 COPY --from=builder /src/web/.next/static ./.next/static
 COPY --from=builder /src/web/public ./public
 RUN mkdir -p public/listings/web public/avatars public/uploads/listings public/uploads/avatars
