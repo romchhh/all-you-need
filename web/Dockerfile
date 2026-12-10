@@ -20,19 +20,32 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
 ENV NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
 ENV NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL}
+ENV PRISMA_CLI_BINARY_TARGETS=debian-openssl-3.0.x
 RUN npx prisma generate --schema=../app/prisma/schema.prisma && npm run build
 
 FROM node:20-bookworm-slim AS runner
 WORKDIR /app
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openssl ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3005
 ENV HOSTNAME=0.0.0.0
 ENV NODE_OPTIONS=--max-old-space-size=288
+ENV PRISMA_CLI_BINARY_TARGETS=debian-openssl-3.0.x
+
 # Next standalone mirrors package path: .next/standalone/web/server.js (repo root build context).
 COPY --from=builder /src/web/.next/standalone/web ./
 COPY --from=builder /src/web/.next/static ./.next/static
 COPY --from=builder /src/web/public ./public
-RUN mkdir -p public/listings/web public/avatars public/uploads/listings public/uploads/avatars
+COPY --from=builder /src/app/prisma ./prisma
+COPY --from=builder /src/web/node_modules/.prisma ./node_modules/.prisma
+COPY --from=builder /src/web/node_modules/@prisma ./node_modules/@prisma
+COPY --from=builder /src/web/node_modules/prisma ./node_modules/prisma
+RUN mkdir -p public/listings/web public/avatars public/uploads/listings public/uploads/avatars \
+ && node ./node_modules/prisma/build/index.js generate --schema=./prisma/schema.prisma
 EXPOSE 3005
 CMD ["node", "server.js"]
