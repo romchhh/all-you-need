@@ -49,13 +49,13 @@ export function BusinessStrip({
             </span>
           </div>
           <div className="px-0.5 pt-5 sm:pt-6 md:pt-7">
-            <h3 className="truncate text-[13px] font-bold leading-tight text-[var(--tg-ink)] sm:text-[15px]">
+            <h3 className="truncate text-[14px] font-bold leading-tight text-[var(--tg-ink)] sm:text-[15px]">
               {card.name}
             </h3>
-            <p className="mt-0.5 truncate text-[11px] text-[var(--tg-muted)] sm:text-[13px]">
+            <p className="mt-0.5 truncate text-[12px] text-[var(--tg-muted)] sm:text-[13px]">
               {card.description || '—'}
             </p>
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] sm:mt-2 sm:gap-x-2.5 sm:text-[13px]">
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] sm:mt-2 sm:gap-x-2.5 sm:text-[13px]">
               <span className="inline-flex min-w-0 items-center gap-1 text-[var(--tg-ink)]">
                 <MapPin size={12} className="shrink-0 text-[var(--tg-muted)]" aria-hidden />
                 <span className="truncate">{card.city}</span>

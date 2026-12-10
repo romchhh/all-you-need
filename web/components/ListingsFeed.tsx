@@ -30,12 +30,12 @@ export function ListingsFeed({
     <section className="mt-8 sm:mt-11">
       <div className="mb-3 flex flex-col items-stretch gap-2.5 sm:mb-4 md:items-start">
         <div className="flex w-full items-center justify-between gap-3">
-          <h2 className="min-w-0 text-[20px] font-bold leading-tight tracking-tight text-[var(--tg-ink)] sm:text-[26px]">
+          <h2 className="min-w-0 text-[22px] font-bold leading-tight tracking-tight text-[var(--tg-ink)] sm:text-[28px]">
             {title}
           </h2>
           <Link
             href="/search"
-            className="inline-flex shrink-0 items-center gap-0.5 text-[12px] text-[var(--tg-ink)] hover:opacity-70"
+            className="inline-flex shrink-0 items-center gap-0.5 text-[13px] text-[var(--tg-ink)] hover:opacity-70"
           >
             {viewAll}
             <ArrowDownLeft size={12} className="text-current" aria-hidden />

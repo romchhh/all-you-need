@@ -30,10 +30,10 @@ export function HomeSections({
         <div className="grid items-start gap-3 lg:grid-cols-[188px_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[208px_minmax(0,1fr)] xl:gap-10">
           <div className="flex items-end justify-between gap-3 pt-1 lg:block">
             <div className="min-w-0 flex-1">
-              <h1 className="text-[20px] font-bold leading-none tracking-tight text-[var(--tg-ink)] sm:text-[26px]">
+              <h1 className="text-[22px] font-bold leading-none tracking-tight text-[var(--tg-ink)] sm:text-[28px]">
                 {t.businesses}
               </h1>
-              <p className="mt-1.5 max-w-[240px] text-[12px] leading-snug text-[var(--tg-muted)] sm:mt-2 sm:text-[13px]">
+              <p className="mt-1.5 max-w-[260px] text-[13px] leading-snug text-[var(--tg-muted)] sm:mt-2 sm:text-[14px]">
                 {t.businessesSubtitle}
               </p>
             </div>
@@ -51,10 +51,10 @@ export function HomeSections({
             <div className="mt-4 border-t border-[var(--tg-border)] pt-3.5 sm:mt-5 sm:pt-4">
               <div className="flex flex-col items-center gap-2.5 text-center sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:text-left">
                 <div className="max-w-lg">
-                  <p className="text-[14px] font-semibold text-[var(--tg-ink)] sm:text-[15px]">
+                  <p className="text-[15px] font-semibold text-[var(--tg-ink)] sm:text-[16px]">
                     {t.businessCtaTitle}
                   </p>
-                  <p className="mt-1 text-[12px] leading-snug text-[var(--tg-muted)] sm:text-[13px]">
+                  <p className="mt-1 text-[13px] leading-snug text-[var(--tg-muted)] sm:text-[14px]">
                     {t.businessCtaSubtitle}
                   </p>
                 </div>
@@ -72,10 +72,10 @@ export function HomeSections({
       </section>
 
       <section className="mt-8 sm:mt-11">
-        <h2 className="text-[20px] font-bold leading-none tracking-tight text-[var(--tg-ink)] sm:text-[26px]">
+        <h2 className="text-[22px] font-bold leading-none tracking-tight text-[var(--tg-ink)] sm:text-[28px]">
           {t.popularCategories}
         </h2>
-        <p className="mt-1.5 text-[12px] text-[var(--tg-muted)] sm:mt-2 sm:text-[13px]">
+        <p className="mt-1.5 text-[13px] text-[var(--tg-muted)] sm:mt-2 sm:text-[14px]">
           {t.popularSubtitle}
         </p>
 
@@ -96,12 +96,12 @@ export function HomeSections({
             return (
               <div key={block.key}>
                 <div className="mb-2.5 flex items-center justify-between gap-3">
-                  <h3 className="text-[13px] font-semibold text-[var(--tg-ink)] sm:text-[14px]">
+                  <h3 className="text-[14px] font-semibold text-[var(--tg-ink)] sm:text-[15px]">
                     {t.categories[block.key]}
                   </h3>
                   <Link
                     href={withLang(block.href, lang)}
-                    className="inline-flex items-center gap-0.5 text-[12px] text-[var(--tg-ink)] hover:opacity-70"
+                    className="inline-flex items-center gap-0.5 text-[13px] text-[var(--tg-ink)] hover:opacity-70"
                   >
                     {t.viewAll}
                     <ArrowDownLeft size={12} className="text-current" aria-hidden />
