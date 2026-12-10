@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { MapPin } from 'lucide-react';
@@ -17,19 +18,26 @@ export function ListingOverlayCard({
   const pathname = usePathname();
   const lang = langFromPathname(pathname) || 'ru';
   const href = withLang(card.href, lang);
+  const [imageError, setImageError] = useState(false);
+  const showPhoto = Boolean(card.imageUrl) && !imageError;
+
+  useEffect(() => {
+    setImageError(false);
+  }, [card.id, card.imageUrl]);
 
   return (
     <Link
       href={href}
       className={`relative block overflow-hidden rounded-xl bg-[#eceee8] sm:rounded-2xl ${className}`}
     >
-      {card.imageUrl ? (
+      {showPhoto ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={card.imageUrl}
+          src={card.imageUrl!}
           alt=""
           className="absolute inset-0 h-full w-full object-cover"
           loading="lazy"
+          onError={() => setImageError(true)}
         />
       ) : (
         <ListingAutoCover

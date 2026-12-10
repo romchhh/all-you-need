@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Clock3, Heart, MapPin } from 'lucide-react';
@@ -22,6 +22,12 @@ export function ProductCard({ card, className = '', initialFavorited }: Props) {
   const href = withLang(card.href, lang);
   const [favorited, setFavorited] = useState(!!(initialFavorited ?? card.favorited));
   const [busy, setBusy] = useState(false);
+  const [imageError, setImageError] = useState(false);
+  const showPhoto = Boolean(card.imageUrl) && !imageError;
+
+  useEffect(() => {
+    setImageError(false);
+  }, [card.id, card.imageUrl]);
 
   async function onFavorite(e: React.MouseEvent) {
     e.preventDefault();
@@ -60,14 +66,15 @@ export function ProductCard({ card, className = '', initialFavorited }: Props) {
       href={href}
       className={`group flex w-full min-w-0 flex-col overflow-hidden rounded-[18px] border border-[#E5E5E5] bg-white sm:rounded-[24px] ${className}`}
     >
-      <div className="relative aspect-square w-full bg-[#F2F2F2]">
-        {card.imageUrl ? (
+      <div className="relative aspect-square w-full overflow-hidden bg-[#F2F2F2]">
+        {showPhoto ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={card.imageUrl}
+            src={card.imageUrl!}
             alt=""
             className="absolute inset-0 h-full w-full object-cover"
             loading="lazy"
+            onError={() => setImageError(true)}
           />
         ) : (
           <ListingAutoCover

@@ -85,18 +85,21 @@ export function toPublicUrl(imagePath: string | null | undefined): string | null
 export function parseImageList(raw: string | null | undefined): string[] {
   if (!raw) return [];
   const trimmed = raw.trim();
-  if (!trimmed) return [];
+  if (!trimmed || trimmed === '[]' || trimmed === 'null') return [];
   if (trimmed.startsWith('[')) {
     try {
       const parsed = JSON.parse(trimmed) as unknown;
       if (Array.isArray(parsed)) {
-        return parsed.filter((item): item is string => typeof item === 'string' && item.length > 0);
+        return parsed
+          .filter((item): item is string => typeof item === 'string')
+          .map((item) => item.trim())
+          .filter((item) => item.length > 0 && !isSyntheticListingImage(item));
       }
     } catch {
       return [];
     }
   }
-  return [trimmed];
+  return isSyntheticListingImage(trimmed) ? [] : [trimmed];
 }
 
 export function firstPhotoUrl(...raws: Array<string | null | undefined>): string | null {

@@ -1,3 +1,6 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ListingAutoCover } from '@/components/ListingAutoCover';
 import type { WebListingCard } from '@/lib/home';
@@ -11,6 +14,50 @@ type Props = {
   seeAllHref?: string;
   seeAllLabel?: string;
 };
+
+function StripThumb({ card, lang }: { card: WebListingCard; lang: Lang }) {
+  const [imageError, setImageError] = useState(false);
+  const showPhoto = Boolean(card.imageUrl) && !imageError;
+
+  useEffect(() => {
+    setImageError(false);
+  }, [card.id, card.imageUrl]);
+
+  return (
+    <Link
+      href={withLang(card.href, lang)}
+      className="relative h-[5.75rem] w-[5.75rem] shrink-0 overflow-hidden rounded-xl bg-[#eceee8] sm:h-[6.5rem] sm:w-[6.5rem]"
+    >
+      {showPhoto ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={card.imageUrl!}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover"
+          loading="lazy"
+          onError={() => setImageError(true)}
+        />
+      ) : (
+        <ListingAutoCover
+          listingId={card.id}
+          title={card.title}
+          description={card.description}
+          category={card.category}
+          subcategory={card.subcategory}
+          size="sm"
+          layout="fill"
+        />
+      )}
+      {showPhoto ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-1.5 pb-1.5 pt-8">
+          <p className="line-clamp-2 text-center text-[9px] font-medium leading-tight text-white sm:text-[10px]">
+            {card.title}
+          </p>
+        </div>
+      ) : null}
+    </Link>
+  );
+}
 
 /** Compact horizontal similar / seller listings strip (Mini App parity). */
 export function ListingStrip({ title, cards, lang, seeAllHref, seeAllLabel }: Props) {
@@ -31,38 +78,7 @@ export function ListingStrip({ title, cards, lang, seeAllHref, seeAllLabel }: Pr
       </div>
       <div className="flex gap-2.5 overflow-x-auto pb-1 scrollbar-hide">
         {cards.map((card) => (
-          <Link
-            key={card.id}
-            href={withLang(card.href, lang)}
-            className="relative h-[5.75rem] w-[5.75rem] shrink-0 overflow-hidden rounded-xl bg-[#eceee8] sm:h-[6.5rem] sm:w-[6.5rem]"
-          >
-            {card.imageUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={card.imageUrl}
-                alt=""
-                className="absolute inset-0 h-full w-full object-cover"
-                loading="lazy"
-              />
-            ) : (
-              <ListingAutoCover
-                listingId={card.id}
-                title={card.title}
-                description={card.description}
-                category={card.category}
-                subcategory={card.subcategory}
-                size="sm"
-                layout="fill"
-              />
-            )}
-            {card.imageUrl ? (
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-1.5 pb-1.5 pt-8">
-                <p className="line-clamp-2 text-center text-[9px] font-medium leading-tight text-white sm:text-[10px]">
-                  {card.title}
-                </p>
-              </div>
-            ) : null}
-          </Link>
+          <StripThumb key={card.id} card={card} lang={lang} />
         ))}
       </div>
     </section>
