@@ -1,16 +1,17 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
-import { Globe, Instagram, MapPin, Phone, Star } from 'lucide-react';
+import { notFound, redirect } from 'next/navigation';
+import { Globe, Instagram, MapPin, Phone, Star, User } from 'lucide-react';
 import { ProductCard } from '@/components/ProductCard';
 import { getLocale, type Lang } from '@/lib/i18n';
 import { getBusinessById } from '@/lib/home';
 import { listBusinessVitrine } from '@/lib/listings';
 import { pageMetadata } from '@/lib/seo';
-import { parseBusinessParam } from '@/lib/urls';
+import { businessHref, parseBusinessParam, sellerHref } from '@/lib/urls';
 import { formatWorkingHoursForDisplay } from '@/lib/working-hours';
 import { getRequestLang } from '@/lib/request-lang';
 import { withLang } from '@/lib/locale-path';
+import { prisma } from '@/lib/prisma';
 
 type PageProps = {
   params?: Promise<{ slug: string }> | { slug: string };
@@ -57,6 +58,22 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
 
   const business = await getBusinessById(id, lang);
   if (!business) notFound();
+
+  const canonical = businessHref(business.id, business.name);
+  if ((p?.slug || '') !== canonical.replace(/^\/business\//, '')) {
+    redirect(withLang(canonical, lang));
+  }
+
+  const owner = await prisma.user.findUnique({
+    where: { id: business.userId },
+    select: { id: true, name: true, firstName: true, lastName: true, username: true },
+  });
+  const ownerName =
+    owner?.name?.trim() ||
+    [owner?.firstName, owner?.lastName].filter(Boolean).join(' ').trim() ||
+    (owner?.username ? `@${owner.username}` : null);
+  const ownerHref =
+    owner && ownerName ? withLang(sellerHref(owner.id, ownerName), lang) : null;
 
   const listings = await listBusinessVitrine(
     business.userId,
@@ -134,6 +151,15 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
           <p className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed text-[#4b5563]">
             {business.fullDescription || '—'}
           </p>
+          {ownerHref && ownerName ? (
+            <Link
+              href={ownerHref}
+              className="mt-5 inline-flex items-center gap-2 rounded-full border border-[var(--tg-border)] bg-white px-4 py-2 text-[13px] font-medium text-[var(--tg-ink)] hover:bg-[var(--tg-surface)]"
+            >
+              <User size={14} aria-hidden />
+              {t.seller}: {ownerName}
+            </Link>
+          ) : null}
         </section>
 
         <aside className="h-fit rounded-[20px] border border-[var(--tg-border)] bg-white p-5">

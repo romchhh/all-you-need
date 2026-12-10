@@ -1,26 +1,49 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { ChevronRight, Clock3, Eye, MapPin } from 'lucide-react';
+import { Building2, ChevronRight, Clock3, Eye, Heart, MapPin, Star } from 'lucide-react';
 import { JsonLd } from '@/components/JsonLd';
+import { ListingActions } from '@/components/ListingActions';
 import { ListingGallery } from '@/components/ListingGallery';
-import { getListingDetail } from '@/lib/listings';
-import { getLocale, type Lang } from '@/lib/i18n';
+import { ListingStrip } from '@/components/ListingStrip';
 import { auth } from '@/auth';
+import { descriptionWithLinks } from '@/lib/description-links';
+import { isFavorited } from '@/lib/favorites';
+import { getLocale, type Lang } from '@/lib/i18n';
 import {
+  getListingDetail,
+  listSellerOtherListings,
+  listSimilarForListing,
+} from '@/lib/listings';
+import { formatConditionLabel, formatSubcategoryLabel } from '@/lib/listing-labels';
+import { withLang } from '@/lib/locale-path';
+import { getRequestLang } from '@/lib/request-lang';
+import {
+  absoluteUrl,
   breadcrumbJsonLd,
   listingJsonLd,
   pageMetadata,
 } from '@/lib/seo';
-import { formatConditionLabel, formatSubcategoryLabel } from '@/lib/listing-labels';
 import { categoryHref, listingHref, parseListingParam, resolveLocaleKeySafe } from '@/lib/urls';
-import { getRequestLang } from '@/lib/request-lang';
-import { withLang } from '@/lib/locale-path';
 
 type PageProps = {
   params?: Promise<{ slug: string }> | { slug: string };
   searchParams?: Promise<{ lang?: string; city?: string }> | { lang?: string; city?: string };
 };
+
+function contactHref(seller: {
+  phone: string | null;
+  username: string | null;
+  telegram: string | null;
+}): string | null {
+  if (seller.phone) return `tel:${seller.phone}`;
+  if (seller.telegram) {
+    const handle = seller.telegram.replace(/^@/, '').replace(/^https?:\/\/t\.me\//, '');
+    if (handle) return `https://t.me/${handle}`;
+  }
+  if (seller.username) return `https://t.me/${seller.username}`;
+  return null;
+}
 
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const p = params instanceof Promise ? await params : params;
@@ -59,8 +82,8 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
   const id = parseListingParam(raw);
   const listing = id != null ? await getListingDetail(id, lang) : null;
   const session = await auth();
-  const isOwner =
-    !!listing && Number(session?.user?.id) > 0 && Number(session?.user?.id) === listing.seller.id;
+  const sessionUserId = Number(session?.user?.id) || 0;
+  const isOwner = !!listing && sessionUserId > 0 && sessionUserId === listing.seller.userId;
 
   if (!listing) notFound();
 
@@ -78,6 +101,16 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
   const categoryLabel = localeKey ? t.categories[localeKey] : listing.category;
   const conditionLabel = formatConditionLabel(listing.condition, lang);
   const subcategoryLabel = formatSubcategoryLabel(listing.subcategory, lang);
+  const sellerProfileHref = withLang(listing.seller.href, lang);
+  const sellerContact = contactHref(listing.seller);
+  const sharePath = withLang(canonical, lang);
+  const shareUrl = absoluteUrl(sharePath);
+
+  const [similar, sellerOthers, favorited] = await Promise.all([
+    listSimilarForListing(listing, lang, 12),
+    listSellerOtherListings(listing.seller.userId, listing.id, lang, 12),
+    sessionUserId > 0 ? isFavorited(sessionUserId, listing.id) : Promise.resolve(false),
+  ]);
 
   return (
     <div className="tg-container py-6 sm:py-10">
@@ -106,16 +139,61 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
 
       <div className="grid gap-8 lg:grid-cols-[1.2fr_0.8fr]">
         <div>
-          <ListingGallery images={listing.images} title={listing.title} />
+          <ListingGallery
+            images={listing.images}
+            title={listing.title}
+            listingId={listing.id}
+            description={listing.description}
+            category={listing.category}
+            subcategory={listing.subcategory}
+          />
+          <ListingStrip title={t.similarListings} cards={similar} lang={lang} />
+          <ListingStrip
+            title={t.sellerOtherListings}
+            cards={sellerOthers}
+            lang={lang}
+            seeAllHref={listing.seller.href}
+            seeAllLabel={t.viewAll}
+          />
         </div>
 
         <div>
-          <p className="text-[28px] font-bold tracking-tight text-[var(--tg-ink)] sm:text-[32px]">
-            {listing.priceLabel}
-          </p>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              {listing.previousPriceLabel ? (
+                <p className="text-[15px] text-[var(--tg-muted)] line-through">
+                  {listing.previousPriceLabel}
+                </p>
+              ) : null}
+              <p className="text-[28px] font-bold tracking-tight text-[var(--tg-ink)] sm:text-[32px]">
+                {listing.priceLabel}
+              </p>
+            </div>
+            <ListingActions
+              listingId={listing.id}
+              shareUrl={shareUrl}
+              shareTitle={listing.title}
+              shareText={`${listing.title} — ${listing.priceLabel}`}
+              initialFavorited={favorited}
+              lang={lang}
+              favoritesLabel={t.favorites}
+              shareLabel={t.share}
+              copyLabel={t.copyLink}
+              copiedLabel={t.linkCopied}
+              telegramLabel={t.shareTelegram}
+            />
+          </div>
+
           <h1 className="mt-2 text-[22px] font-bold leading-snug text-[var(--tg-ink)] sm:text-[24px]">
             {listing.title}
           </h1>
+
+          {conditionLabel ? (
+            <span className="mt-3 inline-flex rounded-full bg-[var(--tg-surface)] px-3 py-1 text-[12px] font-semibold text-[var(--tg-olive)]">
+              {conditionLabel}
+            </span>
+          ) : null}
+
           <div className="mt-3 flex flex-wrap gap-3 text-[13px] text-[var(--tg-muted)]">
             <span className="inline-flex items-center gap-1">
               <MapPin size={14} />
@@ -129,29 +207,65 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
               <Eye size={14} />
               {listing.views} {t.views}
             </span>
+            {listing.favoritesCount > 0 ? (
+              <span className="inline-flex items-center gap-1">
+                <Heart size={14} />
+                {listing.favoritesCount} {t.favoritesCount}
+              </span>
+            ) : null}
           </div>
+          {listing.publishedLabel ? (
+            <p className="mt-2 text-[12px] text-[var(--tg-muted)]">
+              {t.publishedOn} {listing.publishedLabel}
+            </p>
+          ) : null}
 
-          <div className="mt-6 rounded-2xl border border-[var(--tg-border)] p-4">
+          <Link
+            href={sellerProfileHref}
+            className="mt-6 block rounded-2xl border border-[var(--tg-border)] p-4 transition-colors hover:border-[var(--tg-olive)]/40 hover:bg-[var(--tg-surface)]"
+          >
             <p className="text-[12px] font-semibold uppercase tracking-wide text-[#9ca3af]">
-              {t.seller}
+              {listing.seller.kind === 'business' ? t.businessSeller : t.seller}
             </p>
             <div className="mt-2 flex items-center gap-3">
               <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full bg-[var(--tg-header)] text-sm font-bold text-white">
                 {listing.seller.avatar ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={listing.seller.avatar} alt="" className="h-full w-full object-cover" />
+                ) : listing.seller.kind === 'business' ? (
+                  <Building2 size={18} aria-hidden />
                 ) : (
                   listing.seller.name.slice(0, 1).toUpperCase()
                 )}
               </div>
-              <div>
-                <p className="text-[15px] font-semibold text-[var(--tg-ink)]">{listing.seller.name}</p>
-                {listing.seller.username ? (
-                  <p className="text-[12px] text-[var(--tg-muted)]">@{listing.seller.username}</p>
-                ) : null}
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[15px] font-semibold text-[var(--tg-ink)]">
+                  {listing.seller.name}
+                </p>
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-[var(--tg-muted)]">
+                  {listing.seller.subtitle ? <span>{listing.seller.subtitle}</span> : null}
+                  {listing.seller.rating != null ? (
+                    <span className="inline-flex items-center gap-1 text-[var(--tg-ink)]">
+                      <Star
+                        size={12}
+                        className="fill-[var(--tg-star)] text-[var(--tg-star)]"
+                        aria-hidden
+                      />
+                      {listing.seller.rating.toFixed(1)}
+                      {listing.seller.reviewsCount != null ? (
+                        <span className="text-[var(--tg-muted)]">
+                          ({listing.seller.reviewsCount})
+                        </span>
+                      ) : null}
+                    </span>
+                  ) : null}
+                </div>
               </div>
+              <span className="shrink-0 text-[12px] font-medium text-[var(--tg-olive)]">
+                {t.openProfile}
+              </span>
             </div>
-          </div>
+          </Link>
 
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
             {isOwner ? (
@@ -161,45 +275,43 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
               >
                 {t.editListing}
               </Link>
-            ) : (
+            ) : sellerContact ? (
               <a
-                href={
-                  listing.seller.phone
-                    ? `tel:${listing.seller.phone}`
-                    : listing.seller.username
-                      ? `https://t.me/${listing.seller.username}`
-                      : '#'
-                }
+                href={sellerContact}
                 className="inline-flex flex-1 items-center justify-center rounded-full bg-[var(--tg-lime)] px-5 py-3.5 text-[14px] font-semibold text-[var(--tg-ink)]"
               >
                 {t.contactSeller}
               </a>
+            ) : (
+              <Link
+                href={sellerProfileHref}
+                className="inline-flex flex-1 items-center justify-center rounded-full bg-[var(--tg-lime)] px-5 py-3.5 text-[14px] font-semibold text-[var(--tg-ink)]"
+              >
+                {t.openProfile}
+              </Link>
             )}
           </div>
 
           <div className="mt-8">
             <h2 className="text-[15px] font-semibold text-[var(--tg-ink)]">{t.description}</h2>
             <p className="mt-2 whitespace-pre-wrap text-[14px] leading-relaxed text-[#4b5563]">
-              {listing.description}
+              {descriptionWithLinks(listing.description)}
             </p>
           </div>
 
-          {(conditionLabel || subcategoryLabel) && (
-            <div className="mt-6 grid grid-cols-2 gap-3 text-[13px]">
-              {conditionLabel ? (
-                <div className="rounded-2xl bg-[#f7f8f4] px-4 py-3">
-                  <p className="text-[11px] text-[#9ca3af]">{t.condition}</p>
-                  <p className="mt-1 font-medium text-[var(--tg-ink)]">{conditionLabel}</p>
-                </div>
-              ) : null}
-              {subcategoryLabel ? (
-                <div className="rounded-2xl bg-[#f7f8f4] px-4 py-3">
-                  <p className="text-[11px] text-[#9ca3af]">{t.subcategory}</p>
-                  <p className="mt-1 font-medium text-[var(--tg-ink)]">{subcategoryLabel}</p>
-                </div>
-              ) : null}
+          {subcategoryLabel ? (
+            <div className="mt-6 rounded-2xl bg-[#f7f8f4] px-4 py-3 text-[13px]">
+              <p className="text-[11px] text-[#9ca3af]">{t.subcategory}</p>
+              <p className="mt-1 font-medium text-[var(--tg-ink)]">{subcategoryLabel}</p>
             </div>
-          )}
+          ) : null}
+
+          <Link
+            href={withLang(categoryPath, lang)}
+            className="mt-4 inline-flex text-[13px] font-medium text-[var(--tg-olive)] hover:underline"
+          >
+            {t.viewAll}: {categoryLabel}
+          </Link>
         </div>
       </div>
     </div>

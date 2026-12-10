@@ -16,6 +16,15 @@ const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: ['lucide-react'],
   },
+  // Google Console redirect URI → Auth.js handler path
+  async rewrites() {
+    return [
+      {
+        source: '/api/v1/auth/google/callback',
+        destination: '/api/auth/callback/google',
+      },
+    ];
+  },
   images: {
     // Keep transforms light — web mostly uses <img> / public URLs from Mini App.
     formats: ['image/webp'],

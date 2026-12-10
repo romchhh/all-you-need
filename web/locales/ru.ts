@@ -57,6 +57,10 @@ export type WebLocale = {
   editListing: string;
   createListing: string;
   seller: string;
+  businessSeller: string;
+  openProfile: string;
+  sellerListings: string;
+  memberSince: string;
   views: string;
   description: string;
   location: string;
@@ -65,6 +69,14 @@ export type WebLocale = {
   contactSeller: string;
   noListings: string;
   businessListings: string;
+  share: string;
+  copyLink: string;
+  linkCopied: string;
+  shareTelegram: string;
+  similarListings: string;
+  sellerOtherListings: string;
+  publishedOn: string;
+  favoritesCount: string;
   save: string;
   publish: string;
   draftHint: string;
@@ -164,6 +176,10 @@ export const ru: WebLocale = {
   editListing: 'Редактировать',
   createListing: 'Новое объявление',
   seller: 'Продавец',
+  businessSeller: 'Бизнес',
+  openProfile: 'Открыть профиль',
+  sellerListings: 'Объявления продавца',
+  memberSince: 'На TradeGround с',
   views: 'просмотров',
   description: 'Описание',
   location: 'Местоположение',
@@ -172,6 +188,14 @@ export const ru: WebLocale = {
   contactSeller: 'Связаться',
   noListings: 'Пока нет объявлений',
   businessListings: 'Объявления',
+  share: 'Поделиться',
+  copyLink: 'Скопировать ссылку',
+  linkCopied: 'Ссылка скопирована',
+  shareTelegram: 'Отправить в Telegram',
+  similarListings: 'Похожие объявления',
+  sellerOtherListings: 'Другие объявления продавца',
+  publishedOn: 'Опубликовано',
+  favoritesCount: 'в избранном',
   save: 'Сохранить',
   publish: 'Опубликовать',
   draftHint: 'Объявление уйдёт на модерацию после публикации.',

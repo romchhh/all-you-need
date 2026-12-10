@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Clock3, Heart, MapPin } from 'lucide-react';
+import { ListingAutoCover } from '@/components/ListingAutoCover';
 import type { WebListingCard } from '@/lib/home';
 import { langFromPathname, withLang } from '@/lib/locale-path';
 
@@ -68,7 +69,17 @@ export function ProductCard({ card, className = '', initialFavorited }: Props) {
             className="absolute inset-0 h-full w-full object-cover"
             loading="lazy"
           />
-        ) : null}
+        ) : (
+          <ListingAutoCover
+            listingId={card.id}
+            title={card.title}
+            description={card.description}
+            category={card.category}
+            subcategory={card.subcategory}
+            size="md"
+            layout="fill"
+          />
+        )}
         <button
           type="button"
           onClick={onFavorite}

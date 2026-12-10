@@ -1,5 +1,7 @@
 import type { NextAuthConfig } from 'next-auth';
+import { customFetch } from 'next-auth';
 import Google from 'next-auth/providers/google';
+import { resolveGoogleRedirectUri } from '@/lib/google-oauth';
 import {
   langFromPathname,
   stripLocalePrefix,
@@ -8,6 +10,7 @@ import {
 
 const googleId = process.env.AUTH_GOOGLE_ID || process.env.GOOGLE_CLIENT_ID;
 const googleSecret = process.env.AUTH_GOOGLE_SECRET || process.env.GOOGLE_CLIENT_SECRET;
+const googleRedirectUri = resolveGoogleRedirectUri();
 
 function isProtectedPath(barePath: string): boolean {
   return (
@@ -27,6 +30,28 @@ export const authConfig = {
       clientId: googleId || 'missing-google-client-id',
       clientSecret: googleSecret || 'missing-google-client-secret',
       allowDangerousEmailAccountLinking: true,
+      // Google Console registers /api/v1/auth/google/callback (not Auth.js default).
+      authorization: {
+        params: {
+          redirect_uri: googleRedirectUri,
+        },
+      },
+      // Token exchange also requires the same redirect_uri as authorize.
+      [customFetch]: async (...args: Parameters<typeof fetch>) => {
+        const init = args[1];
+        const body = init?.body;
+        if (
+          body &&
+          typeof body === 'object' &&
+          'set' in body &&
+          typeof (body as URLSearchParams).set === 'function' &&
+          typeof (body as URLSearchParams).get === 'function' &&
+          (body as URLSearchParams).get('redirect_uri')
+        ) {
+          (body as URLSearchParams).set('redirect_uri', googleRedirectUri);
+        }
+        return fetch(...args);
+      },
     }),
   ],
   session: { strategy: 'jwt' },

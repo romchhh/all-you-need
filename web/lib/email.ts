@@ -1,17 +1,22 @@
 /**
- * Resend email — same pattern as 13pm-site.
- * Env: RESEND_API_KEY, EMAIL_FROM (default onboarding@resend.dev)
+ * Resend email — same credentials / pattern as 13pm-site.
+ * Env: RESEND_API_KEY, EMAIL_FROM (verified domain: plywoodpresent.com.ua)
  */
 import { Resend } from 'resend';
 
-const fromEmail = process.env.EMAIL_FROM || 'TradeGround <onboarding@resend.dev>';
+const fromEmail =
+  process.env.EMAIL_FROM || 'TradeGround <info@plywoodpresent.com.ua>';
 
-export async function sendEmail(options: {
+export type SendEmailOptions = {
   to: string | string[];
   subject: string;
   text?: string;
   html?: string;
-}): Promise<{ success: boolean; error?: string }> {
+};
+
+export async function sendEmail(
+  options: SendEmailOptions,
+): Promise<{ success: boolean; error?: string }> {
   if (!process.env.RESEND_API_KEY) {
     console.error('[email] RESEND_API_KEY is not set');
     return { success: false, error: 'Email не налаштовано: відсутній RESEND_API_KEY' };

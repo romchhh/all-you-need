@@ -106,7 +106,7 @@ export function HomeSections({
                 </div>
                 <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
                   {tiles.slice(0, 4).map((tile, index) =>
-                    tile.id > 0 && tile.imageUrl ? (
+                    tile.id > 0 ? (
                       <ListingOverlayCard key={tile.id} card={tile} className="aspect-square" />
                     ) : (
                       <Link

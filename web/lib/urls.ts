@@ -105,3 +105,12 @@ export function businessHref(id: number, name: string): string {
 export function parseBusinessParam(param: string): number | null {
   return parseListingParam(param);
 }
+
+/** ЧПУ: /seller/ivan-petrov-42 */
+export function sellerHref(id: number, name: string): string {
+  return `/seller/${slugify(name)}-${id}`;
+}
+
+export function parseSellerParam(param: string): number | null {
+  return parseListingParam(param);
+}

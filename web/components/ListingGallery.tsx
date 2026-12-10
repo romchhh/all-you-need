@@ -2,20 +2,39 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ImageViewModal } from '@/components/ImageViewModal';
+import { ListingAutoCover } from '@/components/ListingAutoCover';
 
 type Props = {
   images: string[];
   title: string;
+  listingId?: number;
+  description?: string | null;
+  category?: string | null;
+  subcategory?: string | null;
 };
 
-/** Swipeable listing gallery (Mini App parity): snap scroll, dots, thumbs, arrows. */
-export function ListingGallery({ images, title }: Props) {
+/** Swipeable listing gallery + fullscreen lightbox (Mini App parity). */
+export function ListingGallery({
+  images,
+  title,
+  listingId = 0,
+  description,
+  category,
+  subcategory,
+}: Props) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [failed, setFailed] = useState<Set<number>>(new Set());
   const count = images.length;
+  const allFailed = count > 0 && images.every((_, i) => failed.has(i));
+  const showAutoCover = count === 0 || allFailed;
 
   useEffect(() => {
     setActive(0);
+    setLightboxIndex(null);
+    setFailed(new Set());
     if (trackRef.current) trackRef.current.scrollLeft = 0;
   }, [images.join('|')]);
 
@@ -33,10 +52,18 @@ export function ListingGallery({ images, title }: Props) {
     setActive(next);
   }
 
-  if (count === 0) {
+  if (showAutoCover) {
     return (
-      <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-[24px] bg-[var(--tg-lime-soft)] text-sm font-semibold text-[#3F5331]">
-        TradeGround
+      <div className="relative aspect-[4/3] overflow-hidden rounded-[24px]">
+        <ListingAutoCover
+          listingId={listingId}
+          title={title}
+          description={description}
+          category={category}
+          subcategory={subcategory}
+          size="lg"
+          layout="fill"
+        />
       </div>
     );
   }
@@ -51,20 +78,42 @@ export function ListingGallery({ images, title }: Props) {
           style={{ WebkitOverflowScrolling: 'touch' }}
         >
           {images.map((src, index) => (
-            <div
+            <button
               key={`${src}-${index}`}
-              className="relative h-full w-full shrink-0 snap-start"
+              type="button"
+              className="relative flex h-full w-full shrink-0 snap-start cursor-zoom-in items-center justify-center bg-[#eceee8]"
               style={{ minWidth: '100%' }}
+              onClick={() => setLightboxIndex(index)}
+              aria-label={`${title} ${index + 1}`}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={src}
-                alt={`${title} ${index + 1}`}
-                className="h-full w-full select-none object-cover"
-                draggable={false}
-                loading={index === 0 ? 'eager' : 'lazy'}
-              />
-            </div>
+              {failed.has(index) ? (
+                <ListingAutoCover
+                  listingId={listingId}
+                  title={title}
+                  description={description}
+                  category={category}
+                  subcategory={subcategory}
+                  size="lg"
+                  layout="fill"
+                />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={src}
+                  alt={`${title} ${index + 1}`}
+                  className="max-h-full max-w-full select-none object-contain"
+                  draggable={false}
+                  loading={index === 0 ? 'eager' : 'lazy'}
+                  onError={() =>
+                    setFailed((prev) => {
+                      const next = new Set(prev);
+                      next.add(index);
+                      return next;
+                    })
+                  }
+                />
+              )}
+            </button>
           ))}
         </div>
 
@@ -72,7 +121,10 @@ export function ListingGallery({ images, title }: Props) {
           <>
             <button
               type="button"
-              onClick={() => goTo(active - 1)}
+              onClick={(e) => {
+                e.stopPropagation();
+                goTo(active - 1);
+              }}
               disabled={active <= 0}
               className="absolute left-3 top-1/2 z-10 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-black/5 bg-white/90 text-[var(--tg-ink)] shadow-sm disabled:opacity-30 sm:flex"
               aria-label="Previous photo"
@@ -81,7 +133,10 @@ export function ListingGallery({ images, title }: Props) {
             </button>
             <button
               type="button"
-              onClick={() => goTo(active + 1)}
+              onClick={(e) => {
+                e.stopPropagation();
+                goTo(active + 1);
+              }}
               disabled={active >= count - 1}
               className="absolute right-3 top-1/2 z-10 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-black/5 bg-white/90 text-[var(--tg-ink)] shadow-sm disabled:opacity-30 sm:flex"
               aria-label="Next photo"
@@ -94,7 +149,10 @@ export function ListingGallery({ images, title }: Props) {
                 <button
                   key={i}
                   type="button"
-                  onClick={() => goTo(i)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    goTo(i);
+                  }}
                   className="pointer-events-auto h-2 rounded-full transition-all"
                   style={{
                     width: i === active ? 20 : 8,
@@ -118,8 +176,11 @@ export function ListingGallery({ images, title }: Props) {
             <button
               key={`thumb-${src}-${index}`}
               type="button"
-              onClick={() => goTo(index)}
-              className={`h-20 w-20 shrink-0 overflow-hidden rounded-xl ring-2 transition ${
+              onClick={() => {
+                goTo(index);
+                setLightboxIndex(index);
+              }}
+              className={`relative h-20 w-20 shrink-0 overflow-hidden rounded-xl ring-2 transition ${
                 index === active
                   ? 'ring-[var(--tg-olive)]'
                   : 'ring-transparent opacity-80 hover:opacity-100'
@@ -127,12 +188,33 @@ export function ListingGallery({ images, title }: Props) {
               aria-label={`Show photo ${index + 1}`}
               aria-current={index === active}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={src} alt="" className="h-full w-full object-cover" loading="lazy" />
+              {failed.has(index) ? (
+                <ListingAutoCover
+                  listingId={listingId}
+                  title={title}
+                  description={description}
+                  category={category}
+                  subcategory={subcategory}
+                  size="sm"
+                  layout="fill"
+                  showTitle={false}
+                />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={src} alt="" className="h-full w-full object-cover" loading="lazy" />
+              )}
             </button>
           ))}
         </div>
       ) : null}
+
+      <ImageViewModal
+        isOpen={lightboxIndex != null}
+        images={images}
+        initialIndex={lightboxIndex ?? 0}
+        alt={title}
+        onClose={() => setLightboxIndex(null)}
+      />
     </div>
   );
 }

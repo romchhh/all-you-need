@@ -27,6 +27,10 @@ export type WebListingCard = {
   status?: string;
   views?: number;
   favorited?: boolean;
+  /** For auto-cover when imageUrl is null (Mini App parity). */
+  category?: string | null;
+  subcategory?: string | null;
+  description?: string | null;
 };
 
 export type PopularTile = WebListingCard;
@@ -72,6 +76,7 @@ function mapListing(
   row: {
     id: number;
     title: string;
+    description?: string | null;
     price: string;
     currency: string | null;
     isFree: boolean;
@@ -80,6 +85,8 @@ function mapListing(
     optimizedImages: string | null;
     publishedAt: Date | null;
     createdAt: Date;
+    category?: string | null;
+    subcategory?: string | null;
   },
   lang: Lang,
 ): WebListingCard {
@@ -92,12 +99,16 @@ function mapListing(
     city: cityRaw ? cityLabel(cityRaw.split(',')[0].trim(), lang) : '—',
     imageUrl: firstPhotoUrl(row.optimizedImages, row.images),
     timeAgo: formatRelativeTime(row.publishedAt || row.createdAt, lang),
+    category: row.category ?? null,
+    subcategory: row.subcategory ?? null,
+    description: row.description ?? null,
   };
 }
 
 const listingSelect = {
   id: true,
   title: true,
+  description: true,
   price: true,
   currency: true,
   isFree: true,
@@ -106,6 +117,8 @@ const listingSelect = {
   optimizedImages: true,
   publishedAt: true,
   createdAt: true,
+  category: true,
+  subcategory: true,
 } as const;
 
 const businessCardSelect = {
@@ -242,7 +255,6 @@ async function tilesForCategories(categories: string[], lang: Lang): Promise<Pop
   const tiles: PopularTile[] = [];
   for (const row of rows) {
     const card = mapListing(row, lang);
-    if (!card.imageUrl) continue;
     tiles.push(card);
     if (tiles.length >= 4) break;
   }
@@ -281,11 +293,11 @@ export async function listRealtySection(lang: Lang): Promise<RealtySectionData> 
       select: listingSelect,
     });
 
-    const withPhotos = rows.map((row) => mapListing(row, lang)).filter((card) => card.imageUrl);
+    const cards = rows.map((row) => mapListing(row, lang));
     return {
       href,
-      heroImageUrl: withPhotos[0]?.imageUrl || null,
-      cards: withPhotos.slice(0, 4),
+      heroImageUrl: cards.find((card) => card.imageUrl)?.imageUrl || null,
+      cards: cards.slice(0, 4),
     };
   } catch (error) {
     console.error('[listRealtySection]', error);

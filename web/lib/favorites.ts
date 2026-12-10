@@ -12,6 +12,7 @@ function mapCard(
   row: {
     id: number;
     title: string;
+    description?: string | null;
     price: string;
     currency: string | null;
     isFree: boolean;
@@ -20,6 +21,8 @@ function mapCard(
     optimizedImages: string | null;
     publishedAt: Date | null;
     createdAt: Date;
+    category?: string | null;
+    subcategory?: string | null;
   },
   lang: Lang,
 ): WebListingCard {
@@ -32,6 +35,9 @@ function mapCard(
     city: cityRaw ? cityLabel(cityRaw.split(',')[0].trim(), lang) : '—',
     imageUrl: firstPhotoUrl(row.optimizedImages, row.images),
     timeAgo: formatRelativeTime(row.publishedAt || row.createdAt, lang),
+    category: row.category ?? null,
+    subcategory: row.subcategory ?? null,
+    description: row.description ?? null,
   };
 }
 
@@ -52,6 +58,7 @@ export async function listFavoriteCards(userId: number, lang: Lang): Promise<Web
     select: {
       id: true,
       title: true,
+      description: true,
       price: true,
       currency: true,
       isFree: true,
@@ -60,6 +67,8 @@ export async function listFavoriteCards(userId: number, lang: Lang): Promise<Web
       optimizedImages: true,
       publishedAt: true,
       createdAt: true,
+      category: true,
+      subcategory: true,
     },
   });
   const byId = new Map(rows.map((r) => [r.id, r]));

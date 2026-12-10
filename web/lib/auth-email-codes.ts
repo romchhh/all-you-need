@@ -5,6 +5,68 @@ export type AuthCodePurpose = 'email-verify' | 'password-reset';
 
 const CODE_TTL_MS = 15 * 60 * 1000;
 
+/** TradeGround UI tokens (globals.css). */
+const TG = {
+  name: 'TradeGround',
+  header: '#1E201D',
+  footer: '#161815',
+  footerMuted: '#B9B9B8',
+  footerLine: '#323431',
+  lime: '#DDEFBC',
+  limeHover: '#D4E8B0',
+  olive: '#313B2A',
+  ink: '#131313',
+  muted: '#6E6E73',
+  surface: '#EFF4E7',
+  border: '#ECECEC',
+  search: '#2E302D',
+  white: '#FFFFFF',
+};
+
+/** Public asset host — never localhost in outbound mail. */
+function assetBaseUrl(): string {
+  const raw =
+    process.env.EMAIL_ASSET_BASE_URL ||
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    process.env.NEXTAUTH_URL ||
+    'https://web.tradegrnd.com';
+  const cleaned = raw.replace(/\/$/, '');
+  if (/localhost|127\.0\.0\.1/i.test(cleaned)) {
+    return 'https://web.tradegrnd.com';
+  }
+  return cleaned;
+}
+
+function siteUrl(): string {
+  return assetBaseUrl();
+}
+
+function logoMarkUrl(): string {
+  // PNG mark — reliable in email clients (SVG often blocked)
+  return `${assetBaseUrl()}/images/mini-logo.png`;
+}
+
+function supportEmail(): string {
+  return process.env.NEXT_PUBLIC_SUPPORT_EMAIL || 'support@tradegrnd.com';
+}
+
+function instagramHref(): string {
+  return process.env.NEXT_PUBLIC_INSTAGRAM_URL || 'https://www.instagram.com/tradeground';
+}
+
+function telegramHref(): string {
+  const bot = process.env.NEXT_PUBLIC_BOT_USERNAME || 'TradeGroundBot';
+  return process.env.NEXT_PUBLIC_BOT_URL || `https://t.me/${bot.replace(/^@/, '')}`;
+}
+
+function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 export function normalizeAuthEmail(email: string): string {
   return email.trim().toLowerCase();
 }
@@ -63,29 +125,139 @@ export async function consumeAuthCode(
   return { ok: true };
 }
 
-function codeEmailHtml(title: string, intro: string, code: string): string {
+/** TradeGround-styled auth code email (site chrome: header / lime CTA / dark footer). */
+function codeEmailHtml(params: {
+  title: string;
+  intro: string;
+  code: string;
+  ctaLabel: string;
+  lang?: 'uk' | 'ru';
+}): string {
+  const uk = params.lang !== 'ru';
+  const codeLabel = uk ? 'Код підтвердження' : 'Код подтверждения';
+  const ttlNote = uk
+    ? 'Код дійсний 15 хвилин. Якщо ви не запитували цей лист — просто проігноруйте його.'
+    : 'Код действителен 15 минут. Если вы не запрашивали это письмо — просто проигнорируйте его.';
+  const footerTag = uk
+    ? 'Єдина екосистема товарів, послуг і можливостей для життя в Німеччині'
+    : 'Единая экосистема товаров, услуг и возможностей для жизни в Германии';
+  const openTg = uk ? 'Відкрити в Telegram' : 'Открыть в Telegram';
+  const base = siteUrl();
+  const mark = logoMarkUrl();
+  const support = supportEmail();
+  const ig = instagramHref();
+  const tg = telegramHref();
+  const title = escapeHtml(params.title);
+  const intro = escapeHtml(params.intro);
+  const ctaLabel = escapeHtml(params.ctaLabel);
+  const digits = escapeHtml(params.code)
+    .split('')
+    .map(
+      (d) =>
+        `<td style="padding:0 3px;"><span style="display:inline-block;min-width:36px;height:44px;line-height:44px;text-align:center;border-radius:9999px;background:${TG.lime};color:${TG.ink};font-size:20px;font-weight:700;font-family:'Montserrat',Arial,sans-serif;">${d}</span></td>`,
+    )
+    .join('');
+
+  const brandLockup = `
+    <a href="${escapeHtml(base)}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block;">
+      <img src="${escapeHtml(mark)}" alt="" width="36" height="36" style="display:inline-block;vertical-align:middle;border:0;border-radius:10px;" />
+      <span style="display:inline-block;vertical-align:middle;margin-left:10px;font-size:14px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:${TG.lime};font-family:'Montserrat',Arial,sans-serif;">${TG.name}</span>
+    </a>`;
+
   return `<!DOCTYPE html>
-<html lang="ru">
-<body style="margin:0;padding:0;background:#f4f4f2;font-family:Montserrat,Arial,sans-serif;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f2;padding:32px 16px;">
-    <tr><td align="center">
-      <table role="presentation" width="100%" style="max-width:480px;background:#ffffff;border-radius:16px;overflow:hidden;">
-        <tr>
-          <td style="background:#111111;padding:20px 24px;color:#fff;font-size:14px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;">
-            TradeGround
-          </td>
-        </tr>
-        <tr>
-          <td style="padding:28px 24px;color:#1a1a1a;">
-            <h1 style="margin:0 0 12px;font-size:20px;">${title}</h1>
-            <p style="margin:0 0 20px;font-size:14px;line-height:1.5;color:#444;">${intro}</p>
-            <p style="margin:0 0 8px;font-size:12px;color:#888;text-transform:uppercase;letter-spacing:0.08em;">Ваш код</p>
-            <p style="margin:0;font-size:32px;font-weight:700;letter-spacing:0.28em;font-family:ui-monospace,Menlo,monospace;">${code}</p>
-            <p style="margin:20px 0 0;font-size:12px;color:#888;line-height:1.5;">Код дійсний 15 хвилин.</p>
-          </td>
-        </tr>
-      </table>
-    </td></tr>
+<html lang="${uk ? 'uk' : 'ru'}">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${title} — ${TG.name}</title>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body style="margin:0;padding:0;background:${TG.white};font-family:'Montserrat',Arial,Helvetica,sans-serif;-webkit-font-smoothing:antialiased;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:${TG.white};">
+    <tr>
+      <td align="center" style="padding:0;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;margin:0 auto;">
+
+          <!-- Header bar (SiteHeader) -->
+          <tr>
+            <td style="background:${TG.header};padding:20px 24px;text-align:center;">
+              ${brandLockup}
+            </td>
+          </tr>
+
+          <!-- Body -->
+          <tr>
+            <td style="padding:32px 24px 8px;background:${TG.white};">
+              <p style="margin:0 0 8px;font-size:12px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:${TG.olive};">
+                ${TG.name}
+              </p>
+              <h1 style="margin:0 0 12px;font-size:26px;font-weight:700;line-height:1.25;letter-spacing:-0.02em;color:${TG.ink};">
+                ${title}
+              </h1>
+              <p style="margin:0;font-size:15px;line-height:1.55;color:${TG.muted};">
+                ${intro}
+              </p>
+            </td>
+          </tr>
+
+          <!-- Code block (search chip + lime pills) -->
+          <tr>
+            <td style="padding:20px 24px 8px;background:${TG.white};">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:${TG.search};border-radius:22px;overflow:hidden;">
+                <tr>
+                  <td style="padding:22px 18px;text-align:center;">
+                    <p style="margin:0 0 14px;font-size:11px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:${TG.lime};">
+                      ${codeLabel}
+                    </p>
+                    <table role="presentation" cellspacing="0" cellpadding="0" align="center" style="margin:0 auto;">
+                      <tr>${digits}</tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:14px 0 0;font-size:13px;line-height:1.5;color:${TG.muted};">
+                ${ttlNote}
+              </p>
+            </td>
+          </tr>
+
+          <!-- Lime CTA (tg-btn-lime) -->
+          <tr>
+            <td style="padding:20px 24px 36px;background:${TG.white};text-align:center;">
+              <a href="${escapeHtml(base)}/login" target="_blank" rel="noopener"
+                 style="display:inline-block;padding:12px 22px;border-radius:9999px;background:${TG.lime};color:${TG.ink};font-size:13px;font-weight:600;text-decoration:none;font-family:'Montserrat',Arial,sans-serif;">
+                ${ctaLabel}
+              </a>
+            </td>
+          </tr>
+
+          <!-- Footer (SiteFooter dark block) -->
+          <tr>
+            <td style="background:${TG.footer};border-radius:22px 22px 0 0;padding:28px 24px 22px;text-align:center;">
+              ${brandLockup}
+              <p style="margin:12px auto 0;max-width:360px;font-size:13px;line-height:1.45;color:${TG.white};">
+                ${footerTag}
+              </p>
+              <p style="margin:16px 0 0;">
+                <a href="${escapeHtml(base)}" target="_blank" rel="noopener"
+                   style="display:inline-block;padding:8px 16px;border-radius:9999px;background:${TG.white};color:${TG.ink};font-size:12px;font-weight:600;text-decoration:none;">
+                  ${uk ? 'На сайт' : 'На сайт'}
+                </a>
+              </p>
+              <p style="margin:18px 0 0;">
+                <a href="${escapeHtml(ig)}" style="display:inline-block;margin:0 6px;color:${TG.footerMuted};font-size:12px;text-decoration:none;">Instagram</a>
+                <a href="${escapeHtml(tg)}" style="display:inline-block;margin:0 6px;color:${TG.footerMuted};font-size:12px;text-decoration:none;">${openTg}</a>
+                <a href="mailto:${escapeHtml(support)}" style="display:inline-block;margin:0 6px;color:${TG.footerMuted};font-size:12px;text-decoration:none;">${escapeHtml(support)}</a>
+              </p>
+              <p style="margin:16px 0 0;padding-top:14px;border-top:1px solid ${TG.footerLine};font-size:11px;color:${TG.footerMuted};">
+                © ${new Date().getFullYear()} «Tradeground»
+              </p>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
   </table>
 </body>
 </html>`;
@@ -94,25 +266,29 @@ function codeEmailHtml(title: string, intro: string, code: string): string {
 export async function sendVerificationCodeEmail(email: string, code: string) {
   return sendEmail({
     to: email,
-    subject: 'TradeGround: код підтвердження',
-    text: `Ваш код підтвердження: ${code}\n\nКод дійсний 15 хвилин.`,
-    html: codeEmailHtml(
-      'Підтвердження email',
-      'Щоб завершити реєстрацію в TradeGround, введіть цей код на сайті.',
+    subject: `${TG.name}: код підтвердження`,
+    text: `Ваш код підтвердження TradeGround: ${code}\n\nКод дійсний 15 хвилин.\n\n${siteUrl()}/login`,
+    html: codeEmailHtml({
+      title: 'Підтвердження email',
+      intro: 'Щоб завершити реєстрацію в TradeGround, введіть цей код на сайті.',
       code,
-    ),
+      ctaLabel: 'Відкрити TradeGround',
+      lang: 'uk',
+    }),
   });
 }
 
 export async function sendPasswordResetCodeEmail(email: string, code: string) {
   return sendEmail({
     to: email,
-    subject: 'TradeGround: скидання пароля',
-    text: `Ваш код для скидання пароля: ${code}\n\nКод дійсний 15 хвилин.`,
-    html: codeEmailHtml(
-      'Скидання пароля',
-      'Введіть цей код на сайті, щоб встановити новий пароль.',
+    subject: `${TG.name}: скидання пароля`,
+    text: `Ваш код для скидання пароля TradeGround: ${code}\n\nКод дійсний 15 хвилин.\n\n${siteUrl()}/login`,
+    html: codeEmailHtml({
+      title: 'Скидання пароля',
+      intro: 'Введіть цей код на сайті, щоб встановити новий пароль.',
       code,
-    ),
+      ctaLabel: 'Відкрити TradeGround',
+      lang: 'uk',
+    }),
   });
 }

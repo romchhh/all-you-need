@@ -3,9 +3,11 @@ import { cityLabel } from '@/lib/cities';
 import { categoryListingWhere } from '@/lib/categories';
 import { formatPriceLabel, formatRelativeTime } from '@/lib/listing-format';
 import { firstPhotoUrl, parseImageList, toPublicUrl } from '@/lib/media';
-import { listingHref } from '@/lib/urls';
+import { businessHref, listingHref, sellerHref } from '@/lib/urls';
 import type { Lang } from '@/lib/i18n';
 import type { WebListingCard } from '@/lib/home';
+import { isPriceChangeFresh } from '@/lib/price-change';
+import { rankSimilarListings } from '@/lib/similar-listings-rank';
 
 const ACTIVE = { in: ['active', 'approved'] };
 
@@ -63,6 +65,7 @@ export function parseListingDisplayConfig(raw: string | null | undefined): Listi
 const listingCardSelect = {
   id: true,
   title: true,
+  description: true,
   price: true,
   currency: true,
   isFree: true,
@@ -73,6 +76,8 @@ const listingCardSelect = {
   createdAt: true,
   status: true,
   views: true,
+  category: true,
+  subcategory: true,
 } as const;
 
 /**
@@ -136,6 +141,7 @@ function mapCard(
   row: {
     id: number;
     title: string;
+    description?: string | null;
     price: string;
     currency: string | null;
     isFree: boolean;
@@ -146,6 +152,8 @@ function mapCard(
     createdAt: Date;
     status?: string;
     views?: number;
+    category?: string | null;
+    subcategory?: string | null;
   },
   lang: Lang,
 ): WebListingCard {
@@ -161,6 +169,9 @@ function mapCard(
     timeAgo: formatRelativeTime(row.publishedAt || row.createdAt, lang),
     status: row.status,
     views: row.views,
+    category: row.category ?? null,
+    subcategory: row.subcategory ?? null,
+    description: row.description ?? null,
   };
 }
 
@@ -204,20 +215,7 @@ export async function listCatalog(opts: {
       orderBy: opts.userId ? [{ updatedAt: 'desc' }, { id: 'desc' }] : orderBy,
       take: limit,
       skip: offset,
-      select: {
-        id: true,
-        title: true,
-        price: true,
-        currency: true,
-        isFree: true,
-        location: true,
-        images: true,
-        optimizedImages: true,
-        publishedAt: true,
-        createdAt: true,
-        status: true,
-        views: true,
-      },
+      select: listingCardSelect,
     });
 
     return rows.map((row) => mapCard(row, opts.lang));
@@ -244,29 +242,41 @@ export async function getUserListingStats(userId: number) {
   };
 }
 
+export type ListingSeller = {
+  kind: 'user' | 'business';
+  id: number;
+  userId: number;
+  name: string;
+  avatar: string | null;
+  phone: string | null;
+  username: string | null;
+  telegram: string | null;
+  href: string;
+  subtitle: string | null;
+  rating: number | null;
+  reviewsCount: number | null;
+};
+
 export type ListingDetail = {
   id: number;
   title: string;
   description: string;
   priceLabel: string;
+  previousPriceLabel: string | null;
   city: string;
   location: string;
   category: string;
   subcategory: string | null;
   condition: string | null;
   views: number;
+  favoritesCount: number;
   status: string;
   images: string[];
   timeAgo: string;
+  publishedLabel: string;
   isFree: boolean;
   profileType: string;
-  seller: {
-    id: number;
-    name: string;
-    avatar: string | null;
-    phone: string | null;
-    username: string | null;
-  };
+  seller: ListingSeller;
 };
 
 export async function getListingDetail(id: number, lang: Lang): Promise<ListingDetail | null> {
@@ -283,6 +293,20 @@ export async function getListingDetail(id: number, lang: Lang): Promise<ListingD
             username: true,
             avatar: true,
             phone: true,
+            rating: true,
+            reviewsCount: true,
+            businessProfile: {
+              select: {
+                id: true,
+                businessName: true,
+                logo: true,
+                phone: true,
+                telegram: true,
+                city: true,
+                isPublished: true,
+                subscriptionStatus: true,
+              },
+            },
           },
         },
       },
@@ -297,33 +321,183 @@ export async function getListingDetail(id: number, lang: Lang): Promise<ListingD
       new Set(paths.map((p) => toPublicUrl(p)).filter((u): u is string => !!u)),
     );
 
+    const user = row.user;
+    const personalName = sellerName(user);
+    const biz = user.businessProfile;
+    const bizVisible =
+      !!biz && (biz.isPublished || biz.subscriptionStatus === 'active');
+    const useBusiness = row.profileType === 'business' && bizVisible;
+
+    let seller: ListingSeller;
+    if (useBusiness && biz) {
+      const name = (biz.businessName || personalName).trim();
+      seller = {
+        kind: 'business',
+        id: biz.id,
+        userId: user.id,
+        name,
+        avatar: biz.logo ? toPublicUrl(biz.logo) : user.avatar ? toPublicUrl(user.avatar) : null,
+        phone: biz.phone || user.phone,
+        username: user.username,
+        telegram: biz.telegram,
+        href: businessHref(biz.id, name),
+        subtitle: biz.city?.trim() || null,
+        rating: user.rating ?? null,
+        reviewsCount: user.reviewsCount ?? null,
+      };
+    } else {
+      seller = {
+        kind: 'user',
+        id: user.id,
+        userId: user.id,
+        name: personalName,
+        avatar: user.avatar ? toPublicUrl(user.avatar) : null,
+        phone: user.phone,
+        username: user.username,
+        telegram: user.username ? `@${user.username}` : null,
+        href: sellerHref(user.id, personalName),
+        subtitle: user.username ? `@${user.username}` : null,
+        rating: user.rating ?? null,
+        reviewsCount: user.reviewsCount ?? null,
+      };
+    }
+
+    const favoritesCount =
+      (await prisma.favorite.count({ where: { listingId: row.id } }).catch(() => 0)) +
+      (row.favoriteBoost || 0);
+
+    const showPrev =
+      !!row.previousPrice &&
+      row.previousPrice !== row.price &&
+      isPriceChangeFresh(row.priceChangedAt);
+
     return {
       id: row.id,
       title: row.title,
       description: row.description,
       priceLabel: formatPriceLabel(row, lang),
+      previousPriceLabel: showPrev
+        ? formatPriceLabel(
+            {
+              price: row.previousPrice || '',
+              currency: row.currency,
+              isFree: false,
+            },
+            lang,
+          )
+        : null,
       city: cityLabel((row.location || '').split(',')[0].trim() || '—', lang),
       location: row.location,
       category: row.category,
       subcategory: row.subcategory,
       condition: row.condition,
       views: row.views,
+      favoritesCount,
       status: row.status,
       images,
       timeAgo: formatRelativeTime(row.publishedAt || row.createdAt, lang),
+      publishedLabel: (row.publishedAt || row.createdAt).toLocaleDateString(
+        lang === 'uk' ? 'uk-UA' : 'ru-RU',
+        { day: 'numeric', month: 'long', year: 'numeric' },
+      ),
       isFree: row.isFree,
       profileType: row.profileType,
-      seller: {
-        id: row.user.id,
-        name: sellerName(row.user),
-        avatar: row.user.avatar ? toPublicUrl(row.user.avatar) : null,
-        phone: row.user.phone,
-        username: row.user.username,
-      },
+      seller,
     };
   } catch (error) {
     console.error('[getListingDetail]', error);
     return null;
+  }
+}
+
+export async function listSimilarForListing(
+  listing: {
+    id: number;
+    title: string;
+    description: string;
+    category: string;
+    subcategory: string | null;
+    priceLabel: string;
+    isFree: boolean;
+  },
+  lang: Lang,
+  limit = 12,
+): Promise<WebListingCard[]> {
+  try {
+    const rows = await prisma.listing.findMany({
+      where: {
+        status: ACTIVE,
+        id: { not: listing.id },
+        OR: [
+          { category: listing.category },
+          ...(listing.subcategory ? [{ subcategory: listing.subcategory }] : []),
+        ],
+      },
+      orderBy: [{ views: 'desc' }, { id: 'desc' }],
+      take: 80,
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        category: true,
+        subcategory: true,
+        price: true,
+        currency: true,
+        isFree: true,
+        location: true,
+        images: true,
+        optimizedImages: true,
+        publishedAt: true,
+        createdAt: true,
+      },
+    });
+
+    const ranked = rankSimilarListings(
+      {
+        id: listing.id,
+        title: listing.title,
+        description: listing.description,
+        category: listing.category,
+        subcategory: listing.subcategory,
+        price: listing.priceLabel,
+        isFree: listing.isFree,
+      },
+      rows,
+      limit,
+    );
+
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    return ranked
+      .map((c) => byId.get(c.id))
+      .filter((r): r is NonNullable<typeof r> => !!r)
+      .map((r) => mapCard(r, lang));
+  } catch (error) {
+    console.error('[listSimilarForListing]', error);
+    return [];
+  }
+}
+
+export async function listSellerOtherListings(
+  userId: number,
+  excludeId: number,
+  lang: Lang,
+  limit = 12,
+): Promise<WebListingCard[]> {
+  try {
+    const rows = await prisma.listing.findMany({
+      where: {
+        userId,
+        status: ACTIVE,
+        id: { not: excludeId },
+      },
+      orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+      select: listingCardSelect,
+    });
+    return rows.map((row) => mapCard(row, lang));
+  } catch (error) {
+    console.error('[listSellerOtherListings]', error);
+    return [];
   }
 }
 

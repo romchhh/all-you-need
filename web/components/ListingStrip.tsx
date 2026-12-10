@@ -1,0 +1,70 @@
+import Link from 'next/link';
+import { ListingAutoCover } from '@/components/ListingAutoCover';
+import type { WebListingCard } from '@/lib/home';
+import type { Lang } from '@/lib/i18n';
+import { withLang } from '@/lib/locale-path';
+
+type Props = {
+  title: string;
+  cards: WebListingCard[];
+  lang: Lang;
+  seeAllHref?: string;
+  seeAllLabel?: string;
+};
+
+/** Compact horizontal similar / seller listings strip (Mini App parity). */
+export function ListingStrip({ title, cards, lang, seeAllHref, seeAllLabel }: Props) {
+  if (cards.length === 0) return null;
+
+  return (
+    <section className="mt-10 sm:mt-12">
+      <div className="mb-3 flex items-end justify-between gap-3">
+        <h2 className="text-[16px] font-semibold text-[var(--tg-ink)] sm:text-[18px]">{title}</h2>
+        {seeAllHref && seeAllLabel ? (
+          <Link
+            href={withLang(seeAllHref, lang)}
+            className="text-[13px] font-medium text-[var(--tg-olive)] hover:underline"
+          >
+            {seeAllLabel}
+          </Link>
+        ) : null}
+      </div>
+      <div className="flex gap-2.5 overflow-x-auto pb-1 scrollbar-hide">
+        {cards.map((card) => (
+          <Link
+            key={card.id}
+            href={withLang(card.href, lang)}
+            className="relative h-[5.75rem] w-[5.75rem] shrink-0 overflow-hidden rounded-xl bg-[#eceee8] sm:h-[6.5rem] sm:w-[6.5rem]"
+          >
+            {card.imageUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={card.imageUrl}
+                alt=""
+                className="absolute inset-0 h-full w-full object-cover"
+                loading="lazy"
+              />
+            ) : (
+              <ListingAutoCover
+                listingId={card.id}
+                title={card.title}
+                description={card.description}
+                category={card.category}
+                subcategory={card.subcategory}
+                size="sm"
+                layout="fill"
+              />
+            )}
+            {card.imageUrl ? (
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-1.5 pb-1.5 pt-8">
+                <p className="line-clamp-2 text-center text-[9px] font-medium leading-tight text-white sm:text-[10px]">
+                  {card.title}
+                </p>
+              </div>
+            ) : null}
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
