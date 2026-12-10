@@ -16,9 +16,11 @@ services:
     ports: !reset []
     environment:
       PORT: ${APP_PORT:-3000}
-      DATABASE_URL: postgresql://${POSTGRES_USER:-ayn}:${POSTGRES_PASSWORD:-ayn_dev_password}@127.0.0.1:5432/${POSTGRES_DB:-ayn_marketplace}?schema=public
+      DATABASE_URL: postgresql://${POSTGRES_USER:-ayn}:${POSTGRES_PASSWORD:-ayn_dev_password}@127.0.0.1:5432/${POSTGRES_DB:-ayn_marketplace}?schema=public&connection_limit=5&pool_timeout=10
       POSTGRES_HOST: 127.0.0.1
       POSTGRES_PORT: "5432"
+      PRISMA_CONNECTION_LIMIT: "5"
+      NODE_OPTIONS: --max-old-space-size=384
     depends_on: !reset
 
   web:
@@ -27,15 +29,22 @@ services:
     environment:
       PORT: ${WEB_PORT:-3005}
       HOSTNAME: "0.0.0.0"
-      DATABASE_URL: postgresql://${POSTGRES_USER:-ayn}:${POSTGRES_PASSWORD:-ayn_dev_password}@127.0.0.1:5432/${POSTGRES_DB:-ayn_marketplace}?schema=public
+      DATABASE_URL: postgresql://${POSTGRES_USER:-ayn}:${POSTGRES_PASSWORD:-ayn_dev_password}@127.0.0.1:5432/${POSTGRES_DB:-ayn_marketplace}?schema=public&connection_limit=3&pool_timeout=10
       NEXTAUTH_URL: ${NEXTAUTH_URL:-https://web.tradegrnd.com}
       NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://web.tradegrnd.com}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://tradegrnd.com}
+      LISTINGS_UPLOAD_DIR: ${LISTINGS_UPLOAD_DIR:-/app/public/listings/web}
+      LISTINGS_PUBLIC_PREFIX: /listings/web
+      AVATARS_UPLOAD_DIR: ${AVATARS_UPLOAD_DIR:-/app/public/avatars}
+      PRISMA_CONNECTION_LIMIT: "3"
+      NODE_OPTIONS: --max-old-space-size=288
     depends_on: !reset
 
   bot:
     network_mode: host
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-ayn}:${POSTGRES_PASSWORD:-ayn_dev_password}@127.0.0.1:5432/${POSTGRES_DB:-ayn_marketplace}?schema=public
+      DATABASE_URL: postgresql://${POSTGRES_USER:-ayn}:${POSTGRES_PASSWORD:-ayn_dev_password}@127.0.0.1:5432/${POSTGRES_DB:-ayn_marketplace}?schema=public&connection_limit=2&pool_timeout=10
       POSTGRES_HOST: 127.0.0.1
       POSTGRES_PORT: "5432"
+      PRISMA_CONNECTION_LIMIT: "2"
     depends_on: !reset {}

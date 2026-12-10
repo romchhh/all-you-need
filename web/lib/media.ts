@@ -19,6 +19,14 @@ export function toAppPath(imagePath: string | null | undefined): string {
   if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) return imagePath;
   if (imagePath.startsWith('/uploads/')) return imagePath;
   if (imagePath.startsWith('data:')) return imagePath;
+  // Shared with Mini App public/ (served from NEXT_PUBLIC_APP_URL)
+  if (
+    imagePath.startsWith('/listings/') ||
+    imagePath.startsWith('/avatars/') ||
+    imagePath.startsWith('/business/')
+  ) {
+    return imagePath;
+  }
 
   const cleanPath = (imagePath.split('?')[0] || imagePath).replace(/^\/+/, '');
   if (!cleanPath) return '';
@@ -26,7 +34,11 @@ export function toAppPath(imagePath: string | null | undefined): string {
   if (cleanPath.startsWith('uploads/')) {
     return `/${cleanPath}`;
   }
-  if (cleanPath.startsWith('business/') || cleanPath.startsWith('avatars/')) {
+  if (
+    cleanPath.startsWith('business/') ||
+    cleanPath.startsWith('avatars/') ||
+    cleanPath.startsWith('listings/')
+  ) {
     return `/${cleanPath}`;
   }
   if (cleanPath.includes('parsed_photos')) {
@@ -42,12 +54,11 @@ export function toAppPath(imagePath: string | null | undefined): string {
 export function toPublicUrl(imagePath: string | null | undefined): string | null {
   const path = toAppPath(imagePath);
   if (!path) return null;
-  if (
-    path.startsWith('http://') ||
-    path.startsWith('https://') ||
-    path.startsWith('data:') ||
-    path.startsWith('/uploads/')
-  ) {
+  if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:')) {
+    return path;
+  }
+  // Local-only web uploads stay on web origin; shared Mini App paths use APP_ORIGIN
+  if (path.startsWith('/uploads/')) {
     return path;
   }
   return `${APP_ORIGIN}${path}`;

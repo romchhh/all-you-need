@@ -71,6 +71,17 @@ Only web:
 ./docker/compose.sh up -d --build web
 ```
 
+### Tandem (app + web) — resource notes
+
+| Service | Default RAM cap | Prisma `connection_limit` |
+|--------|------------------|---------------------------|
+| `app` (Mini App :3000) | 512MB (`APP_MEM_LIMIT`) | 5 |
+| `web` (:3005) | 384MB (`WEB_MEM_LIMIT`) | 3 |
+| `bot` | 320MB (`BOT_MEM_LIMIT`) | 2 |
+
+- Shared media: `app/public/{listings,avatars,business}` mounted into **both** containers. Web writes listings to `/listings/web/...` and avatars to `/avatars/...` so Mini App can serve them via `NEXT_PUBLIC_APP_URL`.
+- Override caps via env: `APP_MEM_LIMIT`, `WEB_MEM_LIMIT`, `BOT_MEM_LIMIT`, `APP_CPUS`, `WEB_CPUS`, `BOT_CPUS`.
+
 Nginx example: [`docker/nginx-web.tradegrnd.com.conf.example`](../docker/nginx-web.tradegrnd.com.conf.example).
 
 Google OAuth redirect URIs must include `https://web.tradegrnd.com/api/auth/callback/google`.

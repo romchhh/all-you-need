@@ -1,8 +1,28 @@
 import { mkdir, writeFile } from 'fs/promises';
 import path from 'path';
+import { existsSync } from 'fs';
 import { randomBytes } from 'crypto';
 
-const UPLOAD_ROOT = path.join(process.cwd(), 'public', 'uploads', 'listings');
+/**
+ * Prefer shared Mini App listings dir so web + app serve the same files.
+ * Docker sets LISTINGS_UPLOAD_DIR=/app/public/listings/web
+ */
+function resolveListingsRoot(): { absDir: string; publicPrefix: string } {
+  if (process.env.LISTINGS_UPLOAD_DIR) {
+    return {
+      absDir: process.env.LISTINGS_UPLOAD_DIR,
+      publicPrefix: process.env.LISTINGS_PUBLIC_PREFIX || '/listings/web',
+    };
+  }
+  const shared = path.join(process.cwd(), '..', 'app', 'public', 'listings', 'web');
+  if (existsSync(path.join(process.cwd(), '..', 'app', 'public', 'listings'))) {
+    return { absDir: shared, publicPrefix: '/listings/web' };
+  }
+  return {
+    absDir: path.join(process.cwd(), 'public', 'uploads', 'listings'),
+    publicPrefix: '/uploads/listings',
+  };
+}
 
 function isDataUrl(value: string) {
   return value.startsWith('data:image/');
@@ -26,7 +46,8 @@ export async function persistListingImages(
   images: string[],
 ): Promise<string[]> {
   if (!images.length) return [];
-  const dir = path.join(UPLOAD_ROOT, String(userId));
+  const { absDir, publicPrefix } = resolveListingsRoot();
+  const dir = path.join(absDir, String(userId));
   await mkdir(dir, { recursive: true });
 
   const out: string[] = [];
@@ -43,7 +64,7 @@ export async function persistListingImages(
     if (parsed.buffer.length > 6 * 1024 * 1024) continue;
     const filename = `${Date.now()}_${randomBytes(4).toString('hex')}.${parsed.ext}`;
     await writeFile(path.join(dir, filename), parsed.buffer);
-    out.push(`/uploads/listings/${userId}/${filename}`);
+    out.push(`${publicPrefix}/${userId}/${filename}`);
   }
   return out;
 }

@@ -77,6 +77,7 @@ app/public/listings/optimized/*
 app/public/listings/originals/*
 !app/public/avatars/.gitkeep
 !app/public/listings/.gitkeep
+!app/public/listings/web/.gitkeep
 
 # Web uploads
 web/public/uploads/listings/**

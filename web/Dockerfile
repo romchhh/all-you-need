@@ -24,9 +24,10 @@ ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3005
 ENV HOSTNAME=0.0.0.0
+ENV NODE_OPTIONS=--max-old-space-size=288
 COPY --from=builder /src/web/.next/standalone ./
 COPY --from=builder /src/web/.next/static ./.next/static
 COPY --from=builder /src/web/public ./public
-RUN mkdir -p public/uploads/listings public/uploads/avatars
+RUN mkdir -p public/listings/web public/avatars public/uploads/listings public/uploads/avatars
 EXPOSE 3005
 CMD ["node", "server.js"]

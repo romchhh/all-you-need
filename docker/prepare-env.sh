@@ -17,6 +17,14 @@ copy_if_missing() {
 copy_if_missing "$ROOT/.env.example" "$ROOT/.env"
 copy_if_missing "$ROOT/bot/.env.example" "$ROOT/bot/.env"
 copy_if_missing "$ROOT/app/.env.example" "$ROOT/app/.env"
+copy_if_missing "$ROOT/web/.env.example" "$ROOT/web/.env"
+
+mkdir -p \
+  "$ROOT/app/public/listings/web" \
+  "$ROOT/app/public/avatars" \
+  "$ROOT/app/public/business" \
+  "$ROOT/web/public/uploads/listings" \
+  "$ROOT/web/public/uploads/avatars"
 
 # Compose підставляє ${WEBAPP_URL} з кореневого .env під час build
 if [ ! -f "$ROOT/.env" ] && [ -f "$ROOT/bot/.env" ]; then

@@ -4,7 +4,16 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   // Next 16 otherwise writes AGENTS.md / CLAUDE.md into the app folder.
   agentRules: false,
+  poweredByHeader: false,
+  compress: true,
+  experimental: {
+    optimizePackageImports: ['lucide-react'],
+  },
   images: {
+    // Keep transforms light — web mostly uses <img> / public URLs from Mini App.
+    formats: ['image/webp'],
+    deviceSizes: [640, 750, 1080, 1280],
+    imageSizes: [64, 96, 128, 256],
     remotePatterns: [
       { protocol: 'https', hostname: '**.googleusercontent.com' },
       { protocol: 'https', hostname: 'lh3.googleusercontent.com' },

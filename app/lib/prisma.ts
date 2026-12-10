@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import { getDatabaseConfigError, isPostgres, normalizeTelegramIdForDb, sqlUserTelegramIdWhere, tableExistsQuery, tableInfoQuery, toPgParams } from './dbSql';
+import { withPrismaPool } from './prisma-url';
 
 // Глобальна змінна для відстеження чи таблиця Favorite вже перевірена
 let favoriteTableInitialized = false;
@@ -11,12 +12,15 @@ const globalForPrisma = globalThis as unknown as {
   dbOptimized: boolean | undefined;
 };
 
+const datasourceUrl = withPrismaPool(process.env.DATABASE_URL, { connectionLimit: 5 });
+
 export const prisma =
   globalForPrisma.prisma ??
   new PrismaClient({
     // Вимкнути логування помилок Prisma - ми обробляємо їх вручну
     // Це приховує помилки "Execute returned results" для SQLite DDL команд
     log: [],
+    ...(datasourceUrl ? { datasources: { db: { url: datasourceUrl } } } : {}),
   });
 
 /** Автоматично адаптує raw SQL (? → $n, datetime('now') → NOW()) для PostgreSQL. */
@@ -52,7 +56,8 @@ function patchRawSql(client: PrismaClient) {
 
 patchRawSql(prisma);
 
-if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma;
+// Always reuse one client per process (app + web share one Postgres — avoid leaks).
+globalForPrisma.prisma = prisma;
 
 // Оптимізуємо SQLite для кращої продуктивності та уникнення блокувань
 let dbOptimized = globalForPrisma.dbOptimized ?? false;

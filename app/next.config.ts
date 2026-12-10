@@ -7,23 +7,23 @@ const listingMediaCacheHeader = {
 };
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  poweredByHeader: false,
+  compress: true,
   // Вимкнути Server Actions для уникнення помилок
   experimental: {
     serverActions: {
       bodySizeLimit: '200mb', // Збільшено для великих ZIP файлів
     },
+    optimizePackageImports: ['lucide-react'],
   },
-  // Збільшуємо обмеження для API routes (для App Router)
-  // Це працює через збільшення memory limit для Node.js runtime
-  // Додати обробку помилок
+  // Менший буфер сторінок у dev — менше RAM
   onDemandEntries: {
-    maxInactiveAge: 25 * 1000,
-    pagesBufferLength: 2,
+    maxInactiveAge: 15 * 1000,
+    pagesBufferLength: 1,
   },
   // Налаштування для Next.js Image компонента
   images: {
-    // Дозволяємо зображення з локального API
+    // Додаємо зображення з локального API
     remotePatterns: [
       {
         protocol: 'https',
@@ -34,13 +34,13 @@ const nextConfig: NextConfig = {
         hostname: '**',
       },
     ],
-    // Дозволяємо неоптимізовані зображення для Telegram WebApp сумісності
+    // Додаємо неоптимізовані зображення для Telegram WebApp сумісності
     unoptimized: false,
-    // Формати зображень
-    formats: ['image/webp', 'image/avif'],
-    // Розміри для responsive images
-    deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
-    imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
+    // webp only — avif коштує CPU на слабкому VPS
+    formats: ['image/webp'],
+    // Менше варіантів розмірів = менше роботи image optimizer
+    deviceSizes: [640, 750, 828, 1080, 1200, 1920],
+    imageSizes: [32, 48, 64, 96, 128, 256],
   },
   // Headers для Telegram WebApp та Ngrok сумісності
   async headers() {
