@@ -1,4 +1,4 @@
-import { prisma } from '@/lib/prisma';
+import { ensureCreatedViaColumn, prisma } from '@/lib/prisma';
 import { cityLabel } from '@/lib/cities';
 import { categoryListingWhere } from '@/lib/categories';
 import { formatPriceLabel, formatRelativeTime } from '@/lib/listing-format';
@@ -279,37 +279,60 @@ export type ListingDetail = {
   seller: ListingSeller;
 };
 
-export async function getListingDetail(id: number, lang: Lang): Promise<ListingDetail | null> {
-  try {
-    const row = await prisma.listing.findUnique({
-      where: { id },
-      include: {
-        user: {
-          select: {
-            id: true,
-            name: true,
-            firstName: true,
-            lastName: true,
-            username: true,
-            avatar: true,
-            phone: true,
-            rating: true,
-            reviewsCount: true,
-            businessProfile: {
-              select: {
-                id: true,
-                businessName: true,
-                logo: true,
-                phone: true,
-                telegram: true,
-                city: true,
-                isPublished: true,
-                subscriptionStatus: true,
-              },
-            },
-          },
+const listingDetailSelect = {
+  id: true,
+  title: true,
+  description: true,
+  price: true,
+  previousPrice: true,
+  priceChangedAt: true,
+  currency: true,
+  isFree: true,
+  category: true,
+  subcategory: true,
+  condition: true,
+  location: true,
+  views: true,
+  favoriteBoost: true,
+  status: true,
+  images: true,
+  optimizedImages: true,
+  profileType: true,
+  publishedAt: true,
+  createdAt: true,
+  user: {
+    select: {
+      id: true,
+      name: true,
+      firstName: true,
+      lastName: true,
+      username: true,
+      avatar: true,
+      phone: true,
+      rating: true,
+      reviewsCount: true,
+      businessProfile: {
+        select: {
+          id: true,
+          businessName: true,
+          logo: true,
+          phone: true,
+          telegram: true,
+          city: true,
+          isPublished: true,
+          subscriptionStatus: true,
         },
       },
+    },
+  },
+} as const;
+
+export async function getListingDetail(id: number, lang: Lang): Promise<ListingDetail | null> {
+  try {
+    // Explicit select: avoid selecting columns that may not be migrated yet (e.g. createdVia).
+    const row = await prisma.listing.findUnique({
+      where: { id },
+      select: listingDetailSelect,
     });
     if (!row) return null;
 
@@ -524,26 +547,36 @@ export async function createListingForUser(
   });
   if (!user) throw new Error('USER_NOT_FOUND');
 
-  const listing = await prisma.listing.create({
-    data: {
-      userId,
-      title: data.title.trim(),
-      description: data.description.trim(),
-      price: data.isFree ? '0' : data.price.trim(),
-      currency: data.currency || 'EUR',
-      isFree: data.isFree,
-      category: data.category,
-      subcategory: data.subcategory || null,
-      location: data.location.trim(),
-      condition: data.condition || null,
-      autoRenew: !!data.autoRenew,
-      profileType: data.profileType === 'business' ? 'business' : 'personal',
-      createdVia: 'web',
-      images: data.imagesJson || '[]',
-      status: 'pending_moderation',
-      moderationStatus: 'pending',
-    },
-  });
+  const baseData = {
+    userId,
+    title: data.title.trim(),
+    description: data.description.trim(),
+    price: data.isFree ? '0' : data.price.trim(),
+    currency: data.currency || 'EUR',
+    isFree: data.isFree,
+    category: data.category,
+    subcategory: data.subcategory || null,
+    location: data.location.trim(),
+    condition: data.condition || null,
+    autoRenew: !!data.autoRenew,
+    profileType: data.profileType === 'business' ? 'business' : 'personal',
+    images: data.imagesJson || '[]',
+    status: 'pending_moderation',
+    moderationStatus: 'pending',
+  } as const;
+
+  await ensureCreatedViaColumn();
+
+  let listing;
+  try {
+    listing = await prisma.listing.create({
+      data: { ...baseData, createdVia: 'web' },
+    });
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    if (!msg.includes('createdVia')) throw error;
+    listing = await prisma.listing.create({ data: { ...baseData } });
+  }
 
   if (!user.hasUsedFreeAd) {
     await prisma.user.update({
@@ -580,6 +613,14 @@ export async function updateListingForUser(
 ) {
   const existing = await prisma.listing.findFirst({
     where: { id: listingId, userId },
+    select: {
+      id: true,
+      price: true,
+      title: true,
+      description: true,
+      images: true,
+      status: true,
+    },
   });
   if (!existing) return null;
 

@@ -23,6 +23,23 @@ export default async function EditSellPage({ params, searchParams }: PageProps) 
   const listingId = Number(p?.id);
   const listing = await prisma.listing.findFirst({
     where: { id: listingId, userId },
+    select: {
+      id: true,
+      title: true,
+      description: true,
+      price: true,
+      currency: true,
+      isFree: true,
+      category: true,
+      subcategory: true,
+      condition: true,
+      location: true,
+      autoRenew: true,
+      images: true,
+      optimizedImages: true,
+      profileType: true,
+      status: true,
+    },
   });
   if (!listing) redirect(withLang('/profile', lang));
 

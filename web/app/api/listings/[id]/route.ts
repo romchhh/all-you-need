@@ -61,7 +61,10 @@ export async function DELETE(_request: NextRequest, context: Ctx) {
     if (userId == null) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     const p = context.params instanceof Promise ? await context.params : context.params;
     const listingId = Number(p.id);
-    const existing = await prisma.listing.findFirst({ where: { id: listingId, userId } });
+    const existing = await prisma.listing.findFirst({
+      where: { id: listingId, userId },
+      select: { id: true },
+    });
     if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     await prisma.listing.delete({ where: { id: listingId } });
     return NextResponse.json({ ok: true });
