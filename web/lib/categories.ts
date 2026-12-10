@@ -84,6 +84,15 @@ export function categoryListingWhere(slug: string): Record<string, unknown> {
 
 const ACTIVE_LISTING = { in: ['active', 'approved'] };
 
+export type CategoryShowcase = {
+  id: (typeof WEB_CATEGORIES)[number]['id'];
+  slug: string;
+  localeKey: (typeof WEB_CATEGORIES)[number]['localeKey'];
+  count: number;
+  /** Up to 3 cover photos from live listings. */
+  images: string[];
+};
+
 /** Live listing counts per web nav category (from shared DB). */
 export async function listCategoryCounts(): Promise<
   Array<{
@@ -93,32 +102,54 @@ export async function listCategoryCounts(): Promise<
     count: number;
   }>
 > {
+  const showcases = await listCategoryShowcases();
+  return showcases.map(({ id, slug, localeKey, count }) => ({ id, slug, localeKey, count }));
+}
+
+/** Counts + cover photos for the categories mosaic. */
+export async function listCategoryShowcases(): Promise<CategoryShowcase[]> {
   const { prisma } = await import('@/lib/prisma');
+  const { firstPhotoUrl } = await import('@/lib/media');
   try {
-    const counts = await Promise.all(
+    return await Promise.all(
       WEB_CATEGORIES.map(async (cat) => {
-        const count = await prisma.listing.count({
-          where: {
-            status: ACTIVE_LISTING,
-            ...categoryListingWhere(cat.slug),
-          },
-        });
+        const where = {
+          status: ACTIVE_LISTING,
+          ...categoryListingWhere(cat.slug),
+        };
+        const [count, rows] = await Promise.all([
+          prisma.listing.count({ where }),
+          prisma.listing.findMany({
+            where,
+            orderBy: [{ views: 'desc' }, { id: 'desc' }],
+            take: 12,
+            select: { images: true, optimizedImages: true },
+          }),
+        ]);
+        const images: string[] = [];
+        for (const row of rows) {
+          const url = firstPhotoUrl(row.optimizedImages, row.images);
+          if (!url || images.includes(url)) continue;
+          images.push(url);
+          if (images.length >= 3) break;
+        }
         return {
           id: cat.id,
           slug: cat.slug,
           localeKey: cat.localeKey,
           count,
+          images,
         };
       }),
     );
-    return counts;
   } catch (error) {
-    console.error('[listCategoryCounts]', error);
+    console.error('[listCategoryShowcases]', error);
     return WEB_CATEGORIES.map((cat) => ({
       id: cat.id,
       slug: cat.slug,
       localeKey: cat.localeKey,
       count: 0,
+      images: [],
     }));
   }
 }
