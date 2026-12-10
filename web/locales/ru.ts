@@ -107,7 +107,7 @@ export type WebLocale = {
 
 export const ru: WebLocale = {
   searchPlaceholder: 'Что вы ищете?',
-  cityDefault: 'Берлин',
+  cityDefault: 'Вся Германия',
   postAd: 'Разместить',
   allCategories: 'Все категории',
   businesses: 'Бизнесы',

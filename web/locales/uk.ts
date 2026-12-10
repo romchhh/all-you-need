@@ -2,7 +2,7 @@ import type { WebLocale } from './ru';
 
 export const uk: WebLocale = {
   searchPlaceholder: 'Що ви шукаєте?',
-  cityDefault: 'Берлін',
+  cityDefault: 'Вся Німеччина',
   postAd: 'Розмістити',
   allCategories: 'Усі категорії',
   businesses: 'Бізнеси',

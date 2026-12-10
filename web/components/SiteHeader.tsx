@@ -14,7 +14,7 @@ import {
   User as UserIcon,
   X,
 } from 'lucide-react';
-import { HEADER_CITIES, cityLabel } from '@/lib/cities';
+import { ALL_GERMANY_CITY_ID, HEADER_CITY_OPTIONS, cityLabel } from '@/lib/cities';
 import { CATEGORY_NAV, type Lang } from '@/lib/i18n';
 import type { WebLocale } from '@/locales/ru';
 
@@ -40,14 +40,19 @@ export function SiteHeader({
   const rootRef = useRef<HTMLElement>(null);
 
   const cityName = cityLabel(city, lang);
-  const homeHref = `/?lang=${lang}&city=${encodeURIComponent(city)}`;
+  const homeHref =
+    city === ALL_GERMANY_CITY_ID
+      ? `/?lang=${lang}`
+      : `/?lang=${lang}&city=${encodeURIComponent(city)}`;
 
   function withParams(next: { lang?: Lang; city?: string }) {
     const params = new URLSearchParams(
       typeof window !== 'undefined' ? window.location.search : `lang=${lang}&city=${city}`,
     );
     params.set('lang', next.lang || lang);
-    params.set('city', next.city || city);
+    const nextCity = next.city || city;
+    if (nextCity === ALL_GERMANY_CITY_ID) params.delete('city');
+    else params.set('city', nextCity);
     const qs = params.toString();
     return `${pathname}${qs ? `?${qs}` : ''}`;
   }
@@ -245,7 +250,7 @@ export function SiteHeader({
 
         {cityOpen ? (
           <div className="absolute left-4 right-4 top-[calc(100%+4px)] z-30 max-h-72 overflow-auto rounded-xl border border-white/10 bg-[var(--tg-search)] py-1 shadow-xl md:left-[var(--tg-gutter)] md:right-auto md:top-[76px] md:w-52">
-            {HEADER_CITIES.map((option) => (
+            {HEADER_CITY_OPTIONS.map((option) => (
               <button
                 key={option.id}
                 type="button"
