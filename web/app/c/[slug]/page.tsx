@@ -5,6 +5,7 @@ import { JsonLd } from '@/components/JsonLd';
 import { ListingCard } from '@/components/ListingCard';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { resolveLocaleKey } from '@/lib/categories';
+import { formatSubcategoryLabel } from '@/lib/listing-labels';
 import { listCatalog } from '@/lib/listings';
 import { getLocale, type Lang } from '@/lib/i18n';
 import { breadcrumbJsonLd, pageMetadata } from '@/lib/seo';
@@ -14,8 +15,8 @@ import { withLang } from '@/lib/locale-path';
 type PageProps = {
   params?: Promise<{ slug: string }> | { slug: string };
   searchParams?:
-    | Promise<{ lang?: string; city?: string; q?: string; sort?: string }>
-    | { lang?: string; city?: string; q?: string; sort?: string };
+    | Promise<{ lang?: string; city?: string; q?: string; sort?: string; sub?: string }>
+    | { lang?: string; city?: string; q?: string; sort?: string; sub?: string };
 };
 
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
@@ -44,7 +45,10 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
   const t = getLocale(lang);
   const slug = p?.slug || 'home';
   const localeKey = resolveLocaleKey(slug);
-  const title = localeKey ? t.categories[localeKey] : slug;
+  const categoryTitle = localeKey ? t.categories[localeKey] : slug;
+  const sub = (sp?.sub || '').trim();
+  const subLabel = sub ? formatSubcategoryLabel(sub, lang) : null;
+  const title = subLabel || categoryTitle;
 
   const sort =
     sp?.sort === 'popular' || sp?.sort === 'price_low' || sp?.sort === 'price_high'
@@ -54,17 +58,27 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
   const cards = await listCatalog({
     lang,
     categorySlug: slug,
+    subcategory: sub || undefined,
     search: sp?.q,
     sort,
     limit: 48,
   });
+
+  const sortQs = (next: string) => {
+    const params = new URLSearchParams();
+    params.set('sort', next);
+    if (sub) params.set('sub', sub);
+    if (sp?.city) params.set('city', sp.city);
+    return `${withLang(`/c/${slug}`, lang)}?${params.toString()}`;
+  };
 
   return (
       <div className="tg-container py-8 sm:py-10">
         <JsonLd
           data={breadcrumbJsonLd([
             { name: 'TradeGround', path: '/' },
-            { name: title, path: `/c/${slug}` },
+            { name: categoryTitle, path: `/c/${slug}` },
+            ...(subLabel ? [{ name: subLabel, path: `/c/${slug}?sub=${encodeURIComponent(sub)}` }] : []),
           ])}
         />
         <div className="mb-2 flex items-center gap-2 text-[13px] text-[#9ca3af]">
@@ -72,7 +86,15 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
             TradeGround
           </Link>
           <ChevronRight size={14} />
-          <span className="text-[var(--tg-ink)]">{title}</span>
+          <Link href={withLang(`/c/${slug}`, lang)} className="hover:text-[var(--tg-ink)]">
+            {categoryTitle}
+          </Link>
+          {subLabel ? (
+            <>
+              <ChevronRight size={14} />
+              <span className="text-[var(--tg-ink)]">{subLabel}</span>
+            </>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -80,7 +102,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
               {title}
             </h1>
             <p className="mt-2 text-[14px] text-[var(--tg-muted)]">
-              {cards.length} · {t.popularSubtitle}
+              {cards.length} {t.listingsWord}
             </p>
           </div>
           <SegmentedControl
@@ -89,12 +111,12 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
               {
                 value: 'popular',
                 label: t.feedForYou,
-                href: `${withLang(`/c/${slug}`, lang)}?sort=popular`,
+                href: sortQs('popular'),
               },
               {
                 value: 'newest',
                 label: t.feedNew,
-                href: `${withLang(`/c/${slug}`, lang)}?sort=newest`,
+                href: sortQs('newest'),
               },
             ]}
           />

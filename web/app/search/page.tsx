@@ -11,8 +11,8 @@ import { withLang } from '@/lib/locale-path';
 
 type PageProps = {
   searchParams?:
-    | Promise<{ lang?: string; city?: string; q?: string }>
-    | { lang?: string; city?: string; q?: string };
+    | Promise<{ lang?: string; city?: string; q?: string; free?: string }>
+    | { lang?: string; city?: string; q?: string; free?: string };
 };
 
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
@@ -37,10 +37,12 @@ export default async function SearchPage({ searchParams }: PageProps) {
   const lang: Lang = await getRequestLang(sp?.lang);
   const t = getLocale(lang);
   const q = (sp?.q || '').trim();
+  const freeOnly = sp?.free === '1' || sp?.free === 'true';
 
   const cards = await listCatalog({
     lang,
     search: q || undefined,
+    freeOnly: freeOnly || undefined,
     sort: 'newest',
     limit: 48,
   });
@@ -50,16 +52,16 @@ export default async function SearchPage({ searchParams }: PageProps) {
       <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-[28px] font-bold tracking-tight text-[var(--tg-ink)] sm:text-[32px]">
-            {q
-              ? lang === 'uk'
-                ? `Пошук: «${q}»`
-                : `Поиск: «${q}»`
-              : t.searchPlaceholder}
+            {freeOnly
+              ? t.freeCategory
+              : q
+                ? lang === 'uk'
+                  ? `Пошук: «${q}»`
+                  : `Поиск: «${q}»`
+                : t.searchPlaceholder}
           </h1>
           <p className="mt-2 text-[14px] text-[var(--tg-muted)]">
-            {lang === 'uk'
-              ? `${cards.length} оголошень`
-              : `${cards.length} объявлений`}
+            {cards.length} {t.listingsWord}
           </p>
         </div>
         <form

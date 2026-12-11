@@ -32,15 +32,15 @@ export function RealtySection({
   return (
     <section className="mt-8 sm:mt-11">
       <div className="mb-2.5 flex items-end justify-between gap-3 sm:mb-3.5">
-        <h2 className="text-[22px] font-bold leading-none tracking-tight text-[var(--tg-ink)] sm:text-[28px]">
+        <h2 className="text-[26px] font-bold leading-none tracking-tight text-[var(--tg-ink)] sm:text-[32px]">
           {t.categories.realty}
         </h2>
         <Link
           href={sectionHref}
-          className="inline-flex items-center gap-0.5 text-[13px] text-[var(--tg-muted)] hover:text-[var(--tg-ink)]"
+          className="inline-flex items-center gap-0.5 text-[14px] text-[var(--tg-muted)] hover:text-[var(--tg-ink)]"
         >
           {t.viewAll}
-          <ArrowDownLeft size={12} className="text-current" aria-hidden />
+          <ArrowDownLeft size={13} className="text-current" aria-hidden />
         </Link>
       </div>
 
@@ -62,13 +62,13 @@ export function RealtySection({
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent" />
           <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5 md:p-6">
-            <h3 className="text-[24px] font-bold text-white sm:text-[26px] md:text-[30px]">
+            <h3 className="text-[28px] font-bold text-white sm:text-[30px] md:text-[34px]">
               {t.categories.realty}
             </h3>
-            <p className="mt-1.5 max-w-md text-[13px] leading-snug text-white/85 sm:text-[14px]">
+            <p className="mt-1.5 max-w-md text-[14px] leading-snug text-white/85 sm:text-[15px]">
               {t.realtySubtitle}
             </p>
-            <span className="tg-btn-lime mt-3 h-9 px-3.5 text-[12px] sm:mt-4">
+            <span className="tg-btn-lime mt-3 h-9 px-3.5 text-[13px] sm:mt-4">
               <span className="text-[var(--tg-ink)]">{t.viewAll}</span>
               <ArrowDownLeft size={13} className="text-[var(--tg-ink)]" aria-hidden />
             </span>

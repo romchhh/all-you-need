@@ -3,6 +3,14 @@ export type WebLocale = {
   cityDefault: string;
   postAd: string;
   allCategories: string;
+  viewAllListings: string;
+  freeCategory: string;
+  listingsWord: string;
+  allListings: string;
+  loginRegister: string;
+  locationLabel: string;
+  telegramBanner: string;
+  openShort: string;
   businesses: string;
   businessesSubtitle: string;
   allBusinesses: string;
@@ -124,6 +132,14 @@ export const ru: WebLocale = {
   cityDefault: 'Вся Германия',
   postAd: 'Разместить',
   allCategories: 'Все категории',
+  viewAllListings: 'Смотреть все объявления',
+  freeCategory: 'Бесплатно / отдам',
+  listingsWord: 'объявлений',
+  allListings: 'Все объявления',
+  loginRegister: 'Вход / Регистрация',
+  locationLabel: 'Местоположение',
+  telegramBanner: 'TradeGround Marketplace в Telegram',
+  openShort: 'Открыть',
   businesses: 'Бизнесы',
   businessesSubtitle: 'Находите компании и специалистов в вашем городе.',
   allBusinesses: 'Все бизнесы',

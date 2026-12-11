@@ -5,10 +5,10 @@ import type { WebLocale } from '@/locales/ru';
 import { withLang } from '@/lib/locale-path';
 
 const FALLBACK_TONES = [
-  'from-[#3F5331] to-[#1E201D]',
-  'from-[#2D3E28] to-[#131313]',
-  'from-[#4a5c3a] to-[#1a1c18]',
-  'from-[#313b2a] to-[#0f1408]',
+  'from-[#313B2A] to-[#1E201D]',
+  'from-[#2a3320] to-[#1E201D]',
+  'from-[#4a5c3a] to-[#1a1a1a]',
+  'from-[#313b2a] to-[#0f0f0f]',
 ];
 
 export function CategoriesBento({

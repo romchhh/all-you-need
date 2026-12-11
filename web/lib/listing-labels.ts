@@ -80,6 +80,9 @@ const SUBCATEGORY_RU: Record<string, string> = {
   part_time: 'Подработка',
   looking_for_work: 'Ищу работу',
   other_work: 'Другое',
+  homemade: 'Домашняя еда',
+  products_grocery: 'Продукты',
+  catering: 'Кейтеринг',
 };
 
 const SUBCATEGORY_UK: Record<string, string> = {
@@ -150,6 +153,9 @@ const SUBCATEGORY_UK: Record<string, string> = {
   part_time: 'Підробіток',
   looking_for_work: 'Шукаю роботу',
   other_work: 'Інше',
+  homemade: 'Домашня їжа',
+  products_grocery: 'Продукти',
+  catering: 'Кейтеринг',
 };
 
 export function formatSubcategoryLabel(

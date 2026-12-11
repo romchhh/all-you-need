@@ -51,10 +51,10 @@ export function ListingOverlayCard({
         />
       )}
       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-2.5 pb-2.5 pt-8 sm:px-3 sm:pb-3 sm:pt-10">
-        <p className="truncate text-[11px] font-medium text-white sm:text-[13px]">{card.title}</p>
-        <p className="mt-0.5 text-[12px] font-bold text-white sm:text-[14px]">{card.priceLabel}</p>
-        <p className="mt-1 flex items-center gap-1 text-[10px] text-white/85 sm:text-[11px]">
-          <MapPin size={11} aria-hidden />
+        <p className="truncate text-[12px] font-medium text-white sm:text-[14px]">{card.title}</p>
+        <p className="mt-0.5 text-[13px] font-bold text-white sm:text-[15px]">{card.priceLabel}</p>
+        <p className="mt-1 flex items-center gap-1 text-[11px] text-white/85 sm:text-[12px]">
+          <MapPin size={12} aria-hidden />
           <span className="truncate">{card.city}</span>
         </p>
       </div>

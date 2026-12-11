@@ -1,34 +1,84 @@
 @import 'tailwindcss';
 
+@theme {
+  --font-sans:
+    'Proxima Nova', 'ProximaNova-Regular', 'Proxima Nova Alt', 'Segoe UI', ui-sans-serif,
+    system-ui, sans-serif;
+}
+
 :root {
-  /* Palette from design screenshot pixels */
+  /* Brand: dark #1E201D · categories #EFF4E7/#313B2A · lime #D8F0B6 · white · surface #F2F2F2 */
   --tg-header: #1e201d;
-  --tg-footer: #161815;
-  --tg-footer-muted: #b9b9b8;
-  --tg-footer-nav: #e7e7e7;
-  --tg-footer-line: #323431;
-  --tg-footer-qr: #1f211e;
-  --tg-footer-qr-border: #474947;
-  --tg-footer-social-border: #505250;
-  --tg-lime: #ddefbc;
-  --tg-ink: #131313;
+  --tg-footer: #1e201d;
+  --tg-footer-muted: #a3a3a3;
+  --tg-footer-nav: #f2f2f2;
+  --tg-footer-line: #2f322e;
+  --tg-footer-qr: #262824;
+  --tg-footer-qr-border: #3f433d;
+  --tg-footer-social-border: #3f433d;
+  --tg-lime: #d8f0b6;
+  --tg-ink: #1e201d;
   --tg-olive: #313b2a;
-  --tg-muted: #6e6e73;
-  --tg-surface: #eff4e7;
-  --tg-border: #ececec;
+  --tg-cat: #eff4e7;
+  --tg-cat-ink: #313b2a;
+  --tg-muted: #6b6b6b;
+  --tg-surface: #f2f2f2;
+  --tg-border: #e6e6e6;
   --tg-white: #ffffff;
   --tg-star: #f3ba4c;
-  --tg-search: #2e302d;
-  --tg-chip: #30312f;
-  --tg-chip-border: #484a48;
-  --tg-search-muted: #abacab;
-  --tg-search-border: #474947;
-  --tg-slider-btn: #fbfbfb;
-  --tg-lime-soft: #ddefbc;
-  --tg-lime-hover: #d4e8b0;
-  --font-sans: var(--font-montserrat), 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
+  --tg-search: #262824;
+  --tg-chip: #262824;
+  --tg-chip-border: #3f433d;
+  --tg-search-muted: #a3a3a3;
+  --tg-search-border: #3f433d;
+  --tg-slider-btn: #ffffff;
+  --tg-lime-soft: #eff4e7;
+  --tg-lime-hover: #e4ecd8;
+  --font-sans:
+    'Proxima Nova', 'ProximaNova-Regular', 'Proxima Nova Alt', 'Segoe UI', ui-sans-serif,
+    system-ui, sans-serif;
   --tg-container: 1760px;
   --tg-gutter: 16px;
+}
+
+@font-face {
+  font-family: 'Proxima Nova';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Proxima Nova'), local('ProximaNova-Regular'), local('Proxima Nova Regular');
+}
+
+@font-face {
+  font-family: 'Proxima Nova';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: local('Proxima Nova Medium'), local('ProximaNova-Medium');
+}
+
+@font-face {
+  font-family: 'Proxima Nova';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: local('Proxima Nova Semibold'), local('ProximaNova-Semibold');
+}
+
+@font-face {
+  font-family: 'Proxima Nova';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: local('Proxima Nova Bold'), local('ProximaNova-Bold');
+}
+
+@font-face {
+  font-family: 'Proxima Nova';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: local('Proxima Nova Extrabold'), local('ProximaNova-Extrabold');
 }
 
 @media (min-width: 640px) {
@@ -65,6 +115,13 @@ body {
 
 * {
   box-sizing: border-box;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }
 
 img {
@@ -114,10 +171,6 @@ img {
 
 a {
   text-decoration: none;
-}
-
-button {
-  font-family: inherit;
 }
 
 .scrollbar-hide {
@@ -172,7 +225,7 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(245, 247, 242, 0.92);
+  background: rgba(242, 242, 242, 0.94);
   backdrop-filter: blur(3px);
   -webkit-backdrop-filter: blur(3px);
   transition: opacity 0.2s ease;

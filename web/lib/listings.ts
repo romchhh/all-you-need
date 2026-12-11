@@ -178,6 +178,8 @@ function mapCard(
 export async function listCatalog(opts: {
   lang: Lang;
   categorySlug?: string;
+  subcategory?: string;
+  freeOnly?: boolean;
   search?: string;
   sort?: 'newest' | 'popular' | 'price_low' | 'price_high';
   limit?: number;
@@ -197,6 +199,12 @@ export async function listCatalog(opts: {
     }
     if (opts.categorySlug) {
       Object.assign(where, categoryListingWhere(opts.categorySlug));
+    }
+    if (opts.subcategory?.trim()) {
+      where.subcategory = opts.subcategory.trim();
+    }
+    if (opts.freeOnly) {
+      where.isFree = true;
     }
     if (opts.search?.trim()) {
       where.OR = [

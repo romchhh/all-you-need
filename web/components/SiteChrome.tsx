@@ -1,12 +1,13 @@
 'use client';
 
-import { Suspense } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { LocaleProvider } from '@/components/LocaleProvider';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { ALL_GERMANY_CITY_ID, resolveHeaderCity } from '@/lib/cities';
 import { getLocale, type Lang } from '@/lib/i18n';
+import { langFromPathname } from '@/lib/locale-path';
 
 type Props = {
   children: React.ReactNode;
@@ -15,9 +16,25 @@ type Props = {
   email?: string | null;
 };
 
-function SiteChromeInner({ children, lang, signedIn, email }: Props) {
+function useResolvedLang(serverLang: Lang): Lang {
+  const [lang, setLang] = useState<Lang>(serverLang);
+
+  useEffect(() => {
+    const sync = () => {
+      setLang(langFromPathname(window.location.pathname) || 'ru');
+    };
+    sync();
+    window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
+  }, [serverLang]);
+
+  return lang;
+}
+
+function SiteChromeInner({ children, lang: serverLang, signedIn, email }: Props) {
   const searchParams = useSearchParams();
   const city = resolveHeaderCity(searchParams.get('city'));
+  const lang = useResolvedLang(serverLang);
   const t = getLocale(lang);
 
   return (
@@ -37,8 +54,9 @@ function SiteChromeInner({ children, lang, signedIn, email }: Props) {
   );
 }
 
-function SiteChromeFallback({ children, lang, signedIn, email }: Props) {
+function SiteChromeFallback({ children, lang: serverLang, signedIn, email }: Props) {
   const city = ALL_GERMANY_CITY_ID;
+  const lang = useResolvedLang(serverLang);
   const t = getLocale(lang);
 
   return (

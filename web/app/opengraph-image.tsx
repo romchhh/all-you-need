@@ -25,7 +25,7 @@ export default function OpenGraphImage() {
             display: 'flex',
             alignItems: 'center',
             gap: 16,
-            color: '#DDEFBC',
+            color: '#D8F0B6',
             fontSize: 28,
             fontWeight: 700,
             letterSpacing: '0.08em',
@@ -55,15 +55,15 @@ export default function OpenGraphImage() {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            color: '#DDEFBC',
+            color: '#D8F0B6',
             fontSize: 22,
           }}
         >
           <span>web.tradegrnd.com</span>
           <span
             style={{
-              background: '#DDEFBC',
-              color: '#131313',
+              background: '#D8F0B6',
+              color: '#1E201D',
               borderRadius: 999,
               padding: '12px 22px',
               fontWeight: 700,
