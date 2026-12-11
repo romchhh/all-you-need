@@ -25,43 +25,43 @@ export function HomeSections({
   feed: { forYou: WebListingCard[]; newest: WebListingCard[] };
 }) {
   return (
-    <div className="tg-container pb-4 pt-4 sm:pb-9 sm:pt-7">
+    <div className="tg-container pb-8 pt-5 sm:pb-9 sm:pt-7">
       <section>
-        {/* Mobile businesses header */}
+        {/* Mobile businesses — matches Mini App home spacing */}
         <div className="lg:hidden">
           <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h1 className="text-[28px] font-bold leading-none tracking-tight text-[var(--tg-ink)]">
-                {t.businesses}
-              </h1>
-              <p className="mt-2 max-w-[240px] text-[14px] leading-snug text-[var(--tg-muted)]">
-                {t.businessesSubtitle}
-              </p>
-            </div>
+            <h1 className="min-w-0 text-[28px] font-bold leading-none tracking-tight text-[var(--tg-ink)]">
+              {t.businesses}
+            </h1>
             <Link
               href={withLang('/businesses', lang)}
-              className="mt-1 inline-flex shrink-0 items-center gap-0.5 text-[14px] font-medium text-[var(--tg-ink)]"
+              className="mt-1.5 inline-flex shrink-0 items-center gap-0.5 text-[13px] font-medium text-[var(--tg-ink)]"
             >
               {t.allBusinesses}
-              <ArrowDownLeft size={14} className="text-current" aria-hidden />
+              <ArrowDownLeft size={13} className="text-current" aria-hidden />
             </Link>
           </div>
-          <div className="mt-4 pl-1">
+          <p className="mt-2.5 max-w-[280px] text-[13px] leading-snug text-[var(--tg-muted)]">
+            {t.businessesSubtitle}
+          </p>
+
+          <div className="mt-5">
             <BusinessStrip cards={businesses} reviewsWord={t.reviews} />
           </div>
-          <div className="mt-3">
+
+          <div className="mt-6">
             <p className="text-[15px] font-bold leading-snug tracking-tight text-[var(--tg-ink)]">
               {t.businessCtaTitle}
             </p>
-            <p className="mt-1.5 text-[12px] leading-snug text-[var(--tg-muted)]">
+            <p className="mt-1.5 text-[13px] leading-snug text-[var(--tg-muted)]">
               {t.businessCtaSubtitle}
             </p>
             <Link
               href={withLang('/business/edit', lang)}
-              className="tg-btn-lime mt-4 flex h-12 w-full items-center justify-center gap-1.5 text-[14px]"
+              className="tg-btn-lime mt-4 flex h-12 w-full items-center justify-center gap-1.5 text-[14px] font-semibold"
             >
               <span className="text-[var(--tg-ink)]">{t.createBusiness}</span>
-              <ArrowDownLeft size={13} className="text-[var(--tg-ink)]" aria-hidden />
+              <ArrowDownLeft size={14} className="text-[var(--tg-ink)]" aria-hidden />
             </Link>
           </div>
         </div>
@@ -111,15 +111,17 @@ export function HomeSections({
         </div>
       </section>
 
-      <section className="mt-8 sm:mt-11">
+      <div className="mt-7 border-t border-[var(--tg-border)] lg:mt-10 lg:border-0" />
+
+      <section className="mt-6 sm:mt-11 lg:mt-0">
         <h2 className="text-[26px] font-bold leading-none tracking-tight text-[var(--tg-ink)] sm:text-[32px]">
           {t.popularCategories}
         </h2>
-        <p className="mt-1.5 text-[14px] text-[var(--tg-muted)] sm:mt-2 sm:text-[15px]">
+        <p className="mt-2 text-[13px] leading-snug text-[var(--tg-muted)] sm:mt-2 sm:text-[15px]">
           {t.popularSubtitle}
         </p>
 
-        <div className="mt-4 grid gap-5 sm:mt-5 sm:gap-5 md:grid-cols-2 lg:grid-cols-3 lg:gap-6">
+        <div className="mt-5 grid gap-6 sm:mt-5 sm:gap-5 md:grid-cols-2 lg:grid-cols-3 lg:gap-6">
           {popular.map((block) => {
             const tiles = [...block.tiles];
             while (tiles.length < 4) {
@@ -135,19 +137,19 @@ export function HomeSections({
             }
             return (
               <div key={block.key}>
-                <div className="mb-2.5 flex items-center justify-between gap-3">
-                  <h3 className="text-[16px] font-semibold text-[var(--tg-ink)] sm:text-[17px]">
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <h3 className="text-[15px] font-bold text-[var(--tg-ink)] sm:text-[17px]">
                     {t.categories[block.key]}
                   </h3>
                   <Link
                     href={withLang(block.href, lang)}
-                    className="inline-flex items-center gap-0.5 text-[14px] text-[var(--tg-ink)] hover:opacity-70"
+                    className="inline-flex items-center gap-0.5 text-[13px] text-[var(--tg-ink)] hover:opacity-70 sm:text-[14px]"
                   >
                     {t.viewAll}
-                    <ArrowDownLeft size={13} className="text-current" aria-hidden />
+                    <ArrowDownLeft size={12} className="text-current sm:h-[13px] sm:w-[13px]" aria-hidden />
                   </Link>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-2.5 sm:gap-2">
                   {tiles.slice(0, 4).map((tile, index) =>
                     tile.id > 0 ? (
                       <ListingOverlayCard key={tile.id} card={tile} className="aspect-square" />

@@ -109,7 +109,7 @@ export function SiteHeader({
 
       <div className="relative bg-[var(--tg-header)] text-white">
         {/* Mobile top bar — burger / search / logo / fav / profile */}
-        <div className="relative flex h-14 items-center justify-between px-2 md:hidden">
+        <div className="relative flex h-14 items-center justify-between px-3 md:hidden">
           <div className="flex items-center gap-0.5">
             <button
               type="button"

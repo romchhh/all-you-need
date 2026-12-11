@@ -10,6 +10,8 @@ export type WebLocale = {
   loginRegister: string;
   locationLabel: string;
   telegramBanner: string;
+  telegramBannerTitle: string;
+  telegramBannerSubtitle: string;
   openShort: string;
   businesses: string;
   businessesSubtitle: string;
@@ -139,6 +141,8 @@ export const ru: WebLocale = {
   loginRegister: 'Вход / Регистрация',
   locationLabel: 'Местоположение',
   telegramBanner: 'TradeGround Marketplace в Telegram',
+  telegramBannerTitle: 'TradeGround',
+  telegramBannerSubtitle: 'Marketplace в Telegram',
   openShort: 'Открыть',
   businesses: 'Бизнесы',
   businessesSubtitle: 'Находите компании и специалистов в вашем городе.',

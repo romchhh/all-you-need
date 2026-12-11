@@ -12,6 +12,8 @@ export const uk: WebLocale = {
   loginRegister: 'Вхід / Реєстрація',
   locationLabel: 'Місцезнаходження',
   telegramBanner: 'TradeGround Marketplace у Telegram',
+  telegramBannerTitle: 'TradeGround',
+  telegramBannerSubtitle: 'Marketplace у Telegram',
   openShort: 'Відкрити',
   businesses: 'Бізнеси',
   businessesSubtitle: 'Знайдіть компанії та фахівців у вашому місті.',

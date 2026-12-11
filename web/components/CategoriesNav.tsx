@@ -303,25 +303,24 @@ export function CategoriesNavMobile({
       <div className="relative px-0">
         <div
           ref={navRef}
-          className="flex h-11 items-center gap-0.5 overflow-x-auto px-3 scrollbar-hide"
+          className="flex h-12 items-center gap-1 overflow-x-auto px-4 scrollbar-hide"
         >
-          <button
-            type="button"
-            onClick={() => onOpenCategories?.()}
-            className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold text-[var(--tg-cat-ink)] transition-colors ${
-              categoriesActive
-                ? 'bg-[var(--tg-lime-hover)]'
-                : 'bg-[var(--tg-cat)]'
-            }`}
-          >
-            <LayoutGrid size={13} aria-hidden />
-            {t.allCategories}
-          </button>
+          <div className="relative shrink-0 pb-0.5">
+            <button
+              type="button"
+              onClick={() => onOpenCategories?.()}
+              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--tg-lime)] px-3 text-[12px] font-semibold text-[var(--tg-ink)]"
+            >
+              <LayoutGrid size={13} aria-hidden />
+              {t.allCategories}
+            </button>
+            <span className="pointer-events-none absolute -bottom-0.5 left-3 right-3 h-[2.5px] rounded-full bg-[var(--tg-ink)]" />
+          </div>
           {CATEGORY_MENU.filter((c) => c.id !== 'free').map((item) => (
             <Link
               key={item.id}
               href={withLang(item.href, lang)}
-              className="inline-flex h-8 shrink-0 items-center rounded-full px-2.5 text-[12px] font-medium text-[var(--tg-ink)]/80 transition-colors hover:bg-[var(--tg-surface)] hover:text-[var(--tg-ink)]"
+              className="inline-flex h-8 shrink-0 items-center px-2.5 text-[13px] font-medium text-[var(--tg-ink)]/80"
             >
               {categoryTitle(item, t)}
             </Link>

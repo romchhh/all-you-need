@@ -93,7 +93,7 @@ export function HorizontalScroller({
       </div>
 
       {showProgress ? (
-        <div className="mt-5 h-[3px] w-full overflow-hidden rounded-full bg-[var(--tg-border)]">
+        <div className="mt-4 h-[3px] w-full overflow-hidden rounded-full bg-[var(--tg-border)] sm:mt-5">
           <div
             className="h-full rounded-full bg-[var(--tg-ink)] transition-[margin,width] duration-150 ease-out"
             style={{ width: `${progress.width}%`, marginLeft: `${progress.left}%` }}
