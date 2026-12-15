@@ -1,8 +1,9 @@
 'use client';
 
-import { Suspense, useState, useEffect } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { AdminToast, type AdminToastState } from '@/components/admin/AdminToast';
 
 interface Listing {
   id: number;
@@ -26,7 +27,6 @@ interface Listing {
 }
 
 function MarketplaceModerationInner() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const via = searchParams.get('via') || '';
   const [listings, setListings] = useState<Listing[]>([]);
@@ -35,81 +35,62 @@ function MarketplaceModerationInner() {
   const [rejectionReason, setRejectionReason] = useState('');
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
+  const [toast, setToast] = useState<AdminToastState>(null);
 
-  useEffect(() => {
-    setLoading(true);
-    fetchListings();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [via]);
+  const showToast = useCallback((message: string, type: 'success' | 'error' | 'info') => {
+    setToast({ message, type });
+  }, []);
 
-  const fetchListings = async () => {
+  const fetchListings = useCallback(async () => {
     try {
       const qs = new URLSearchParams({ status: 'pending' });
       if (via === 'web' || via === 'mini_app') qs.set('via', via);
       const response = await fetch(`/api/admin/moderation/marketplace?${qs}`);
-
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
-        console.error('Failed to fetch listings:', errorData.error);
         setListings([]);
         return;
       }
-
       const data = await response.json();
       setListings(data.listings || []);
-    } catch (error) {
-      console.error('Error fetching listings:', error);
+    } catch {
       setListings([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, [via]);
+
+  useEffect(() => {
+    setLoading(true);
+    void fetchListings();
+  }, [fetchListings]);
 
   const handleApprove = async (listing: Listing) => {
-    if (!confirm('Ви впевнені, що хочете схвалити це оголошення?')) {
-      return;
-    }
-
     setActionLoading(true);
     try {
       const response = await fetch('/api/admin/moderation/marketplace', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          listingId: listing.id,
-          action: 'approve',
-        }),
+        body: JSON.stringify({ listingId: listing.id, action: 'approve' }),
       });
-
-      const data = await response.json();
-
+      const data = await response.json().catch(() => ({}));
       if (response.ok) {
-        alert('Оголошення схвалено');
-        fetchListings();
+        setListings((prev) => prev.filter((l) => l.id !== listing.id));
+        showToast('Оголошення схвалено', 'success');
       } else {
-        alert(`Помилка: ${data.error}`);
+        showToast(
+          [data.error, data.details].filter(Boolean).join(': ') || 'Не вдалося схвалити',
+          'error',
+        );
       }
-    } catch (error) {
-      console.error('Error approving listing:', error);
-      alert('Помилка при схваленні оголошення');
+    } catch {
+      showToast('Помилка мережі при схваленні', 'error');
     } finally {
       setActionLoading(false);
     }
   };
 
-  const handleRejectClick = (listing: Listing) => {
-    setSelectedListing(listing);
-    setShowRejectModal(true);
-    setRejectionReason('');
-  };
-
   const handleRejectConfirm = async () => {
-    if (!selectedListing) return;
-    if (!rejectionReason.trim()) {
-      alert('Вкажіть причину відхилення');
-      return;
-    }
-
+    if (!selectedListing || !rejectionReason.trim()) return;
     setActionLoading(true);
     try {
       const response = await fetch('/api/admin/moderation/marketplace', {
@@ -118,23 +99,24 @@ function MarketplaceModerationInner() {
         body: JSON.stringify({
           listingId: selectedListing.id,
           action: 'reject',
-          reason: rejectionReason,
+          reason: rejectionReason.trim(),
         }),
       });
-
-      const data = await response.json();
-
+      const data = await response.json().catch(() => ({}));
       if (response.ok) {
-        alert('Оголошення відхилено, кошти повернуто');
+        setListings((prev) => prev.filter((l) => l.id !== selectedListing.id));
         setShowRejectModal(false);
         setSelectedListing(null);
-        fetchListings();
+        setRejectionReason('');
+        showToast('Оголошення відхилено', 'success');
       } else {
-        alert(`Помилка: ${data.error}`);
+        showToast(
+          [data.error, data.details].filter(Boolean).join(': ') || 'Не вдалося відхилити',
+          'error',
+        );
       }
-    } catch (error) {
-      console.error('Error rejecting listing:', error);
-      alert('Помилка при відхиленні оголошення');
+    } catch {
+      showToast('Помилка мережі при відхиленні', 'error');
     } finally {
       setActionLoading(false);
     }
@@ -142,16 +124,14 @@ function MarketplaceModerationInner() {
 
   const getImageUrl = (images: string) => {
     try {
-      const parsed = JSON.parse(images);
-      const image = Array.isArray(parsed) && parsed.length > 0 ? parsed[0] : null;
+      const parsed = typeof images === 'string' ? JSON.parse(images) : images;
+      const image = Array.isArray(parsed) ? parsed[0] : parsed;
       if (!image) return '/placeholder.png';
-      
-      // Використовуємо таку саму логіку як в маркетплейсі
-      if (image?.startsWith('http')) {
+      if (typeof image === 'string' && (image.startsWith('http') || image.startsWith('data:'))) {
         return image;
       }
-      const cleanPath = image?.split('?')[0] || image;
-      const pathWithoutSlash = cleanPath?.startsWith('/') ? cleanPath.slice(1) : cleanPath;
+      const cleanPath = String(image).split('?')[0] || '';
+      const pathWithoutSlash = cleanPath.startsWith('/') ? cleanPath.slice(1) : cleanPath;
       return pathWithoutSlash ? `/api/images/${pathWithoutSlash}` : '/placeholder.png';
     } catch {
       return '/placeholder.png';
@@ -160,8 +140,8 @@ function MarketplaceModerationInner() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500"></div>
+      <div className="flex min-h-[40vh] items-center justify-center text-[#313B2A]">
+        Завантаження…
       </div>
     );
   }
@@ -170,224 +150,195 @@ function MarketplaceModerationInner() {
     via === 'web' ? 'Сайт (web)' : via === 'mini_app' ? 'Mini App' : 'Усі джерела МП';
 
   return (
-    <div className="p-1 sm:p-2">
-      <div className="mb-6">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#313B2A]/60">
-              Marketplace
-            </p>
-            <h1 className="mt-1 text-[28px] font-bold tracking-tight text-[#1E201D]">
-              {viaLabel}
-            </h1>
-            <p className="mt-1 text-[13px] text-[#313B2A]/75">
-              На модерації: {listings.length}
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {[
-                { key: '', label: 'Усі' },
-                { key: 'web', label: 'Сайт' },
-                { key: 'mini_app', label: 'Mini App' },
-              ].map((tab) => (
-                <Link
-                  key={tab.key || 'all'}
-                  href={
-                    tab.key
-                      ? `/admin/listings/moderation/marketplace?via=${tab.key}`
-                      : '/admin/listings/moderation/marketplace'
-                  }
-                  className={`rounded-full px-3 py-1.5 text-[12px] font-semibold ${
-                    via === tab.key
-                      ? 'bg-[#1E201D] text-[#EFF4E7]'
-                      : 'bg-white text-[#313B2A] ring-1 ring-[#1E201D]/10'
-                  }`}
-                >
-                  {tab.label}
-                </Link>
-              ))}
-            </div>
+    <div>
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#313B2A]/55">
+            Модерація · Marketplace
+          </p>
+          <h1 className="mt-1 text-[26px] font-bold tracking-tight text-[#1E201D]">{viaLabel}</h1>
+          <p className="mt-1 text-[13px] text-[#313B2A]/70">
+            У черзі: <span className="font-semibold text-[#1E201D]">{listings.length}</span>
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {[
+              { key: '', label: 'Усі' },
+              { key: 'web', label: 'Сайт' },
+              { key: 'mini_app', label: 'Mini App' },
+            ].map((tab) => (
+              <Link
+                key={tab.key || 'all'}
+                href={
+                  tab.key
+                    ? `/admin/listings/moderation/marketplace?via=${tab.key}`
+                    : '/admin/listings/moderation/marketplace'
+                }
+                className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition-colors ${
+                  via === tab.key
+                    ? 'bg-[#1E201D] text-[#EFF4E7]'
+                    : 'bg-white text-[#313B2A] ring-1 ring-[#1E201D]/10 hover:bg-[#E8F0D4]/50'
+                }`}
+              >
+                {tab.label}
+              </Link>
+            ))}
           </div>
-          <div className="flex gap-3">
-            <Link
-              href="/admin/listings/moderation"
-              className="rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-[#313B2A] ring-1 ring-[#1E201D]/10"
-            >
-              ← Черга
-            </Link>
-            <Link
-              href="/admin/listings/moderation/telegram"
-              className="rounded-full bg-[#1E201D] px-4 py-2 text-[13px] font-semibold text-[#EFF4E7]"
-            >
-              Канал / бот
-            </Link>
-          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/admin/listings/moderation"
+            className="rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-[#313B2A] ring-1 ring-[#1E201D]/10"
+          >
+            ← Черга
+          </Link>
+          <Link
+            href="/admin/listings/moderation/telegram"
+            className="rounded-full bg-[#1E201D] px-4 py-2 text-[13px] font-semibold text-[#EFF4E7]"
+          >
+            Канал / бот
+          </Link>
         </div>
       </div>
 
       {listings.length === 0 ? (
         <div className="rounded-[24px] border border-dashed border-[#1E201D]/15 bg-white px-6 py-14 text-center">
           <h2 className="text-xl font-semibold text-[#1E201D]">Немає оголошень на модерації</h2>
-          <p className="mt-2 text-[#313B2A]/70">
-            Усі оголошення{via === 'web' ? ' з сайту' : via === 'mini_app' ? ' з Mini App' : ''} перевірено
+          <p className="mt-2 text-[13px] text-[#313B2A]/70">
+            Усі оголошення
+            {via === 'web' ? ' з сайту' : via === 'mini_app' ? ' з Mini App' : ''} перевірено
           </p>
         </div>
       ) : (
-        <div className="grid gap-6">
-          {listings.map((listing) => (
-            <div
-              key={listing.id}
-              className="overflow-hidden rounded-[22px] border border-[#1E201D]/10 bg-white shadow-sm"
-            >
-              <div className="p-6">
-                <div className="flex gap-6">
-                  {/* Зображення */}
-                  <div className="flex-shrink-0">
-                    <img
-                      src={getImageUrl(listing.images)}
-                      alt={listing.title}
-                      className="w-48 h-48 object-cover rounded-lg"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src = '/placeholder.png';
-                      }}
-                    />
-                  </div>
-
-                  {/* Інформація */}
-                  <div className="flex-1">
-                    <div className="flex items-start justify-between mb-4">
-                      <div>
-                        <div className="mb-2 flex flex-wrap items-center gap-2">
-                          <h3 className="text-xl font-bold text-gray-900">
-                            {listing.title}
-                          </h3>
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                              listing.createdVia === 'web'
-                                ? 'bg-[#E8F0D4] text-[#313B2A]'
-                                : 'bg-sky-100 text-sky-800'
-                            }`}
-                          >
-                            {listing.createdVia === 'web' ? 'Сайт' : 'Mini App'}
-                          </span>
-                        </div>
-                        {listing.user?.email ? (
-                          <p className="mb-2 text-sm text-gray-500">{listing.user.email}</p>
-                        ) : null}
-                        <p className="text-2xl font-bold text-blue-600 mb-2">
-                          {listing.price} {listing.currency || ''}
-                        </p>
-                        <p className="text-gray-600 mb-2">
-                          {listing.description.substring(0, 200)}
-                          {listing.description.length > 200 && '...'}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4 text-sm text-gray-900">
-                      <div>
-                        <span className="text-gray-500">Джерело:</span>
-                        <span className="ml-2 font-medium text-gray-900">
-                          🌐 Маркетплейс
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-gray-500">Категорія:</span>
-                        <span className="ml-2 font-medium text-gray-900">{listing.category}</span>
-                      </div>
-                      <div>
-                        <span className="text-gray-500">Локація:</span>
-                        <span className="ml-2 font-medium text-gray-900">{listing.location || 'Не вказано'}</span>
-                      </div>
-                      <div>
-                        <span className="text-gray-500">Користувач:</span>
-                        <span className="ml-2 font-medium text-gray-900">
-                          {listing.user.firstName || ''} {listing.user.lastName || ''}
-                          {listing.user.username && ` (@${listing.user.username})`}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-gray-500">Створено:</span>
-                        <span className="ml-2 font-medium text-gray-900">
-                          {new Date(listing.createdAt).toLocaleDateString('uk-UA', {
-                            year: 'numeric',
-                            month: 'long',
-                            day: 'numeric',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Дії */}
-                    <div className="flex gap-3 mt-6">
-                      <button
-                        onClick={() => handleApprove(listing)}
-                        disabled={actionLoading}
-                        className="px-6 py-2.5 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors font-medium disabled:opacity-50"
+        <div className="grid gap-4">
+          {listings.map((listing) => {
+            const userLabel = [
+              listing.user.firstName,
+              listing.user.lastName,
+              listing.user.username ? `@${listing.user.username}` : null,
+            ]
+              .filter(Boolean)
+              .join(' ');
+            return (
+              <article
+                key={listing.id}
+                className="overflow-hidden rounded-[22px] border border-[#1E201D]/10 bg-white shadow-[0_8px_24px_rgba(30,32,29,0.04)]"
+              >
+                <div className="flex flex-col gap-4 p-4 sm:flex-row sm:gap-5 sm:p-5">
+                  <img
+                    src={getImageUrl(listing.images)}
+                    alt=""
+                    className="h-40 w-full shrink-0 rounded-2xl object-cover sm:h-36 sm:w-36"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = '/placeholder.png';
+                    }}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-[17px] font-bold text-[#1E201D]">{listing.title}</h3>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                          listing.createdVia === 'web'
+                            ? 'bg-[#E8F0D4] text-[#313B2A]'
+                            : 'bg-[#EFF4E7] text-[#313B2A]'
+                        }`}
                       >
-                        ✅ Схвалити
+                        {listing.createdVia === 'web' ? 'Сайт' : 'Mini App'}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[18px] font-bold text-[#313B2A]">
+                      {listing.price} {listing.currency || 'EUR'}
+                    </p>
+                    <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-[#313B2A]/75">
+                      {listing.description}
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-[#313B2A]/70">
+                      <span>{listing.category}</span>
+                      <span>{listing.location || 'Без локації'}</span>
+                      <span>{userLabel || listing.user.email || 'Користувач'}</span>
+                      <span>
+                        {new Date(listing.createdAt).toLocaleString('uk-UA', {
+                          day: 'numeric',
+                          month: 'short',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                    </div>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleApprove(listing)}
+                        disabled={actionLoading}
+                        className="inline-flex h-10 items-center rounded-xl bg-[#C8E06A] px-4 text-[13px] font-semibold text-[#1E201D] disabled:opacity-50"
+                      >
+                        Схвалити
                       </button>
                       <button
-                        onClick={() => handleRejectClick(listing)}
+                        type="button"
+                        onClick={() => {
+                          setSelectedListing(listing);
+                          setRejectionReason('');
+                          setShowRejectModal(true);
+                        }}
                         disabled={actionLoading}
-                        className="px-6 py-2.5 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors font-medium disabled:opacity-50"
+                        className="inline-flex h-10 items-center rounded-xl bg-[#1E201D] px-4 text-[13px] font-semibold text-white disabled:opacity-50"
                       >
-                        ❌ Відхилити
+                        Відхилити
                       </button>
                       <Link
                         href={`/admin/listings/${listing.id}`}
-                        className="px-6 py-2.5 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors font-medium"
+                        className="inline-flex h-10 items-center rounded-xl bg-white px-4 text-[13px] font-semibold text-[#313B2A] ring-1 ring-[#1E201D]/12"
                       >
-                        👁️ Переглянути
+                        Деталі
                       </Link>
                     </div>
                   </div>
                 </div>
-              </div>
-            </div>
-          ))}
+              </article>
+            );
+          })}
         </div>
       )}
 
-      {/* Модальне вікно відхилення */}
-      {showRejectModal && selectedListing && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-md w-full p-6">
-            <h2 className="text-xl font-bold text-gray-900 mb-4">
-              Відхилити оголошення
-            </h2>
-            <p className="text-gray-600 mb-4">
-              Вкажіть причину відхилення. Кошти будуть повернуті користувачу.
+      {showRejectModal && selectedListing ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-[22px] bg-white p-6 shadow-2xl">
+            <h2 className="text-[18px] font-bold text-[#1E201D]">Відхилити оголошення</h2>
+            <p className="mt-2 text-[13px] text-[#313B2A]/75">
+              Вкажіть причину. За потреби кошти/пакет буде повернуто.
             </p>
             <textarea
               value={rejectionReason}
               onChange={(e) => setRejectionReason(e.target.value)}
-              placeholder="Причина відхилення..."
-              className="w-full p-3 border border-gray-300 rounded-lg resize-none h-32 text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              placeholder="Причина відхилення…"
+              className="mt-4 h-28 w-full resize-none rounded-2xl border border-[#1E201D]/15 bg-[#EFF4E7]/40 p-3 text-[14px] text-[#1E201D] outline-none focus:border-[#313B2A]"
             />
-            <div className="flex gap-3 mt-4">
+            <div className="mt-4 flex gap-2">
               <button
-                onClick={handleRejectConfirm}
+                type="button"
+                onClick={() => void handleRejectConfirm()}
                 disabled={actionLoading || !rejectionReason.trim()}
-                className="flex-1 px-4 py-2.5 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors font-medium disabled:opacity-50"
+                className="flex-1 rounded-xl bg-[#1E201D] py-2.5 text-[13px] font-semibold text-white disabled:opacity-50"
               >
-                {actionLoading ? 'Обробка...' : 'Відхилити'}
+                {actionLoading ? 'Обробка…' : 'Відхилити'}
               </button>
               <button
+                type="button"
                 onClick={() => {
                   setShowRejectModal(false);
                   setSelectedListing(null);
                 }}
                 disabled={actionLoading}
-                className="flex-1 px-4 py-2.5 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors font-medium"
+                className="flex-1 rounded-xl bg-white py-2.5 text-[13px] font-semibold text-[#313B2A] ring-1 ring-[#1E201D]/12"
               >
                 Скасувати
               </button>
             </div>
           </div>
         </div>
-      )}
+      ) : null}
+
+      <AdminToast toast={toast} onClose={() => setToast(null)} />
     </div>
   );
 }

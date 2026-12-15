@@ -636,7 +636,7 @@ export async function updateListingData(
           `UPDATE Listing SET
             title = ?, description = ?, price = ?, currency = ?, isFree = ?,
             category = ?, subcategory = ?, condition = ?, location = ?,
-            images = ?, status = ?, moderationStatus = NULL, updatedAt = ?,
+            images = ?, status = ?, moderationStatus = ?, updatedAt = ?,
             publishedAt = ?, expiresAt = ?${priceExtraCols}
           WHERE id = ?`,
           data.title,
@@ -650,6 +650,7 @@ export async function updateListingData(
           data.location,
           JSON.stringify(imageUrls),
           status,
+          status === 'active' ? 'approved' : status === 'pending_moderation' ? 'pending' : status === 'rejected' ? 'rejected' : 'pending',
           updateTime,
           publishedAt,
           expiresAt,

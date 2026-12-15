@@ -123,30 +123,22 @@ export default function AdminDashboardPage() {
     title,
     value,
     subtitle,
-    icon,
   }: {
     title: string;
     value: number | string;
     subtitle?: string;
-    icon: string;
+    icon?: string;
   }) => (
-    <div className="bg-white rounded-lg shadow-md p-4 sm:p-6 hover:shadow-lg transition-shadow w-full">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex-1 min-w-0">
-          <p className="text-xs sm:text-sm font-medium text-gray-900 truncate">
-            {title}
-          </p>
-          <p className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-900 mt-1 sm:mt-2">
-            {value}
-          </p>
-          {subtitle && (
-            <p className="text-xs text-gray-900 mt-1 truncate">
-              {subtitle}
-            </p>
-          )}
-        </div>
-        <div className="text-3xl sm:text-4xl lg:text-5xl ml-2 sm:ml-3 flex-shrink-0">{icon}</div>
-      </div>
+    <div className="w-full rounded-[20px] border border-[#1E201D]/10 bg-white p-4 shadow-[0_8px_24px_rgba(30,32,29,0.04)] sm:p-5">
+      <p className="truncate text-[12px] font-semibold uppercase tracking-[0.08em] text-[#313B2A]/55">
+        {title}
+      </p>
+      <p className="mt-2 text-[26px] font-bold tracking-tight text-[#1E201D] sm:text-[30px]">
+        {value}
+      </p>
+      {subtitle ? (
+        <p className="mt-1 truncate text-[12px] text-[#313B2A]/65">{subtitle}</p>
+      ) : null}
     </div>
   );
 

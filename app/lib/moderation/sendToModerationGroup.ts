@@ -52,20 +52,38 @@ export async function sendListingToModerationGroup(
     // Якщо дані не передані, отримуємо з БД (для маркетплейсу)
     if (!listingData && source === 'marketplace') {
       const { prisma } = await import('@/lib/prisma');
-      const result = await prisma.$queryRawUnsafe(
-        `SELECT 
-          l.id, l.title, l.description, l.price, l.currency,
-          l.category, l.subcategory, l.condition, l.location,
-          l.images, l.createdAt, l.profileType, l.createdVia,
-          u.username, u.firstName, u.lastName,
-          CAST(u.telegramId AS TEXT) as telegramId,
-          bp.businessName as businessName
-        FROM Listing l
-        JOIN User u ON l.userId = u.id
-        LEFT JOIN BusinessProfile bp ON bp.userId = u.id
-        WHERE l.id = ?`,
-        listingId
-      ) as any[];
+      let result: any[] = [];
+      try {
+        result = (await prisma.$queryRawUnsafe(
+          `SELECT 
+            l.id, l.title, l.description, l.price, l.currency,
+            l.category, l.subcategory, l.condition, l.location,
+            l.images, l.createdAt, l.profileType, l.createdVia,
+            u.username, u.firstName, u.lastName,
+            CAST(u.telegramId AS TEXT) as telegramId,
+            bp.businessName as businessName
+          FROM Listing l
+          JOIN User u ON l.userId = u.id
+          LEFT JOIN BusinessProfile bp ON bp.userId = u.id
+          WHERE l.id = ?`,
+          listingId
+        )) as any[];
+      } catch (selectErr) {
+        // Older DBs may miss createdVia / profileType / BusinessProfile
+        console.warn('[sendToModerationGroup] Full select failed, fallback:', selectErr);
+        result = (await prisma.$queryRawUnsafe(
+          `SELECT 
+            l.id, l.title, l.description, l.price, l.currency,
+            l.category, l.subcategory, l.condition, l.location,
+            l.images, l.createdAt,
+            u.username, u.firstName, u.lastName,
+            CAST(u.telegramId AS TEXT) as telegramId
+          FROM Listing l
+          JOIN User u ON l.userId = u.id
+          WHERE l.id = ?`,
+          listingId
+        )) as any[];
+      }
 
       if (result.length === 0) {
         console.error('[sendToModerationGroup] Listing not found:', listingId);

@@ -121,11 +121,12 @@ export async function approveListing(listing: ListingWithUser): Promise<void> {
       moderationStatus: listing.moderationStatus,
     });
   
-  // Оновлюємо оголошення - встановлюємо статус 'active'
+  // moderationStatus is NOT NULL in Postgres — use 'approved', never NULL
   await prisma.$executeRawUnsafe(
     `UPDATE Listing 
      SET status = 'active',
-         moderationStatus = NULL,
+         moderationStatus = 'approved',
+         rejectionReason = NULL,
          publishedAt = ?,
          moderatedAt = ?,
          expiresAt = ?,
@@ -213,15 +214,16 @@ export async function approveListing(listing: ListingWithUser): Promise<void> {
 
   const expiresAtDate = parseDbDate(expiresAtStr) ?? addDays(new Date(), 30);
 
-  // Надсилаємо повідомлення
-  await sendListingApprovedNotification(
-    listing.telegramId,
-    listing.title,
-    listing.id,
-    expiresAtDate
-  ).catch(err => {
-    console.error('[approveListing] Failed to send Telegram notification:', err);
-  });
+  if (listing.telegramId) {
+    await sendListingApprovedNotification(
+      listing.telegramId,
+      listing.title,
+      listing.id,
+      expiresAtDate
+    ).catch((err) => {
+      console.error('[approveListing] Failed to send Telegram notification:', err);
+    });
+  }
 
   void enqueueCityDigestListing(listing.id).catch((err) => {
     console.error('[approveListing] City digest enqueue:', err);
@@ -266,15 +268,22 @@ export async function approveListing(listing: ListingWithUser): Promise<void> {
     console.error('[approveListing] Channel duplicate failed:', channelErr);
   }
 
-  // Перевіряємо реферальну винагороду (асинхронно, не блокуємо відповідь)
+  // Реферальна винагорода (не блокує approve; потрібен абсолютний URL у Node)
   if (listing.telegramId) {
-    fetch('/api/referral/check', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ telegramId: listing.telegramId.toString() }),
-    }).catch((error) => {
-      console.error('[approveListing] Error checking referral reward:', error);
-    });
+    const base =
+      process.env.WEBAPP_URL ||
+      process.env.NEXT_PUBLIC_WEBAPP_URL ||
+      process.env.NEXT_PUBLIC_BASE_URL ||
+      '';
+    if (base) {
+      fetch(`${base.replace(/\/$/, '')}/api/referral/check`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ telegramId: listing.telegramId.toString() }),
+      }).catch((error) => {
+        console.error('[approveListing] Error checking referral reward:', error);
+      });
+    }
   }
 }
 
@@ -492,19 +501,20 @@ export async function rejectListing(
     listing.id
   );
 
-  // Надсилаємо повідомлення користувачу
-  await sendListingRejectedNotification(
-    listing.telegramId,
-    listing.title,
-    reason,
-    { 
-      refundedPackage, 
-      refundedPromotions, 
-      promotionRefundAmount: promotionRefundAmount || 0
-    }
-  ).catch(err => {
-    console.error('[rejectListing] Failed to send Telegram notification:', err);
-  });
+  if (listing.telegramId) {
+    await sendListingRejectedNotification(
+      listing.telegramId,
+      listing.title,
+      reason,
+      {
+        refundedPackage,
+        refundedPromotions,
+        promotionRefundAmount: promotionRefundAmount || 0,
+      }
+    ).catch((err) => {
+      console.error('[rejectListing] Failed to send Telegram notification:', err);
+    });
+  }
 
   console.log(`[rejectListing] Listing ${listing.id} rejected (status set to 'rejected'). User can edit and resubmit.`);
 

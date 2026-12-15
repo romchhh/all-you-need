@@ -378,6 +378,10 @@ export async function ensureListingApiRawColumns(): Promise<void> {
       'profileType',
       `ALTER TABLE Listing ADD COLUMN profileType TEXT NOT NULL DEFAULT 'personal'`
     );
+    await addColumn(
+      'createdVia',
+      `ALTER TABLE Listing ADD COLUMN createdVia TEXT NOT NULL DEFAULT 'mini_app'`
+    );
 
     if (names.has('optimizedImages')) {
       optimizedImagesColumnExists = true;

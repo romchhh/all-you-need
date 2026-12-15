@@ -118,6 +118,12 @@ body {
   }
 }
 
+/* Логін адмінки: явне обмеження ширини (глобальний * { max-width:100% } ламає Tailwind) */
+body.admin-panel .admin-login-card {
+  width: 100%;
+  max-width: 380px !important;
+}
+
 .font-montserrat {
   font-family: var(--font-montserrat), sans-serif;
 }
@@ -195,12 +201,35 @@ iframe {
   right: auto;
 }
 
-/* Для всіх контейнерів з padding/margin */
-.container,
-.max-w-2xl,
-.max-w-md,
-.max-w-sm {
+/* Для всіх контейнерів з padding/margin — лише мініап, не адмінка */
+body:not(.admin-panel) .container,
+body:not(.admin-panel) .max-w-2xl,
+body:not(.admin-panel) .max-w-md,
+body:not(.admin-panel) .max-w-sm {
   max-width: 100%;
+}
+
+/* Адмінка: нормальні Tailwind max-width і без «розтягування» fixed/absolute */
+body.admin-panel .max-w-md {
+  max-width: 28rem;
+}
+body.admin-panel .max-w-sm {
+  max-width: 24rem;
+}
+body.admin-panel .max-w-lg {
+  max-width: 32rem;
+}
+body.admin-panel .max-w-xl {
+  max-width: 36rem;
+}
+body.admin-panel .max-w-2xl {
+  max-width: 42rem;
+}
+/* Не чіпаємо сайдбар / toast / модалки адмінки — лише знімаємо глобальний max-width */
+body.admin-panel .admin-sidebar,
+body.admin-panel [class*='fixed'],
+body.admin-panel [class*='absolute'] {
+  max-width: none;
 }
 
 /* Запобігаємо горизонтальному скролу для таблиць */

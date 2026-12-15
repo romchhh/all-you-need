@@ -57,8 +57,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <Suspense fallback={null}>
         <AdminSidebar />
       </Suspense>
-      <main className="min-h-screen w-full max-w-full overflow-x-hidden p-3 pt-16 sm:p-4 md:p-6 lg:p-8">
-        <div className="mx-auto w-full max-w-[1200px]">{children}</div>
+      <main className="min-h-screen w-full max-w-full overflow-x-hidden p-4 pt-14 sm:p-5 lg:ml-[260px] lg:p-7 lg:pt-7">
+        <div className="mx-auto w-full max-w-[1120px]">{children}</div>
       </main>
     </div>
   );

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { prisma, ensureListingApiRawColumns } from '@/lib/prisma';
 import { isAdminAuthenticated } from '@/utils/adminAuth';
 
 export async function GET() {
@@ -8,21 +8,38 @@ export async function GET() {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const rows = (await prisma.$queryRawUnsafe(
-      `SELECT
-         COUNT(*) FILTER (
-           WHERE "moderationStatus" = 'pending' OR status = 'pending_moderation'
-         )::int AS marketplace,
-         COUNT(*) FILTER (
-           WHERE ("moderationStatus" = 'pending' OR status = 'pending_moderation')
-             AND COALESCE("createdVia", 'mini_app') = 'web'
-         )::int AS web,
-         COUNT(*) FILTER (
-           WHERE ("moderationStatus" = 'pending' OR status = 'pending_moderation')
-             AND COALESCE("createdVia", 'mini_app') = 'mini_app'
-         )::int AS "miniApp"
-       FROM "Listing"`,
-    )) as Array<{ marketplace: number; web: number; miniApp: number }>;
+    await ensureListingApiRawColumns();
+
+    let rows: Array<{ marketplace: number; web: number; miniApp: number }>;
+    try {
+      rows = (await prisma.$queryRawUnsafe(
+        `SELECT
+           COUNT(*) FILTER (
+             WHERE "moderationStatus" = 'pending' OR status = 'pending_moderation'
+           )::int AS marketplace,
+           COUNT(*) FILTER (
+             WHERE ("moderationStatus" = 'pending' OR status = 'pending_moderation')
+               AND COALESCE("createdVia", 'mini_app') = 'web'
+           )::int AS web,
+           COUNT(*) FILTER (
+             WHERE ("moderationStatus" = 'pending' OR status = 'pending_moderation')
+               AND COALESCE("createdVia", 'mini_app') = 'mini_app'
+           )::int AS "miniApp"
+         FROM "Listing"`,
+      )) as Array<{ marketplace: number; web: number; miniApp: number }>;
+    } catch {
+      rows = (await prisma.$queryRawUnsafe(
+        `SELECT
+           COUNT(*) FILTER (
+             WHERE "moderationStatus" = 'pending' OR status = 'pending_moderation'
+           )::int AS marketplace,
+           0::int AS web,
+           COUNT(*) FILTER (
+             WHERE "moderationStatus" = 'pending' OR status = 'pending_moderation'
+           )::int AS "miniApp"
+         FROM "Listing"`,
+      )) as Array<{ marketplace: number; web: number; miniApp: number }>;
+    }
 
     const channelRows = (await prisma.$queryRawUnsafe(
       `SELECT COUNT(*)::int AS count FROM "TelegramListing"

@@ -356,6 +356,7 @@ const PRISMA_PG_COLUMNS = [
   'businessProfileId',
   'channelMessageId',
   'moderationStatus',
+  'createdVia',
   'publicationTariff',
   'sellerTelegramId',
   'viewerTelegramId',

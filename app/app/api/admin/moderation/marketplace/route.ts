@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { prisma, ensureListingApiRawColumns } from '@/lib/prisma';
 import { isAdminAuthenticated } from '@/utils/adminAuth';
 import { getListingWithUser, approveListing, rejectListing } from '@/lib/moderation/moderationHelpers';
 
@@ -10,6 +10,8 @@ export async function GET(request: NextRequest) {
     if (!isAdmin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+
+    await ensureListingApiRawColumns();
 
     const searchParams = request.nextUrl.searchParams;
     const status = searchParams.get('status') || 'pending';
@@ -46,23 +48,65 @@ export async function GET(request: NextRequest) {
         u.username,
         u.firstName,
         u.lastName,
-        u.email
+        NULL as email
       FROM "Listing" l
       JOIN "User" u ON l."userId" = u.id
-      WHERE (l."moderationStatus" = ? OR (l."moderationStatus" IS NULL AND l.status = 'pending_moderation'))
-        ${status === 'pending' ? '' : ''}
+      WHERE (l."moderationStatus" = ? OR l.status = 'pending_moderation')
         ${viaClause}
       ORDER BY l."createdAt" DESC
       LIMIT ? OFFSET ?
     `;
-    
-    const marketplaceDbRaw = await prisma.$queryRawUnsafe(
-      marketplaceQuery,
-      status,
-      limit,
-      offset
-    ) as any[];
-    
+
+    let marketplaceDbRaw: any[];
+    try {
+      marketplaceDbRaw = (await prisma.$queryRawUnsafe(
+        marketplaceQuery,
+        status,
+        limit,
+        offset
+      )) as any[];
+    } catch (err) {
+      // Fallback when createdVia / email columns are missing on older DBs
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn('[Moderation API - Marketplace] primary query failed, fallback:', msg);
+      const fallbackVia =
+        via === 'web'
+          ? 'AND 1=0'
+          : '';
+      marketplaceDbRaw = (await prisma.$queryRawUnsafe(
+        `
+      SELECT 
+        l.id,
+        l."userId" as userId,
+        l.title,
+        l.description,
+        l.price,
+        COALESCE(l.currency, 'EUR') as currency,
+        l.category,
+        l.location,
+        l.images,
+        l."createdAt" as createdAt,
+        l."moderationStatus" as moderationStatus,
+        'mini_app' as "createdVia",
+        u.id as userId,
+        CAST(u."telegramId" AS TEXT) as telegramId,
+        u.username,
+        u."firstName" as firstName,
+        u."lastName" as lastName,
+        NULL as email
+      FROM "Listing" l
+      JOIN "User" u ON l."userId" = u.id
+      WHERE (l."moderationStatus" = ? OR l.status = 'pending_moderation')
+        ${fallbackVia}
+      ORDER BY l."createdAt" DESC
+      LIMIT ? OFFSET ?
+        `,
+        status,
+        limit,
+        offset
+      )) as any[];
+    }
+
     const marketplaceDb = marketplaceDbRaw.map((row: any) => ({
       id: row.id,
       userId: row.userId,
@@ -89,14 +133,19 @@ export async function GET(request: NextRequest) {
     const totalQuery = `
       SELECT COUNT(*) as count
       FROM "Listing" l
-      WHERE (l."moderationStatus" = ? OR (l."moderationStatus" IS NULL AND l.status = 'pending_moderation'))
+      WHERE (l."moderationStatus" = ? OR l.status = 'pending_moderation')
         ${viaClause}
     `;
-    const totalResult = await prisma.$queryRawUnsafe(
-      totalQuery,
-      status
-    ) as Array<{ count: bigint }>;
-    const total = Number(totalResult[0]?.count || 0);
+    let total = marketplaceDb.length;
+    try {
+      const totalResult = (await prisma.$queryRawUnsafe(
+        totalQuery,
+        status
+      )) as Array<{ count: bigint }>;
+      total = Number(totalResult[0]?.count || 0);
+    } catch {
+      /* keep length fallback */
+    }
 
     const marketplaceListings = marketplaceDb.map((l: any) => ({
       id: l.id,
@@ -147,10 +196,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    await ensureListingApiRawColumns();
+
     const body = await request.json();
     const { listingId, action, reason } = body;
+    const id = Number(listingId);
 
-    if (!listingId || !action) {
+    if (!id || !action) {
       return NextResponse.json(
         { error: 'Missing required fields' },
         { status: 400 }
@@ -171,8 +223,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Отримуємо оголошення з маркетплейсу
-    const listing = await getListingWithUser(listingId);
+    const listing = await getListingWithUser(id);
     if (!listing) {
       return NextResponse.json(
         { error: 'Listing not found' },
@@ -196,8 +247,9 @@ export async function POST(request: NextRequest) {
     }
   } catch (error) {
     console.error('Error moderating marketplace listing:', error);
+    const details = error instanceof Error ? error.message : String(error);
     return NextResponse.json(
-      { error: 'Failed to moderate listing' },
+      { error: 'Failed to moderate listing', details },
       { status: 500 }
     );
   }

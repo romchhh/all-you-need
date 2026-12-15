@@ -63,12 +63,13 @@ export async function POST(
         prisma.$executeRawUnsafe(
           `UPDATE Listing 
            SET status = ?, 
-               moderationStatus = NULL,
+               moderationStatus = ?,
                updatedAt = ?,
                publishedAt = ?,
                expiresAt = ?
            WHERE id = ?`,
           status,
+          status === 'active' ? 'approved' : status === 'rejected' ? 'rejected' : 'pending',
           nowStr,
           publishedAt,
           expiresAt,
