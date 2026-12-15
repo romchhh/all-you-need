@@ -10,12 +10,21 @@ import {
   readTelegramStartParam,
 } from '@/utils/telegramStartParam';
 
-function langFromPath(pathname: string | null): 'uk' | 'ru' {
-  return pathname?.startsWith('/ru') ? 'ru' : 'uk';
+function resolveLang(pathname: string | null): 'uk' | 'ru' {
+  // Prefer saved UI language so deep-links don't force /uk and overwrite preference.
+  try {
+    const saved = localStorage.getItem('language');
+    if (saved === 'uk' || saved === 'ru') return saved;
+  } catch {
+    /* ignore */
+  }
+  if (pathname?.startsWith('/ru')) return 'ru';
+  if (pathname?.startsWith('/uk')) return 'uk';
+  return 'uk';
 }
 
 /**
- * Ловить t.me/Bot?startapp=business|create|listing_N на будь-якій сторінці
+ * Ловить t.me/Bot/app?startapp=business|create|listing_N на будь-якій сторінці
  * (WebApp часто відкриває одразу /bazaar, минаючи /[lang]/page).
  */
 export function StartParamDeepLink() {
@@ -36,7 +45,7 @@ export function StartParamDeepLink() {
       if (already === raw) {
         // Прапорці могли лишитись після редіректу — не ігноруємо business/create flags
         if (action.type === 'business' && sessionStorage.getItem(OPEN_BUSINESS_FLOW_KEY) === '1') {
-          const lang = langFromPath(pathname);
+          const lang = resolveLang(pathname);
           if (!pathname?.includes('/profile')) {
             router.replace(`/${lang}/profile`);
           }
@@ -46,7 +55,7 @@ export function StartParamDeepLink() {
       }
 
       sessionStorage.setItem(START_PARAM_APPLIED_KEY, raw);
-      const lang = langFromPath(pathname);
+      const lang = resolveLang(pathname);
 
       if (action.type === 'listing') {
         // Той самий оверлей, що з вітрини (не SEO /listing/), щоб шапка збігалась

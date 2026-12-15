@@ -5,12 +5,12 @@ from datetime import datetime, timedelta
 from typing import Dict, List, Optional
 
 from aiogram import Bot
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from config import token
 from database_functions.telegram_listing_db import get_connection, get_telegram_listing_by_id
 from utils.moderation_manager import ModerationManager
-from utils.translations import get_user_lang, t
+from utils.translations import t
 
 
 def _auto_renew_on(value) -> bool:
@@ -28,30 +28,27 @@ async def _notify_listing_auto_renewed(bot: Bot, telegram_id, title: str, listin
         title=title or "—",
         until=until.strftime("%d.%m.%Y"),
     )
-    lang = get_user_lang(int(telegram_id)) or "uk"
-    webapp = (os.getenv("WEBAPP_URL") or "").rstrip("/")
+    tid = int(telegram_id)
+    open_label = t(tid, "my_listings.open_listing_button")
+    promo_label = t(tid, "my_listings.buy_promo_button")
     reply_markup = None
-    if webapp:
-        open_label = "Открыть объявление" if lang == "ru" else "Відкрити оголошення"
-        promo_label = "Купить рекламу" if lang == "ru" else "Купити рекламу"
-        reply_markup = InlineKeyboardMarkup(
-            inline_keyboard=[
-                [
-                    InlineKeyboardButton(
-                        text=open_label,
-                        web_app=WebAppInfo(
-                            url=f"{webapp}/{lang}/bazaar?listing={listing_id}&telegramId={telegram_id}"
-                        ),
-                    )
-                ],
-                [
-                    InlineKeyboardButton(
-                        text=promo_label,
-                        web_app=WebAppInfo(url=f"{webapp}/{lang}/profile?telegramId={telegram_id}"),
-                    )
-                ],
-            ]
-        )
+    try:
+        from parser.moderation.formatting import listing_miniapp_url
+
+        open_url = listing_miniapp_url(listing_id)
+    except Exception:
+        open_url = ""
+    bot_username = (os.getenv("BOT_USERNAME") or "").lstrip("@")
+    # Promo opens Mini App home (profile/ads live there); not startapp=create.
+    promo_url = f"https://t.me/{bot_username}/app" if bot_username else ""
+    rows = []
+    if open_url:
+        # url= t.me/.../app?startapp= — cold-open; web_app HTTPS часто не відкриває картку.
+        rows.append([InlineKeyboardButton(text=open_label, url=open_url)])
+    if promo_url:
+        rows.append([InlineKeyboardButton(text=promo_label, url=promo_url)])
+    if rows:
+        reply_markup = InlineKeyboardMarkup(inline_keyboard=rows)
     await bot.send_message(telegram_id, msg, parse_mode="HTML", reply_markup=reply_markup)
 
 
@@ -206,18 +203,17 @@ async def deactivate_old_listings(bot: Optional[Bot] = None):
                     continue
                 try:
                     msg = t(telegram_id, 'my_listings.listing_expired_marketplace', title=title or '—')
-                    lang = get_user_lang(int(telegram_id)) or 'uk'
-                    webapp = (os.getenv('WEBAPP_URL') or '').rstrip('/')
+                    tid = int(telegram_id)
+                    open_label = t(tid, 'my_listings.open_listing_button')
                     reply_markup = None
-                    if webapp:
-                        open_label = 'Открыть объявление' if lang == 'ru' else 'Відкрити оголошення'
+                    bot_username = (os.getenv('BOT_USERNAME') or '').lstrip('@')
+                    if bot_username:
+                        # Expired listing → open Mini App (my listings / reactivate), not create flow.
                         reply_markup = InlineKeyboardMarkup(
                             inline_keyboard=[[
                                 InlineKeyboardButton(
                                     text=open_label,
-                                    web_app=WebAppInfo(
-                                        url=f"{webapp}/{lang}/profile?telegramId={telegram_id}"
-                                    ),
+                                    url=f"https://t.me/{bot_username}/app",
                                 )
                             ]]
                         )

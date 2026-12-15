@@ -529,7 +529,15 @@ TEXTS = {
         "approval_expires_marketplace": "\n\n📅 Срок действия: до {date}",
         "approval_active_days": "Ваше объявление будет активным в течение 30 дней.",
         "view_listing_button": "🛒 Открыть в Маркетплейс",
-        "view_profile_button": "🔗 Посмотреть профиль"
+        "view_profile_button": "🔗 Посмотреть профиль",
+        "open_listing_button": "🔗 Открыть объявление",
+        "open_short_button": "🔗 Открыть",
+        "buy_promo_button": "Купить рекламу",
+    },
+    "open_links": {
+        "marketplace": "📱 Открыть в Marketplace",
+        "bot": "🤖 Открыть через бота",
+        "channel": "📢 Открыть в канале",
     },
     "tariffs": {
         "select_title": "💰 <b>Выберите тарифы для публикации объявления:</b>",

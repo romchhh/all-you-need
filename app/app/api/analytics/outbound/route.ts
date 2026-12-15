@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { insertAnalyticsEvent } from '@/lib/analytics/analyticsStore';
+import { getListingMiniAppLink } from '@/utils/botLinks';
 
 export const dynamic = 'force-dynamic';
 
@@ -74,14 +75,30 @@ export async function GET(request: NextRequest) {
       destination = `${botBaseUrl()}?start=listing_${listingId}`;
       break;
     case 'miniapp':
-      destination = `${botBaseUrl()}?startapp=listing_${listingId}`;
+      destination = getListingMiniAppLink(listingId);
       break;
-    case 'business_profile':
-      destination = `${botBaseUrl()}?startapp=business`;
+    case 'business_profile': {
+      const botUsername = (
+        process.env.NEXT_PUBLIC_BOT_USERNAME ||
+        process.env.BOT_USERNAME ||
+        ''
+      ).replace(/^@/, '');
+      destination = botUsername
+        ? `https://t.me/${botUsername}/app?startapp=business`
+        : `${botBaseUrl()}?startapp=business`;
       break;
-    case 'create_listing':
-      destination = `${botBaseUrl()}?startapp=create`;
+    }
+    case 'create_listing': {
+      const botUsername = (
+        process.env.NEXT_PUBLIC_BOT_USERNAME ||
+        process.env.BOT_USERNAME ||
+        ''
+      ).replace(/^@/, '');
+      destination = botUsername
+        ? `https://t.me/${botUsername}/app?startapp=create`
+        : `${botBaseUrl()}?startapp=create`;
       break;
+    }
     case 'channel': {
       const target = (channelUrl || '').trim();
       if (!target.startsWith('http')) {

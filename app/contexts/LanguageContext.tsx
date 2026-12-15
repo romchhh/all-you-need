@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useState, useEffect, useCallback, useMemo, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, ReactNode } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { loadProfileBundle } from '@/utils/loadProfileBundle';
 import ukTranslations from '@/locales/uk.json';
@@ -55,6 +55,22 @@ function getLangFromPath(path: string | null | undefined): Language | null {
   return null;
 }
 
+function readSavedLanguage(): Language | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const saved = localStorage.getItem('language');
+    if (saved === 'uk' || saved === 'ru') return saved;
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
+function pathWithLang(path: string, lang: Language): string {
+  const bare = path.replace(/^\/(uk|ru)/, '') || '/';
+  return `/${lang}${bare.startsWith('/') ? bare : `/${bare}`}`;
+}
+
 async function persistLanguageToDb(telegramId: string, lang: Language) {
   try {
     await fetch('/api/user/language', {
@@ -92,15 +108,15 @@ interface LanguageProviderProps {
 export const LanguageProvider = ({ children, initialLanguage, userTelegramId }: LanguageProviderProps) => {
   const router = useRouter();
   const pathname = usePathname();
+  /** Only persist to DB after an explicit user switch (or confirmed DB load). */
+  const allowDbPersistRef = useRef(false);
 
-  // Визначаємо мову з URL або localStorage
   const getInitialLanguage = (): Language => {
     if (typeof window !== 'undefined') {
-      const pathname = window.location.pathname;
-      if (pathname.startsWith('/ru')) return 'ru';
-      if (pathname.startsWith('/uk')) return 'uk';
-      const saved = localStorage.getItem('language');
-      if (saved === 'ru' || saved === 'uk') return saved as Language;
+      const saved = readSavedLanguage();
+      if (saved) return saved;
+      const pathLang = getLangFromPath(window.location.pathname);
+      if (pathLang) return pathLang;
     }
     return initialLanguage || 'uk';
   };
@@ -110,18 +126,38 @@ export const LanguageProvider = ({ children, initialLanguage, userTelegramId }: 
     BUNDLED_TRANSLATIONS[getInitialLanguage()] ?? BUNDLED_TRANSLATIONS.uk
   );
   const [isLoadingLanguage, setIsLoadingLanguage] = useState(false);
-  // Не блокуємо рендер «через мову з БД»: на сервері window немає — початковий стан інакший би ламав гідратацію.
 
-  // URL — джерело правди при навігації (/uk/..., /ru/...)
+  // Prefer saved/DB language over accidental URL prefix from deep-links.
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const path = pathname ?? window.location.pathname;
     const urlLang = getLangFromPath(path);
-    if (!urlLang) return;
-    setLanguageState((prev) => (prev === urlLang ? prev : urlLang));
-    localStorage.setItem('language', urlLang);
-    setLangCookie(urlLang);
-  }, [pathname]);
+    const saved = readSavedLanguage();
+    const hasTelegramUser = Boolean(userTelegramId || getTelegramIdSync());
+
+    if (urlLang && saved && urlLang !== saved) {
+      // Deep-link / BotFather URL opened with wrong prefix — keep user preference.
+      setLanguageState(saved);
+      setLangCookie(saved);
+      const search = window.location.search || '';
+      router.replace(pathWithLang(path, saved) + search);
+      return;
+    }
+
+    if (urlLang) {
+      setLanguageState((prev) => (prev === urlLang ? prev : urlLang));
+      setLangCookie(urlLang);
+      // Don't stamp URL lang into localStorage for Telegram users before DB sync —
+      // otherwise a wrong BotFather/deep-link prefix permanently wins over DB.
+      if (!hasTelegramUser || saved === urlLang) {
+        try {
+          localStorage.setItem('language', urlLang);
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+  }, [pathname, router, userTelegramId]);
 
   useEffect(() => {
     const loadLanguageFromDB = async () => {
@@ -132,53 +168,43 @@ export const LanguageProvider = ({ children, initialLanguage, userTelegramId }: 
       const urlParams = new URLSearchParams(window.location.search);
       const telegramIdFromUrl = urlParams.get('telegramId');
       const finalTelegramId = telegramId?.toString() ?? telegramIdFromUrl ?? null;
+      const saved = readSavedLanguage();
 
-      // Якщо в URL уже є мова — не перебиваємо її значенням з БД
-      if (urlLang) {
-        setLanguageState(urlLang);
-        localStorage.setItem('language', urlLang);
-        setLangCookie(urlLang);
-        if (finalTelegramId) {
-          setIsLoadingLanguage(true);
-          try {
-            const tid = parseInt(finalTelegramId, 10);
-            if (!Number.isNaN(tid)) {
-              const { res, data } = await loadProfileBundle(tid);
-              if (res.ok && data.language && data.language !== urlLang) {
-                await persistLanguageToDb(finalTelegramId, urlLang);
-              }
-            }
-          } catch (error) {
-            console.error('Failed to load language from database:', error);
-          } finally {
-            setIsLoadingLanguage(false);
-          }
-        }
-        return;
-      }
+      if (!finalTelegramId) return;
 
-      if (finalTelegramId) {
-        setIsLoadingLanguage(true);
-        try {
-          const tid = parseInt(finalTelegramId, 10);
-          if (!Number.isNaN(tid)) {
-            const { res, data } = await loadProfileBundle(tid);
-            if (res.ok && data.language && (data.language === 'uk' || data.language === 'ru')) {
-              const dbLang = data.language as Language;
-              setLanguageState(dbLang);
-              localStorage.setItem('language', dbLang);
-              setLangCookie(dbLang);
-              const pathWithoutLang = path.replace(/^\/(uk|ru)/, '') || '/';
-              const newPath = `/${dbLang}${pathWithoutLang.startsWith('/') ? pathWithoutLang : '/' + pathWithoutLang}`;
-              const search = window.location.search || '';
-              router.replace(newPath + search);
-            }
-          }
-        } catch (error) {
-          console.error('Failed to load language from database:', error);
-        } finally {
-          setIsLoadingLanguage(false);
+      setIsLoadingLanguage(true);
+      try {
+        const tid = parseInt(finalTelegramId, 10);
+        if (Number.isNaN(tid)) return;
+        const { res, data } = await loadProfileBundle(tid);
+        if (!res.ok || (data.language !== 'uk' && data.language !== 'ru')) return;
+
+        const dbLang = data.language as Language;
+        // DB is source of truth for returning users; never overwrite DB from URL.
+        if (urlLang && urlLang !== dbLang) {
+          setLanguageState(dbLang);
+          localStorage.setItem('language', dbLang);
+          setLangCookie(dbLang);
+          const search = window.location.search || '';
+          router.replace(pathWithLang(path, dbLang) + search);
+          return;
         }
+
+        if (!urlLang && saved !== dbLang) {
+          setLanguageState(dbLang);
+          localStorage.setItem('language', dbLang);
+          setLangCookie(dbLang);
+          const search = window.location.search || '';
+          router.replace(pathWithLang(path, dbLang) + search);
+        } else if (!urlLang && !saved) {
+          setLanguageState(dbLang);
+          localStorage.setItem('language', dbLang);
+          setLangCookie(dbLang);
+        }
+      } catch (error) {
+        console.error('Failed to load language from database:', error);
+      } finally {
+        setIsLoadingLanguage(false);
       }
     };
 
@@ -188,7 +214,6 @@ export const LanguageProvider = ({ children, initialLanguage, userTelegramId }: 
     const delay = hasTelegramId ? 0 : 300;
     const timer = setTimeout(loadLanguageFromDB, delay);
 
-    // Коротким бустом чекаємо пізній __userTelegramId (не кожні 400ms вічно)
     let ticks = 0;
     const checkInterval = setInterval(() => {
       ticks += 1;
@@ -204,6 +229,8 @@ export const LanguageProvider = ({ children, initialLanguage, userTelegramId }: 
       clearTimeout(timer);
       clearInterval(checkInterval);
     };
+    // Intentionally only on telegram id mount — not on every pathname change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userTelegramId]);
 
   useEffect(() => {
@@ -211,21 +238,27 @@ export const LanguageProvider = ({ children, initialLanguage, userTelegramId }: 
   }, [language]);
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && !isLoadingLanguage) {
-      localStorage.setItem('language', language);
-      setLangCookie(language);
-      const telegramIdForSync = userTelegramId || getTelegramIdSync();
-      if (telegramIdForSync) {
-        void persistLanguageToDb(String(telegramIdForSync), language);
-      }
-
-      // URL оновлюється через router.push в LanguageSwitcher
-      // Тут не оновлюємо URL, щоб уникнути конфліктів
+    if (typeof window === 'undefined' || isLoadingLanguage) return;
+    localStorage.setItem('language', language);
+    setLangCookie(language);
+    // Persist to DB only after explicit setLanguage (LanguageSwitcher), not from URL/deep-link.
+    if (!allowDbPersistRef.current) return;
+    allowDbPersistRef.current = false;
+    const telegramIdForSync = userTelegramId || getTelegramIdSync();
+    if (telegramIdForSync) {
+      void persistLanguageToDb(String(telegramIdForSync), language);
     }
   }, [language, isLoadingLanguage, userTelegramId]);
 
   const setLanguage = useCallback((lang: Language) => {
+    allowDbPersistRef.current = true;
     setLanguageState(lang);
+    try {
+      localStorage.setItem('language', lang);
+    } catch {
+      /* ignore */
+    }
+    setLangCookie(lang);
   }, []);
 
   const t = useCallback((key: string, params?: Record<string, string>): string => {
@@ -263,4 +296,3 @@ export const LanguageProvider = ({ children, initialLanguage, userTelegramId }: 
     </LanguageContext.Provider>
   );
 };
-

@@ -57,9 +57,11 @@ def listing_url(listing_id: int, lang: str = "uk") -> str:
 
 
 def listing_miniapp_url(listing_id: int) -> str:
-    """Deep-link у Mini App: t.me/bot?startapp=listing_X."""
+    """Deep-link у Mini App: t.me/Bot/app?startapp=listing_X (cold-open)."""
     if BOT_USERNAME:
-        return f"https://t.me/{BOT_USERNAME.lstrip('@')}?startapp=listing_{listing_id}"
+        bot = BOT_USERNAME.lstrip("@")
+        # /app?startapp=… — коректний cold-open; ?startapp= без /app часто не відкриває WebApp.
+        return f"https://t.me/{bot}/app?startapp=listing_{listing_id}"
     return listing_url(listing_id)
 
 
@@ -103,38 +105,58 @@ def format_author_notify_open_links_html(
     include_channel: bool = False,
 ) -> str:
     """
-    Клікабельні посилання для DM авторам (RU).
+    Клікабельні посилання для DM авторам.
     Порядок: Marketplace → бот → канал (для послуг).
+    Підписи через i18n (lang), без змішування мов.
     """
+    try:
+        from utils.translations import t_lang
+    except Exception:
+        t_lang = None  # type: ignore
+
+    def _label(key: str, fallback: str) -> str:
+        if t_lang is None:
+            return fallback
+        value = t_lang(lang, key)
+        return fallback if value == key else value
+
     lines: list[str] = []
     # Сайт, не t.me?startapp: інакше Telegram малює картку «Веб-приложение» замість TradeGround.
     site = html.escape(author_notify_listing_preview_url(listing_id, lang=lang), quote=True)
-    lines.append(f'📱 <a href="{site}">Открыть в Marketplace</a>')
+    lines.append(
+        f'<a href="{site}">{html.escape(_label("open_links.marketplace", "📱 Открыть в Marketplace"))}</a>'
+    )
 
     bot = listing_bot_url(listing_id)
     if bot:
         bot_esc = html.escape(bot, quote=True)
-        lines.append(f'🤖 <a href="{bot_esc}">Открыть через бота</a>')
+        lines.append(
+            f'<a href="{bot_esc}">{html.escape(_label("open_links.bot", "🤖 Открыть через бота"))}</a>'
+        )
 
     if include_channel and channel_url:
         ch_target = channel_url.strip()
         if ch_target.startswith("http"):
             ch = html.escape(ch_target, quote=True)
-            lines.append(f'📢 <a href="{ch}">Открыть в канале</a>')
+            lines.append(
+                f'<a href="{ch}">{html.escape(_label("open_links.channel", "📢 Открыть в канале"))}</a>'
+            )
     return "\n".join(lines)
 
 
 def business_profile_signup_url(*, listing_id: int, lang: str = "ru") -> str:
     """Deep-link у Mini App (Business onboarding). listing_id лишається для outbound-аналітики за потреби."""
     if BOT_USERNAME:
-        return f"https://t.me/{BOT_USERNAME.lstrip('@')}?startapp=business"
+        bot = BOT_USERNAME.lstrip("@")
+        return f"https://t.me/{bot}/app?startapp=business"
     return author_notify_outbound_url(listing_id, "business_profile", lang=lang)
 
 
 def create_listing_signup_url(*, listing_id: int = 0, lang: str = "ru") -> str:
     """Deep-link у Mini App: створення оголошення (fallback — веб-сайт)."""
     if BOT_USERNAME:
-        return f"https://t.me/{BOT_USERNAME.lstrip('@')}?startapp=create"
+        bot = BOT_USERNAME.lstrip("@")
+        return f"https://t.me/{bot}/app?startapp=create"
     if listing_id:
         return author_notify_outbound_url(listing_id, "create_listing", lang=lang)
     base = (WEB_SITE_URL or WEBAPP_URL).rstrip("/")

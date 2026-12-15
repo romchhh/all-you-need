@@ -217,6 +217,12 @@ async def notify_city_subscribers_marketplace(bot: Bot, listing_id: int) -> None
         for tid in recipients:
             lang = _user_language(cursor, tid)
             miniapp_url = listing_miniapp_url(listing_id)
+            try:
+                from utils.translations import t_lang
+
+                btn = t_lang(lang, "my_listings.open_listing_button")
+            except Exception:
+                btn = "🔗 Открыть объявление" if lang == "ru" else "🔗 Відкрити оголошення"
             if lang == "ru":
                 text = (
                     f"🔔 <b>Новое объявление в {safe_city}</b>\n\n"
@@ -229,7 +235,6 @@ async def notify_city_subscribers_marketplace(bot: Bot, listing_id: int) -> None
                     )
                     + "Откройте объявление, чтобы посмотреть детали."
                 )
-                btn = "🔗 Открыть объявление"
             else:
                 text = (
                     f"🔔 <b>Нове оголошення у {safe_city}</b>\n\n"
@@ -242,7 +247,6 @@ async def notify_city_subscribers_marketplace(bot: Bot, listing_id: int) -> None
                     )
                     + "Відкрийте оголошення, щоб переглянути деталі."
                 )
-                btn = "🔗 Відкрити оголошення"
 
             kb = InlineKeyboardMarkup(
                 inline_keyboard=[

@@ -232,14 +232,19 @@ def _finish_log_row(log_id: int, sent: int, failed: int) -> None:
 
 
 def _marketplace_keyboard(telegram_id: int) -> InlineKeyboardMarkup:
-    lang = get_user_lang(telegram_id)
-    url = f"{_webapp_base()}/{lang}/bazaar?telegramId={telegram_id}"
-    label = t(telegram_id, "weekly_broadcast.open_marketplace")
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [InlineKeyboardButton(text=label, web_app=WebAppInfo(url=url))]
-        ]
-    )
+    bot_username = (os.getenv("BOT_USERNAME") or "").lstrip("@")
+    # Prefer t.me/.../app cold-open over web_app HTTPS (often fails outside an open WebApp session).
+    if bot_username:
+        url = f"https://t.me/{bot_username}/app"
+        button = InlineKeyboardButton(text=t(telegram_id, "weekly_broadcast.open_marketplace"), url=url)
+    else:
+        lang = get_user_lang(telegram_id)
+        url = f"{_webapp_base()}/{lang}/bazaar?telegramId={telegram_id}"
+        button = InlineKeyboardButton(
+            text=t(telegram_id, "weekly_broadcast.open_marketplace"),
+            web_app=WebAppInfo(url=url),
+        )
+    return InlineKeyboardMarkup(inline_keyboard=[[button]])
 
 
 async def send_weekly_marketplace_broadcast(bot: Bot, day_of_week: str) -> dict:

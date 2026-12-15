@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from aiogram import Bot
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from database_functions.telegram_listing_db import get_connection
 from utils.city_subscription_notify import (
@@ -204,7 +204,15 @@ async def send_city_digest_notifications(bot: Bot, max_listings_per_city: int = 
                 first_photo_url = photo_urls[0] if photo_urls else ""
 
                 lang = _user_language(cur, tid)
-                listing_url = f"{webapp_url}/{lang}/bazaar?listing={first_listing_id}&telegramId={tid}"
+                try:
+                    from parser.moderation.formatting import listing_miniapp_url
+                    from utils.translations import t_lang
+
+                    listing_url = listing_miniapp_url(first_listing_id)
+                    btn = t_lang(lang, "my_listings.open_short_button")
+                except Exception:
+                    listing_url = f"{webapp_url}/{lang}/bazaar?listing={first_listing_id}"
+                    btn = "🔗 Открыть" if lang == "ru" else "🔗 Відкрити"
 
                 safe_title = html.escape(first_title.strip())
                 if lang == "ru":
@@ -214,7 +222,6 @@ async def send_city_digest_notifications(bot: Bot, max_listings_per_city: int = 
                         + (f"\n\nи ещё <b>{more}</b> шт." if more else "")
                         + "\n\nОткройте витрину, чтобы посмотреть детали."
                     )
-                    btn = "🔗 Открыть"
                 else:
                     text = (
                         f"🔔 <b>Нові оголошення у {safe_city}</b>\n\n"
@@ -222,14 +229,13 @@ async def send_city_digest_notifications(bot: Bot, max_listings_per_city: int = 
                         + (f"\n\nі ще <b>{more}</b> шт." if more else "")
                         + "\n\nВідкрийте вітрину, щоб переглянути деталі."
                     )
-                    btn = "🔗 Відкрити"
 
                 kb = InlineKeyboardMarkup(
                     inline_keyboard=[
                         [
                             InlineKeyboardButton(
                                 text=btn,
-                                web_app=WebAppInfo(url=listing_url),
+                                url=listing_url,
                             )
                         ]
                     ]
