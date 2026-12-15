@@ -40,6 +40,8 @@ export default auth((req) => {
   if (
     pathname.startsWith('/api') ||
     pathname.startsWith('/_next') ||
+    pathname.startsWith('/admin') ||
+    pathname.startsWith('/uk/admin') ||
     pathname.startsWith('/images') ||
     pathname.startsWith('/listings') ||
     pathname.startsWith('/avatars') ||

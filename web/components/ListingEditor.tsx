@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ListingPhotoGrid, type PhotoItem } from '@/components/ListingPhotoGrid';
-import { WEB_CATEGORIES } from '@/lib/categories';
+import { JOB_SUBCATEGORIES, WEB_CATEGORIES } from '@/lib/categories';
 import { HEADER_CITIES } from '@/lib/cities';
 import {
   compressImageOnClient,
@@ -22,7 +22,6 @@ import {
   saveListingDraft,
   type ListingDraft,
 } from '@/lib/listing-drafts';
-import { listingHref } from '@/lib/urls';
 import type { WebLocale } from '@/locales/ru';
 import { withLang } from '@/lib/locale-path';
 
@@ -283,11 +282,23 @@ export function ListingEditor({
       });
       const data = await res.json();
       if (!res.ok) {
+        if (data.needsPackage) {
+          setError(
+            uk
+              ? 'Немає пакетів оголошень. Купіть пакет у профілі (гаманець).'
+              : 'Нет пакетов объявлений. Купите пакет в профиле (кошелёк).',
+          );
+          return;
+        }
         setError(data.error || t.authError);
         return;
       }
       if (!isEdit && draftId) await deleteListingDraft(ownerKey, draftId);
-      router.push(withLang(listingHref(Number(data.id), data.title || title), lang));
+      if (isEdit) {
+        router.push(withLang('/profile', lang));
+      } else {
+        router.push(withLang(`/profile?promo=${data.id}`, lang));
+      }
       router.refresh();
     } catch {
       setError(t.authError);
@@ -416,12 +427,35 @@ export function ListingEditor({
                 {uk ? 'Категорія' : 'Категория'}
               </span>
               <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
+                value={
+                  category === 'services_work' &&
+                  JOB_SUBCATEGORIES.includes(subcategory as (typeof JOB_SUBCATEGORIES)[number])
+                    ? 'jobs'
+                    : category === 'services_work'
+                      ? 'services'
+                      : WEB_CATEGORIES.find((c) => c.dbIds.includes(category))?.id || category
+                }
+                onChange={(e) => {
+                  const navId = e.target.value;
+                  const found = WEB_CATEGORIES.find((c) => c.id === navId);
+                  if (!found) return;
+                  setCategory(found.dbIds[0]);
+                  if (navId === 'jobs') {
+                    setSubcategory(subcategory && JOB_SUBCATEGORIES.includes(subcategory as (typeof JOB_SUBCATEGORIES)[number]) ? subcategory : 'vacancies');
+                  } else if (navId === 'services') {
+                    setSubcategory(
+                      subcategory && !JOB_SUBCATEGORIES.includes(subcategory as (typeof JOB_SUBCATEGORIES)[number])
+                        ? subcategory
+                        : '',
+                    );
+                  } else {
+                    setSubcategory('');
+                  }
+                }}
                 className={fieldClass}
               >
                 {WEB_CATEGORIES.map((c) => (
-                  <option key={c.id} value={c.dbIds[0]}>
+                  <option key={c.id} value={c.id}>
                     {t.categories[c.localeKey]}
                   </option>
                 ))}
@@ -444,6 +478,25 @@ export function ListingEditor({
               </select>
             </label>
           </div>
+
+          {category === 'services_work' ? (
+            <label className="mt-4 block">
+              <span className="mb-1.5 block text-[12px] font-semibold text-[var(--tg-olive)]">
+                {t.subcategory}
+              </span>
+              <select
+                value={subcategory}
+                onChange={(e) => setSubcategory(e.target.value)}
+                className={fieldClass}
+              >
+                <option value="">{uk ? 'Послуги (загальне)' : 'Услуги (общее)'}</option>
+                <option value="vacancies">{uk ? 'Вакансії' : 'Вакансии'}</option>
+                <option value="part_time">{uk ? 'Підробіток' : 'Подработка'}</option>
+                <option value="looking_for_work">{uk ? 'Шукаю роботу' : 'Ищу работу'}</option>
+                <option value="other_work">{uk ? 'Інша робота' : 'Другая работа'}</option>
+              </select>
+            </label>
+          ) : null}
         </div>
       </section>
 

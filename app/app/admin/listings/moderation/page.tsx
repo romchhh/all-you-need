@@ -1,131 +1,144 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
-interface Stats {
+type Summary = {
   marketplace: number;
+  web: number;
+  miniApp: number;
+  channel: number;
   total: number;
-}
+};
 
-export default function ModerationPage() {
-  const [stats, setStats] = useState<Stats>({ marketplace: 0, total: 0 });
+export default function ModerationHubPage() {
+  const [stats, setStats] = useState<Summary>({
+    marketplace: 0,
+    web: 0,
+    miniApp: 0,
+    channel: 0,
+    total: 0,
+  });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetchStats();
+    fetch('/api/admin/moderation/summary')
+      .then((r) => r.json())
+      .then((d) => {
+        setStats({
+          marketplace: d.marketplace || 0,
+          web: d.web || 0,
+          miniApp: d.miniApp || 0,
+          channel: d.channel || 0,
+          total: d.total || 0,
+        });
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
-
-  const fetchStats = async () => {
-    try {
-      const marketplaceRes = await fetch('/api/admin/moderation/marketplace?status=pending');
-      let marketplaceCount = 0;
-
-      // Обробка результату маркетплейсу
-      if (marketplaceRes.ok) {
-        try {
-          const marketplaceData = await marketplaceRes.json();
-          marketplaceCount = marketplaceData.total || 0;
-        } catch (error) {
-          console.error('Error parsing marketplace data:', error);
-        }
-      } else {
-        console.error('Marketplace API error: Request failed');
-      }
-
-      setStats({
-        marketplace: marketplaceCount,
-        total: marketplaceCount,
-      });
-    } catch (error) {
-      console.error('Error fetching stats:', error);
-      // Встановлюємо нульові значення при помилці
-      setStats({
-        marketplace: 0,
-        total: 0,
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500"></div>
+      <div className="flex min-h-[40vh] items-center justify-center text-[#313B2A]">
+        Завантаження…
       </div>
     );
   }
 
+  const cards = [
+    {
+      href: '/admin/listings/moderation/marketplace?via=web',
+      title: 'Сайт (web)',
+      desc: 'Оголошення з веб-версії TradeGround',
+      count: stats.web,
+      accent: 'bg-[#C8E06A] text-[#1E201D]',
+    },
+    {
+      href: '/admin/listings/moderation/marketplace?via=mini_app',
+      title: 'Mini App',
+      desc: 'Оголошення з Telegram Mini App',
+      count: stats.miniApp,
+      accent: 'bg-[#313B2A] text-[#EFF4E7]',
+    },
+    {
+      href: '/admin/listings/moderation/telegram',
+      title: 'Канал / бот',
+      desc: 'TelegramListing: тарифи, публікація в канал',
+      count: stats.channel,
+      accent: 'bg-[#1E201D] text-[#EFF4E7]',
+    },
+    {
+      href: '/admin/parser/queue',
+      title: 'Парсер',
+      desc: 'Черга автопарсингу та ручна перевірка',
+      count: null,
+      accent: 'bg-white text-[#1E201D] ring-1 ring-[#1E201D]/10',
+    },
+  ];
+
   return (
-    <div className="p-6">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">Модерація оголошень</h1>
-        <p className="text-gray-600">Всього оголошень на модерації: {stats.total}</p>
-      </div>
+    <div>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#313B2A]/60">
+        Unified moderation
+      </p>
+      <h1 className="mt-1 text-[28px] font-bold tracking-tight text-[#1E201D]">
+        Черга модерації
+      </h1>
+      <p className="mt-2 text-[14px] text-[#313B2A]/75">
+        Один вхід для сайту, Mini App, каналу бота й парсера. Зараз у черзі:{' '}
+        <span className="font-semibold text-[#1E201D]">{stats.total}</span>
+      </p>
 
       {stats.total === 0 ? (
-        <div className="bg-white rounded-lg shadow-sm p-12 text-center">
-          <div className="text-6xl mb-4">✅</div>
-          <h2 className="text-xl font-semibold text-gray-900 mb-2">
-            Немає оголошень на модерації
-          </h2>
-          <p className="text-gray-600">Всі оголошення перевірено</p>
+        <div className="mt-8 rounded-[24px] border border-dashed border-[#1E201D]/15 bg-white px-6 py-14 text-center">
+          <p className="text-[18px] font-bold text-[#1E201D]">Все перевірено</p>
+          <p className="mt-2 text-[13px] text-[#313B2A]/70">Нових оголошень на модерації немає</p>
         </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Маркетплейс (користувацькі) */}
+      ) : null}
+
+      <div className="mt-8 grid gap-4 md:grid-cols-2">
+        {cards.map((card) => (
           <Link
-            href="/admin/listings/moderation/marketplace"
-            className="bg-white rounded-lg shadow-sm border border-gray-200 p-8 hover:shadow-md transition-shadow"
+            key={card.href}
+            href={card.href}
+            className="group rounded-[24px] border border-[#1E201D]/10 bg-white p-6 transition-shadow hover:shadow-[0_16px_40px_rgba(30,32,29,0.08)]"
           >
-            <div className="flex items-center justify-between mb-4">
-              <div className="text-5xl">🌐</div>
-              <div className="text-right">
-                <div className="text-4xl font-bold text-blue-600">{stats.marketplace}</div>
-                <div className="text-sm text-gray-500">оголошень</div>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-[18px] font-bold text-[#1E201D]">{card.title}</h2>
+                <p className="mt-1 text-[13px] leading-snug text-[#313B2A]/70">{card.desc}</p>
               </div>
+              {card.count != null ? (
+                <span
+                  className={`inline-flex min-w-[48px] items-center justify-center rounded-2xl px-3 py-2 text-[20px] font-bold ${card.accent}`}
+                >
+                  {card.count}
+                </span>
+              ) : (
+                <span className={`rounded-2xl px-3 py-2 text-[12px] font-semibold ${card.accent}`}>
+                  Відкрити
+                </span>
+              )}
             </div>
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">Маркетплейс</h2>
-            <p className="text-gray-600 mb-4">
-              Оголошення, створені через веб-додаток
+            <p className="mt-5 text-[13px] font-semibold text-[#313B2A] group-hover:text-[#1E201D]">
+              Перейти →
             </p>
-            <div className="text-blue-600 font-medium">
-              Перейти до модерації →
-            </div>
           </Link>
+        ))}
+      </div>
 
-          {/* Парсер */}
-          <Link
-            href="/admin/parser/queue"
-            className="bg-white rounded-lg shadow-sm border border-gray-200 p-8 hover:shadow-md transition-shadow"
-          >
-            <div className="flex items-center justify-between mb-4">
-              <div className="text-5xl">🔍</div>
-            </div>
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">Парсер — черга</h2>
-            <p className="text-gray-600 mb-4">
-              Автопублікація на МП, ручна перевірка, AI-відхилення, канали
-            </p>
-            <div className="text-emerald-700 font-medium">
-              Відкрити чергу парсера →
-            </div>
-          </Link>
+      <div className="mt-8 grid grid-cols-3 gap-3 rounded-[22px] border border-[#1E201D]/10 bg-white p-5">
+        <div className="text-center">
+          <p className="text-[22px] font-bold text-[#1E201D]">{stats.marketplace}</p>
+          <p className="text-[11px] text-[#313B2A]/65">Маркетплейс</p>
         </div>
-      )}
-
-      {/* Статистика */}
-      <div className="mt-8 bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Статистика</h3>
-        <div className="grid grid-cols-2 gap-4">
-          <div className="text-center">
-            <div className="text-2xl font-bold text-gray-900">{stats.total}</div>
-            <div className="text-sm text-gray-500">Всього</div>
-          </div>
-          <div className="text-center">
-            <div className="text-2xl font-bold text-blue-600">{stats.marketplace}</div>
-            <div className="text-sm text-gray-500">Маркетплейс</div>
-          </div>
+        <div className="text-center">
+          <p className="text-[22px] font-bold text-[#1E201D]">{stats.channel}</p>
+          <p className="text-[11px] text-[#313B2A]/65">Канал / бот</p>
+        </div>
+        <div className="text-center">
+          <p className="text-[22px] font-bold text-[#1E201D]">{stats.total}</p>
+          <p className="text-[11px] text-[#313B2A]/65">Разом</p>
         </div>
       </div>
     </div>

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { ListingCard } from '@/components/ListingCard';
+import { ListingPromoButtons } from '@/components/ListingPromoButtons';
 import type { WebListingCard } from '@/lib/home';
 import { withLang } from '@/lib/locale-path';
 
@@ -34,21 +35,29 @@ function statusBadge(status: string | undefined, uk: boolean) {
       label: uk ? 'Відхилено' : 'Отклонено',
       className: 'bg-red-50 text-red-700',
     },
+    expired: {
+      label: uk ? 'Закінчилось' : 'Истекло',
+      className: 'bg-amber-50 text-amber-800',
+    },
   };
-  return map[status || ''] || {
-    label: status || '—',
-    className: 'bg-[var(--tg-surface)] text-[var(--tg-muted)]',
-  };
+  return (
+    map[status || ''] || {
+      label: status || '—',
+      className: 'bg-[var(--tg-surface)] text-[var(--tg-muted)]',
+    }
+  );
 }
 
 export function ProfileListingsManager({
   listings,
   lang,
   editLabel,
+  highlightPromoId,
 }: {
   listings: WebListingCard[];
   lang: string;
   editLabel: string;
+  highlightPromoId?: number;
 }) {
   const router = useRouter();
   const uk = lang === 'uk';
@@ -56,6 +65,20 @@ export function ProfileListingsManager({
   const [error, setError] = useState('');
 
   async function setStatus(id: number, status: string) {
+    if (status === 'sold') {
+      const ok = window.confirm(
+        uk
+          ? 'Позначити оголошення як продане? Його знімуть з каталогу.'
+          : 'Отметить объявление как проданное? Его снимут с каталога.',
+      );
+      if (!ok) return;
+    }
+    if (status === 'deactivated') {
+      const ok = window.confirm(
+        uk ? 'Зняти оголошення з публікації?' : 'Снять объявление с публикации?',
+      );
+      if (!ok) return;
+    }
     setBusyId(id);
     setError('');
     try {
@@ -72,6 +95,30 @@ export function ProfileListingsManager({
       router.refresh();
     } catch {
       setError(uk ? 'Помилка оновлення' : 'Ошибка обновления');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function reactivate(id: number) {
+    setBusyId(id);
+    setError('');
+    try {
+      const res = await fetch(`/api/listings/${id}/reactivate`, { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(
+          data.needsPackage
+            ? uk
+              ? 'Немає пакетів — купіть у гаманці вище'
+              : 'Нет пакетов — купите в кошельке выше'
+            : data.error || (uk ? 'Не вдалося відновити' : 'Не удалось возобновить'),
+        );
+        return;
+      }
+      router.refresh();
+    } catch {
+      setError(uk ? 'Не вдалося відновити' : 'Не удалось возобновить');
     } finally {
       setBusyId(null);
     }
@@ -111,8 +158,11 @@ export function ProfileListingsManager({
           const badge = statusBadge(card.status, uk);
           const busy = busyId === card.id;
           const isActive = card.status === 'active' || card.status === 'approved';
-          const isDeactivated =
-            card.status === 'deactivated' || card.status === 'sold' || card.status === 'rejected';
+          const needsReactivate =
+            card.status === 'deactivated' ||
+            card.status === 'sold' ||
+            card.status === 'rejected' ||
+            card.status === 'expired';
 
           return (
             <div key={card.id} className="flex flex-col">
@@ -134,32 +184,37 @@ export function ProfileListingsManager({
                   {editLabel}
                 </Link>
 
-                {isActive ? (
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void setStatus(card.id, 'sold')}
-                      className="rounded-full border border-[var(--tg-border)] px-2 py-1.5 text-[11px] font-medium text-[var(--tg-ink)] disabled:opacity-50"
-                    >
-                      {uk ? 'Продано' : 'Продано'}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void setStatus(card.id, 'deactivated')}
-                      className="rounded-full border border-[var(--tg-border)] px-2 py-1.5 text-[11px] font-medium text-[var(--tg-muted)] disabled:opacity-50"
-                    >
-                      {uk ? 'Зняти' : 'Снять'}
-                    </button>
-                  </div>
+                {isActive || highlightPromoId === card.id ? (
+                  <>
+                    {isActive ? (
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void setStatus(card.id, 'sold')}
+                          className="rounded-full border border-[var(--tg-border)] px-2 py-1.5 text-[11px] font-medium text-[var(--tg-ink)] disabled:opacity-50"
+                        >
+                          {uk ? 'Продано' : 'Продано'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void setStatus(card.id, 'deactivated')}
+                          className="rounded-full border border-[var(--tg-border)] px-2 py-1.5 text-[11px] font-medium text-[var(--tg-muted)] disabled:opacity-50"
+                        >
+                          {uk ? 'Зняти' : 'Снять'}
+                        </button>
+                      </div>
+                    ) : null}
+                    <ListingPromoButtons listingId={card.id} lang={lang} />
+                  </>
                 ) : null}
 
-                {isDeactivated ? (
+                {needsReactivate ? (
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => void setStatus(card.id, 'pending_moderation')}
+                    onClick={() => void reactivate(card.id)}
                     className="inline-flex items-center justify-center gap-1 rounded-full bg-[var(--tg-header)] px-3 py-2 text-[11px] font-semibold text-white disabled:opacity-50"
                   >
                     <RotateCcw size={12} />

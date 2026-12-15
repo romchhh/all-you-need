@@ -47,6 +47,21 @@ class ModerationManager:
             return raw
         if raw.startswith("/") and Path(raw).is_file():
             return FSInputFile(raw)
+        # Web-relative paths (/listings/…) → public HTTPS for Telegram fetch
+        if "/" in raw:
+            webapp_url = (
+                os.getenv("NEXT_PUBLIC_SITE_URL")
+                or os.getenv("WEB_ORIGIN")
+                or os.getenv("WEBAPP_URL")
+                or ""
+            ).rstrip("/")
+            if webapp_url:
+                clean = raw.split("?", 1)[0].lstrip("/")
+                if clean:
+                    if "parsed_photos/" in clean:
+                        suffix = clean.split("parsed_photos/", 1)[1]
+                        return f"{webapp_url}/api/parsed-images/{suffix}"
+                    return f"{webapp_url}/api/images/{clean}"
         # Telegram file_id — пробуємо як є; при fail качаємо на диск
         return raw
 
@@ -398,7 +413,6 @@ class ModerationManager:
         return None
 
     @staticmethod
-    @staticmethod
     def _media_item_file_id_and_type(item: Any) -> tuple:
         """Повертає (file_id, type) для елемента: str -> (str, "photo"), dict -> (file_id, type)."""
         from utils.listing_images import media_item_file_id_and_type
@@ -475,6 +489,13 @@ class ModerationManager:
                 listing_before = get_telegram_listing_by_id(listing_id)
                 reset_publication = self._should_reset_publication_date(listing_before)
 
+                payment_status = (
+                    listing_before.get('paymentStatus', 'pending') if listing_before else 'pending'
+                )
+                if payment_status != 'paid':
+                    print(f"Listing {listing_id} не оплачене. Публікація неможлива.")
+                    return False
+
                 success = update_telegram_listing_moderation_status(
                     listing_id=listing_id,
                     status='approved',
@@ -483,11 +504,6 @@ class ModerationManager:
                 
                 if success:
                     listing = get_telegram_listing_by_id(listing_id)
-                    payment_status = listing.get('paymentStatus', 'pending') if listing else 'pending'
-                    
-                    if payment_status != 'paid':
-                        print(f"Listing {listing_id} не оплачене. Публікація неможлива.")
-                        return False
 
                     if reset_publication:
                         try:
@@ -937,17 +953,21 @@ class ModerationManager:
             
             tariff_raw = listing.get('publicationTariff', 'standard')
             
-            # Парсимо тарифи (може бути JSON масив або один тариф)
+            # Парсимо тарифи: JSON array (бот), comma-joined (web legacy), або один ключ
             tariffs = []
             try:
                 import json
-                if tariff_raw and tariff_raw.startswith('['):
+                if isinstance(tariff_raw, (list, tuple)):
+                    tariffs = [str(t).strip() for t in tariff_raw if str(t).strip()]
+                elif tariff_raw and str(tariff_raw).strip().startswith('['):
                     tariffs = json.loads(tariff_raw)
+                elif tariff_raw and ',' in str(tariff_raw):
+                    tariffs = [t.strip() for t in str(tariff_raw).split(',') if t.strip()]
                 elif tariff_raw:
-                    tariffs = [tariff_raw]
-            except:
+                    tariffs = [str(tariff_raw).strip()]
+            except Exception:
                 if tariff_raw:
-                    tariffs = [tariff_raw]
+                    tariffs = [str(tariff_raw).strip()]
             
             if not tariffs:
                 tariffs = ['standard']
@@ -1035,12 +1055,26 @@ class ModerationManager:
             from utils.listing_images import parse_listing_images
 
             images = parse_listing_images(listing.get('images'))
+            # Resolve web-relative paths to HTTPS so Telegram can fetch them
+            resolved_images = []
+            for item in images:
+                file_id, mtype = self._media_item_file_id_and_type(item)
+                if not file_id:
+                    continue
+                resolved = await self._resolve_photo_input(file_id)
+                if resolved is None:
+                    continue
+                # FSInputFile only for local disk; media group needs str URL/file_id
+                if not isinstance(resolved, str):
+                    resolved = file_id
+                resolved_images.append((resolved, mtype))
+            images = resolved_images
             print(
                 f"[_publish_to_channel] listing={listing_id} images_count={len(images)}"
             )
 
             if images and len(images) > 0:
-                first_id, first_type = self._media_item_file_id_and_type(images[0])
+                first_id, first_type = images[0]
                 keyboard = channel_keyboard
                 text_with_bot = text + bot_text
 
@@ -1078,8 +1112,7 @@ class ModerationManager:
                     return message_id
                 else:
                     media = []
-                    for i, item in enumerate(images):
-                        file_id, mtype = self._media_item_file_id_and_type(item)
+                    for i, (file_id, mtype) in enumerate(images):
                         if not file_id:
                             continue
                         caption = text_with_bot if i == 0 else None

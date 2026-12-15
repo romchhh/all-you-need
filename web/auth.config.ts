@@ -17,6 +17,7 @@ function isProtectedPath(barePath: string): boolean {
     barePath.startsWith('/sell') ||
     barePath.startsWith('/favorites') ||
     barePath.startsWith('/profile') ||
+    barePath.startsWith('/subscriptions') ||
     barePath.startsWith('/cabinet') ||
     barePath.startsWith('/business/new') ||
     barePath.startsWith('/business/edit')

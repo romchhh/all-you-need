@@ -12,6 +12,8 @@ import {
   Star,
 } from 'lucide-react';
 import { ProfileListingsManager } from '@/components/ProfileListingsManager';
+import { ProfileWallet } from '@/components/ProfileWallet';
+import { ProfileChannelListings } from '@/components/ProfileChannelListings';
 import { UserAvatar } from '@/components/UserAvatar';
 import { getSessionUser } from '@/lib/session-user';
 import { getUserListingStats, listCatalog } from '@/lib/listings';
@@ -27,8 +29,22 @@ import { businessHref, sellerHref } from '@/lib/urls';
 
 type PageProps = {
   searchParams?:
-    | Promise<{ lang?: string; city?: string; status?: string }>
-    | { lang?: string; city?: string; status?: string };
+    | Promise<{
+        lang?: string;
+        city?: string;
+        status?: string;
+        payment?: string;
+        promo?: string;
+        tab?: string;
+      }>
+    | {
+        lang?: string;
+        city?: string;
+        status?: string;
+        payment?: string;
+        promo?: string;
+        tab?: string;
+      };
 };
 
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
@@ -51,6 +67,7 @@ function statusLabel(status: string, lang: Lang) {
     sold: { ru: 'Проданные', uk: 'Продані' },
     deactivated: { ru: 'Снятые', uk: 'Зняті' },
     rejected: { ru: 'Отклонённые', uk: 'Відхилені' },
+    expired: { ru: 'Истекшие', uk: 'Закінчені' },
   };
   return map[status]?.[lang] || status;
 }
@@ -72,7 +89,8 @@ export default async function ProfilePage({ searchParams }: PageProps) {
     sp?.status === 'pending_moderation' ||
     sp?.status === 'sold' ||
     sp?.status === 'deactivated' ||
-    sp?.status === 'rejected'
+    sp?.status === 'rejected' ||
+    sp?.status === 'expired'
       ? sp.status
       : 'all';
 
@@ -99,6 +117,7 @@ export default async function ProfilePage({ searchParams }: PageProps) {
     { key: 'sold' as const, value: stats.sold },
     { key: 'deactivated' as const, value: null as number | null },
     { key: 'rejected' as const, value: null as number | null },
+    { key: 'expired' as const, value: null as number | null },
   ];
 
   const quickStats = [
@@ -239,6 +258,18 @@ export default async function ProfilePage({ searchParams }: PageProps) {
 
         <div className="mt-4 flex flex-wrap gap-2">
           <Link
+            href={withLang('/profile/analytics', lang)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--tg-border)] bg-white px-3.5 py-2 text-[12px] font-medium text-[var(--tg-ink)]"
+          >
+            {uk ? 'Аналітика' : 'Аналитика'}
+          </Link>
+          <Link
+            href={withLang('/subscriptions', lang)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--tg-border)] bg-white px-3.5 py-2 text-[12px] font-medium text-[var(--tg-ink)]"
+          >
+            {uk ? 'Підписки на міста' : 'Подписки на города'}
+          </Link>
+          <Link
             href={withLang('/favorites', lang)}
             className="inline-flex items-center gap-1.5 rounded-full border border-[var(--tg-border)] bg-white px-3.5 py-2 text-[12px] font-medium text-[var(--tg-ink)]"
           >
@@ -266,6 +297,20 @@ export default async function ProfilePage({ searchParams }: PageProps) {
             {t.footerLegal.privacy}
           </Link>
         </div>
+
+        {sp?.payment === 'success' ? (
+          <p className="mt-4 rounded-2xl bg-emerald-50 px-4 py-3 text-[13px] text-emerald-800">
+            {uk
+              ? 'Оплату прийнято. Баланс або пакет оновляться за кілька секунд.'
+              : 'Оплата принята. Баланс или пакет обновятся через несколько секунд.'}
+          </p>
+        ) : null}
+
+        <ProfileWallet
+          lang={lang}
+          balance={Number(user.balance || 0)}
+          packagesBalance={user.listingPackagesBalance || 0}
+        />
 
         {user.businessProfile ? (
           <div className="mt-4 flex flex-col gap-3 rounded-[20px] border border-[var(--tg-border)] bg-white px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
@@ -339,11 +384,21 @@ export default async function ProfilePage({ searchParams }: PageProps) {
 
         {listings.length === 0 ? (
           <div className="mt-6 rounded-[24px] border border-dashed border-[var(--tg-border)] bg-[var(--tg-surface)] px-6 py-14 text-center">
-            <p className="text-[16px] font-semibold text-[var(--tg-ink)]">{t.noListings}</p>
+            <p className="text-[16px] font-semibold text-[var(--tg-ink)]">
+              {statusFilter === 'all'
+                ? t.noListings
+                : uk
+                  ? 'Немає оголошень з цим статусом'
+                  : 'Нет объявлений с этим статусом'}
+            </p>
             <p className="mx-auto mt-2 max-w-sm text-[13px] text-[var(--tg-muted)]">
-              {uk
-                ? 'Створіть перше оголошення — воно з’явиться тут після модерації.'
-                : 'Создайте первое объявление — оно появится здесь после модерации.'}
+              {statusFilter === 'all'
+                ? uk
+                  ? 'Створіть перше оголошення — воно з’явиться тут після модерації.'
+                  : 'Создайте первое объявление — оно появится здесь после модерации.'
+                : uk
+                  ? 'Спробуйте інший фільтр або створіть нове оголошення.'
+                  : 'Попробуйте другой фильтр или создайте новое объявление.'}
             </p>
             <Link
               href={withLang('/sell', lang)}
@@ -355,9 +410,25 @@ export default async function ProfilePage({ searchParams }: PageProps) {
           </div>
         ) : (
           <div className="mt-6">
-            <ProfileListingsManager listings={listings} lang={lang} editLabel={t.editListing} />
+            <ProfileListingsManager
+              listings={listings}
+              lang={lang}
+              editLabel={t.editListing}
+              highlightPromoId={sp?.promo ? Number(sp.promo) : undefined}
+            />
           </div>
         )}
+
+        <div id="channel-listings">
+          <ProfileChannelListings lang={lang} />
+        </div>
+        {sp?.tab === 'channel' ? (
+          <script
+            dangerouslySetInnerHTML={{
+              __html: `document.getElementById('channel-listings')?.scrollIntoView({behavior:'smooth',block:'start'})`,
+            }}
+          />
+        ) : null}
       </div>
     </div>
   );

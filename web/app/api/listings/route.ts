@@ -61,6 +61,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: true, id: listing.id, title: listing.title });
   } catch (error) {
     console.error('[POST /api/listings]', error);
+    if (error instanceof Error && error.message === 'NEEDS_PACKAGE') {
+      return NextResponse.json(
+        {
+          error: 'Немає доступних оголошень. Купіть пакет.',
+          needsPackage: true,
+        },
+        { status: 402 },
+      );
+    }
     return NextResponse.json({ error: 'Не вдалося створити оголошення' }, { status: 500 });
   }
 }

@@ -193,7 +193,10 @@ export async function listCatalog(opts: {
     const where: Record<string, unknown> = {};
     if (opts.userId) {
       where.userId = opts.userId;
-      if (opts.status && opts.status !== 'all') where.status = opts.status;
+      if (opts.status && opts.status !== 'all') {
+        where.status =
+          opts.status === 'active' ? { in: ['active', 'approved'] } : opts.status;
+      }
     } else {
       where.status = ACTIVE;
     }
@@ -537,6 +540,40 @@ export async function listSellerOtherListings(
   }
 }
 
+/**
+ * Atomically consume free ad or one package slot.
+ * Returns false if nothing left. Safe under concurrent requests.
+ */
+export async function deductListingPackageForUser(userId: number): Promise<boolean> {
+  const paidDisabled = process.env.PAID_LISTINGS_DISABLED === '1';
+  if (paidDisabled) return true;
+
+  // First free listing
+  const free = await prisma.$executeRawUnsafe(
+    `UPDATE "User" SET "hasUsedFreeAd" = true, "updatedAt" = NOW()
+     WHERE id = ? AND ("hasUsedFreeAd" IS NULL OR "hasUsedFreeAd" = false)`,
+    userId,
+  );
+  if (free) return true;
+
+  const pack = await prisma.$executeRawUnsafe(
+    `UPDATE "User"
+     SET "listingPackagesBalance" = "listingPackagesBalance" - 1, "updatedAt" = NOW()
+     WHERE id = ? AND "listingPackagesBalance" > 0`,
+    userId,
+  );
+  return !!pack;
+}
+
+export async function refundListingPackageSlot(userId: number): Promise<void> {
+  await prisma.$executeRawUnsafe(
+    `UPDATE "User"
+     SET "listingPackagesBalance" = "listingPackagesBalance" + 1, "updatedAt" = NOW()
+     WHERE id = ? AND "hasUsedFreeAd" = true`,
+    userId,
+  );
+}
+
 export async function createListingForUser(
   userId: number,
   data: {
@@ -554,11 +591,13 @@ export async function createListingForUser(
     imagesJson?: string;
   },
 ) {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { listingPackagesBalance: true, hasUsedFreeAd: true },
-  });
-  if (!user) throw new Error('USER_NOT_FOUND');
+  const allowed = await deductListingPackageForUser(userId);
+  if (!allowed) {
+    throw new Error('NEEDS_PACKAGE');
+  }
+
+  const expiresAt = new Date();
+  expiresAt.setDate(expiresAt.getDate() + 30);
 
   const baseData = {
     userId,
@@ -576,34 +615,26 @@ export async function createListingForUser(
     images: data.imagesJson || '[]',
     status: 'pending_moderation',
     moderationStatus: 'pending',
+    expiresAt,
   } as const;
 
   await ensureCreatedViaColumn();
 
-  let listing;
   try {
-    listing = await prisma.listing.create({
-      data: { ...baseData, createdVia: 'web' },
-    });
+    try {
+      return await prisma.listing.create({
+        data: { ...baseData, createdVia: 'web' },
+      });
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      if (!msg.includes('createdVia')) throw error;
+      return await prisma.listing.create({ data: { ...baseData } });
+    }
   } catch (error) {
-    const msg = error instanceof Error ? error.message : String(error);
-    if (!msg.includes('createdVia')) throw error;
-    listing = await prisma.listing.create({ data: { ...baseData } });
+    // Create failed after deduct — refund package slot (best-effort; free-ad flag stays used)
+    await refundListingPackageSlot(userId).catch(() => {});
+    throw error;
   }
-
-  if (!user.hasUsedFreeAd) {
-    await prisma.user.update({
-      where: { id: userId },
-      data: { hasUsedFreeAd: true },
-    });
-  } else if (user.listingPackagesBalance > 0) {
-    await prisma.user.update({
-      where: { id: userId },
-      data: { listingPackagesBalance: { decrement: 1 } },
-    });
-  }
-
-  return listing;
 }
 
 export async function updateListingForUser(

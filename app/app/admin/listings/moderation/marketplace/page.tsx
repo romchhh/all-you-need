@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useState, useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 
 interface Listing {
@@ -14,17 +14,21 @@ interface Listing {
   category: string;
   location: string | null;
   createdAt: string;
+  createdVia?: string;
   user: {
     id: number;
     telegramId: string | null;
     username: string | null;
     firstName: string | null;
     lastName: string | null;
+    email?: string | null;
   };
 }
 
-export default function MarketplaceModerationPage() {
+function MarketplaceModerationInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const via = searchParams.get('via') || '';
   const [listings, setListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
@@ -33,20 +37,24 @@ export default function MarketplaceModerationPage() {
   const [actionLoading, setActionLoading] = useState(false);
 
   useEffect(() => {
+    setLoading(true);
     fetchListings();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [via]);
 
   const fetchListings = async () => {
     try {
-      const response = await fetch('/api/admin/moderation/marketplace?status=pending');
-      
+      const qs = new URLSearchParams({ status: 'pending' });
+      if (via === 'web' || via === 'mini_app') qs.set('via', via);
+      const response = await fetch(`/api/admin/moderation/marketplace?${qs}`);
+
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
         console.error('Failed to fetch listings:', errorData.error);
         setListings([]);
         return;
       }
-      
+
       const data = await response.json();
       setListings(data.listings || []);
     } catch (error) {
@@ -158,43 +166,78 @@ export default function MarketplaceModerationPage() {
     );
   }
 
+  const viaLabel =
+    via === 'web' ? 'Сайт (web)' : via === 'mini_app' ? 'Mini App' : 'Усі джерела МП';
+
   return (
-    <div className="p-6">
+    <div className="p-1 sm:p-2">
       <div className="mb-6">
-        <div className="flex items-center justify-between mb-4">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900 mb-2">🌐 Модерація оголошень з маркетплейсу</h1>
-            <p className="text-gray-600">Оголошень на модерації: {listings.length}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#313B2A]/60">
+              Marketplace
+            </p>
+            <h1 className="mt-1 text-[28px] font-bold tracking-tight text-[#1E201D]">
+              {viaLabel}
+            </h1>
+            <p className="mt-1 text-[13px] text-[#313B2A]/75">
+              На модерації: {listings.length}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {[
+                { key: '', label: 'Усі' },
+                { key: 'web', label: 'Сайт' },
+                { key: 'mini_app', label: 'Mini App' },
+              ].map((tab) => (
+                <Link
+                  key={tab.key || 'all'}
+                  href={
+                    tab.key
+                      ? `/admin/listings/moderation/marketplace?via=${tab.key}`
+                      : '/admin/listings/moderation/marketplace'
+                  }
+                  className={`rounded-full px-3 py-1.5 text-[12px] font-semibold ${
+                    via === tab.key
+                      ? 'bg-[#1E201D] text-[#EFF4E7]'
+                      : 'bg-white text-[#313B2A] ring-1 ring-[#1E201D]/10'
+                  }`}
+                >
+                  {tab.label}
+                </Link>
+              ))}
+            </div>
           </div>
           <div className="flex gap-3">
             <Link
               href="/admin/listings/moderation"
-              className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors font-medium"
+              className="rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-[#313B2A] ring-1 ring-[#1E201D]/10"
             >
-              ← Назад
+              ← Черга
             </Link>
             <Link
               href="/admin/listings/moderation/telegram"
-              className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors font-medium"
+              className="rounded-full bg-[#1E201D] px-4 py-2 text-[13px] font-semibold text-[#EFF4E7]"
             >
-              📱 Telegram оголошення
+              Канал / бот
             </Link>
           </div>
         </div>
       </div>
 
       {listings.length === 0 ? (
-        <div className="bg-white rounded-lg shadow-sm p-12 text-center">
-          <div className="text-6xl mb-4">✅</div>
-          <h2 className="text-xl font-semibold text-gray-900 mb-2">
-            Немає оголошень на модерації
-          </h2>
-          <p className="text-gray-600">Всі оголошення з маркетплейсу перевірено</p>
+        <div className="rounded-[24px] border border-dashed border-[#1E201D]/15 bg-white px-6 py-14 text-center">
+          <h2 className="text-xl font-semibold text-[#1E201D]">Немає оголошень на модерації</h2>
+          <p className="mt-2 text-[#313B2A]/70">
+            Усі оголошення{via === 'web' ? ' з сайту' : via === 'mini_app' ? ' з Mini App' : ''} перевірено
+          </p>
         </div>
       ) : (
         <div className="grid gap-6">
           {listings.map((listing) => (
-            <div key={listing.id} className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+            <div
+              key={listing.id}
+              className="overflow-hidden rounded-[22px] border border-[#1E201D]/10 bg-white shadow-sm"
+            >
               <div className="p-6">
                 <div className="flex gap-6">
                   {/* Зображення */}
@@ -213,9 +256,23 @@ export default function MarketplaceModerationPage() {
                   <div className="flex-1">
                     <div className="flex items-start justify-between mb-4">
                       <div>
-                        <h3 className="text-xl font-bold text-gray-900 mb-2">
-                          {listing.title}
-                        </h3>
+                        <div className="mb-2 flex flex-wrap items-center gap-2">
+                          <h3 className="text-xl font-bold text-gray-900">
+                            {listing.title}
+                          </h3>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                              listing.createdVia === 'web'
+                                ? 'bg-[#E8F0D4] text-[#313B2A]'
+                                : 'bg-sky-100 text-sky-800'
+                            }`}
+                          >
+                            {listing.createdVia === 'web' ? 'Сайт' : 'Mini App'}
+                          </span>
+                        </div>
+                        {listing.user?.email ? (
+                          <p className="mb-2 text-sm text-gray-500">{listing.user.email}</p>
+                        ) : null}
                         <p className="text-2xl font-bold text-blue-600 mb-2">
                           {listing.price} {listing.currency || ''}
                         </p>
@@ -332,5 +389,19 @@ export default function MarketplaceModerationPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function MarketplaceModerationPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-[40vh] items-center justify-center text-[#313B2A]">
+          Завантаження…
+        </div>
+      }
+    >
+      <MarketplaceModerationInner />
+    </Suspense>
   );
 }

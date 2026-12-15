@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Camera, FileText, MapPin, Plus, Trash2 } from 'lucide-react';
+import { ArrowRight, Camera, FileText, MapPin, Megaphone, Plus, Trash2 } from 'lucide-react';
 import { deleteListingDraft, listListingDrafts, type ListingDraft } from '@/lib/listing-drafts';
 import type { WebLocale } from '@/locales/ru';
 import { withLang } from '@/lib/locale-path';
@@ -31,12 +31,12 @@ export function SellHub({
   const steps = uk
     ? [
         { icon: Camera, title: 'Фото', text: 'До 10 зображень, перше — обкладинка' },
-        { icon: FileText, title: 'Опис', text: 'Назва, ціна та деталі товару' },
+        { icon: FileText, title: 'Опис', text: 'Назва, ціна та деталі' },
         { icon: MapPin, title: 'Місто', text: 'Опублікуйте — піде на модерацію' },
       ]
     : [
         { icon: Camera, title: 'Фото', text: 'До 10 изображений, первое — обложка' },
-        { icon: FileText, title: 'Описание', text: 'Название, цена и детали товара' },
+        { icon: FileText, title: 'Описание', text: 'Название, цена и детали' },
         { icon: MapPin, title: 'Город', text: 'Опубликуйте — уйдёт на модерацию' },
       ];
 
@@ -52,15 +52,43 @@ export function SellHub({
         <p className="mt-3 max-w-md text-[14px] leading-relaxed text-white/75 sm:text-[15px]">
           {t.draftHint}
         </p>
+      </div>
+
+      <div className="mt-5 grid gap-3 sm:grid-cols-2">
         <Link
           href={withLang('/sell/new', lang)}
-          className="mt-6 inline-flex items-center gap-2 rounded-full bg-[var(--tg-lime)] px-6 py-3.5 text-[14px] font-semibold text-[var(--tg-ink)] sm:text-[15px]"
+          className="rounded-[24px] border border-[var(--tg-border)] bg-white p-5 transition-colors hover:border-[var(--tg-olive)]/40"
         >
-          <Plus size={18} className="text-[var(--tg-ink)]" />
-          <span className="text-[var(--tg-ink)]">
-            {uk ? 'Створити оголошення' : 'Создать объявление'}
+          <Plus size={20} className="text-[var(--tg-olive)]" />
+          <h2 className="mt-3 text-[17px] font-bold text-[var(--tg-ink)]">
+            {uk ? 'Товари в каталог' : 'Товары в каталог'}
+          </h2>
+          <p className="mt-1.5 text-[13px] leading-snug text-[var(--tg-muted)]">
+            {uk
+              ? 'Маркетплейс: пакети оголошень, TOP/VIP реклама, автопродовження.'
+              : 'Маркетплейс: пакеты объявлений, TOP/VIP реклама, автопродление.'}
+          </p>
+          <span className="mt-4 inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--tg-olive)]">
+            {uk ? 'Створити' : 'Создать'} <ArrowRight size={14} />
           </span>
-          <ArrowRight size={16} className="text-[var(--tg-ink)]" />
+        </Link>
+
+        <Link
+          href={withLang('/sell/channel', lang)}
+          className="rounded-[24px] border border-[var(--tg-border)] bg-white p-5 transition-colors hover:border-[var(--tg-olive)]/40"
+        >
+          <Megaphone size={20} className="text-[var(--tg-olive)]" />
+          <h2 className="mt-3 text-[17px] font-bold text-[var(--tg-ink)]">
+            {uk ? 'Послуги в канал' : 'Услуги в канал'}
+          </h2>
+          <p className="mt-1.5 text-[13px] leading-snug text-[var(--tg-muted)]">
+            {uk
+              ? 'Публікація в Telegram-канал з тарифами як у боті (виділення, закріп, сторіс).'
+              : 'Публикация в Telegram-канал с тарифами как в боте (выделение, закреп, сторис).'}
+          </p>
+          <span className="mt-4 inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--tg-olive)]">
+            {uk ? 'Опублікувати' : 'Опубликовать'} <ArrowRight size={14} />
+          </span>
         </Link>
       </div>
 
@@ -79,66 +107,45 @@ export function SellHub({
 
       <div className="mt-10">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-[18px] font-bold text-[var(--tg-ink)] sm:text-[20px]">
+          <h2 className="text-[18px] font-bold text-[var(--tg-ink)]">
             {uk ? 'Чернетки' : 'Черновики'}
           </h2>
-          {drafts.length > 0 ? (
-            <span className="rounded-full bg-[var(--tg-surface)] px-2.5 py-1 text-[12px] font-medium text-[var(--tg-olive)]">
-              {drafts.length}
-            </span>
-          ) : null}
+          <Link
+            href={withLang('/profile', lang)}
+            className="text-[13px] font-medium text-[var(--tg-olive)]"
+          >
+            {uk ? 'Мої оголошення' : 'Мои объявления'}
+          </Link>
         </div>
-
         {drafts.length === 0 ? (
-          <div className="mt-4 rounded-2xl border border-dashed border-[var(--tg-border)] bg-[#fafbf8] px-5 py-8 text-center">
-            <p className="text-[14px] font-medium text-[var(--tg-ink)]">
-              {uk ? 'Чернеток поки немає' : 'Черновиков пока нет'}
-            </p>
-            <p className="mt-1 text-[13px] text-[var(--tg-muted)]">
-              {uk
-                ? 'Прогрес зберігається автоматично під час заповнення'
-                : 'Прогресс сохраняется автоматически при заполнении'}
-            </p>
-          </div>
+          <p className="mt-3 text-[13px] text-[var(--tg-muted)]">
+            {uk ? 'Поки немає збережених чернеток.' : 'Пока нет сохранённых черновиков.'}
+          </p>
         ) : (
-          <ul className="mt-4 space-y-3">
-            {drafts.map((draft) => (
+          <ul className="mt-3 space-y-2">
+            {drafts.map((d) => (
               <li
-                key={draft.id}
-                className="flex items-center gap-3 rounded-2xl border border-[var(--tg-border)] bg-white p-3 shadow-[0_1px_0_rgba(0,0,0,0.03)] sm:p-4"
+                key={d.id}
+                className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--tg-border)] bg-white px-4 py-3"
               >
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[var(--tg-surface)] sm:h-16 sm:w-16">
-                  {draft.images[0]?.dataUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={draft.images[0].dataUrl} alt="" className="h-full w-full object-cover" />
-                  ) : (
-                    <FileText size={20} className="text-[var(--tg-muted)]" />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[15px] font-semibold text-[var(--tg-ink)]">
-                    {draft.title.trim() || (uk ? 'Без назви' : 'Без названия')}
-                  </p>
-                  <p className="mt-0.5 text-[12px] text-[var(--tg-muted)]">
-                    {new Date(draft.updatedAt).toLocaleString(uk ? 'uk-UA' : 'ru-RU')}
-                    {draft.price && !draft.isFree ? ` · ${draft.price} ${draft.currency}` : ''}
-                    {draft.isFree ? (uk ? ' · Безкоштовно' : ' · Бесплатно') : ''}
-                  </p>
-                </div>
                 <Link
-                  href={`${withLang('/sell/new', lang)}?draft=${draft.id}`}
-                  className="shrink-0 rounded-full bg-[var(--tg-header)] px-3.5 py-2 text-[12px] font-semibold text-white sm:px-4"
+                  href={withLang(`/sell/new?draft=${d.id}`, lang)}
+                  className="min-w-0 flex-1"
                 >
-                  {uk ? 'Продовжити' : 'Продолжить'}
+                  <p className="truncate text-[14px] font-semibold text-[var(--tg-ink)]">
+                    {d.title || (uk ? 'Без назви' : 'Без названия')}
+                  </p>
+                  <p className="text-[12px] text-[var(--tg-muted)]">
+                    {new Date(d.updatedAt).toLocaleString(uk ? 'uk-UA' : 'ru-RU')}
+                  </p>
                 </Link>
                 <button
                   type="button"
-                  onClick={async () => {
-                    await deleteListingDraft(ownerKey, draft.id);
-                    await reload();
+                  aria-label={uk ? 'Видалити' : 'Удалить'}
+                  onClick={() => {
+                    void deleteListingDraft(ownerKey, d.id).then(reload);
                   }}
-                  className="shrink-0 rounded-full p-2 text-[var(--tg-muted)] hover:bg-[#f3f4f2] hover:text-red-600"
-                  aria-label="Delete draft"
+                  className="rounded-full p-2 text-[var(--tg-muted)] hover:bg-red-50 hover:text-red-600"
                 >
                   <Trash2 size={16} />
                 </button>

@@ -6,6 +6,7 @@ import { JsonLd } from '@/components/JsonLd';
 import { ListingActions } from '@/components/ListingActions';
 import { ListingGallery } from '@/components/ListingGallery';
 import { ListingStrip } from '@/components/ListingStrip';
+import { ListingViewTracker } from '@/components/ListingViewTracker';
 import { RevealPhone } from '@/components/RevealPhone';
 import { UserAvatar } from '@/components/UserAvatar';
 import { auth } from '@/auth';
@@ -116,6 +117,7 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
 
   return (
     <div className="tg-container max-w-full overflow-x-hidden py-6 sm:py-10">
+      <ListingViewTracker listingId={listing.id} />
       <JsonLd
         data={[
           listingJsonLd(listing),

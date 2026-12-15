@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 export default function AdminLoginPage() {
@@ -11,44 +11,31 @@ export default function AdminLoginPage() {
   const router = useRouter();
 
   useEffect(() => {
-    // Перевіряємо чи вже залогінений
     fetch('/api/admin/auth/check')
       .then((res) => res.json())
       .then((data) => {
-        if (data.authenticated) {
-          router.push('/admin');
-        }
+        if (data.authenticated) router.push('/admin');
       })
-      .catch(() => {
-        // Ігноруємо помилки
-      });
+      .catch(() => {});
   }, [router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setLoading(true);
-
     try {
       const response = await fetch('/api/admin/auth/login', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username, password }),
       });
-
       const data = await response.json();
-
       if (response.ok) {
         router.push('/admin');
       } else {
-        setError(
-          [data.error, data.hint].filter(Boolean).join('. ') ||
-            'Невірні облікові дані'
-        );
+        setError([data.error, data.hint].filter(Boolean).join('. ') || 'Невірні облікові дані');
       }
-    } catch (err) {
+    } catch {
       setError('Помилка підключення до сервера');
     } finally {
       setLoading(false);
@@ -56,66 +43,59 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 px-3 sm:px-4 py-4">
-      <div className="w-[320px] space-y-5 bg-white p-5 sm:p-6 rounded-lg shadow-lg">
-        <div>
-          <h2 className="text-center text-xl sm:text-2xl font-extrabold text-gray-900">
-            Адмін панель
-          </h2>
-          <p className="mt-1.5 text-center text-sm text-gray-900">
-            Введіть облікові дані для входу
-          </p>
-        </div>
-        <form className="mt-5 sm:mt-6 space-y-4" onSubmit={handleSubmit}>
-          {error && (
-            <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded text-sm">
-              {error}
-            </div>
-          )}
-          <div className="space-y-4">
-            <div>
-              <label htmlFor="username" className="block text-sm font-medium text-gray-700 mb-1">
-                Логін
-              </label>
-              <input
-                id="username"
-                name="username"
-                type="text"
-                required
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                className="appearance-none relative block w-full px-3 py-2.5 border border-gray-300 placeholder-gray-500 text-gray-900 bg-white rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm sm:text-base"
-                placeholder="Логін"
-              />
-            </div>
-            <div>
-              <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">
-                Пароль
-              </label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="appearance-none relative block w-full px-3 py-2.5 border border-gray-300 placeholder-gray-500 text-gray-900 bg-white rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm sm:text-base"
-                placeholder="Пароль"
-              />
-            </div>
-          </div>
+    <div className="flex min-h-screen items-center justify-center bg-[#1E201D] px-4 py-8">
+      <form
+        onSubmit={handleSubmit}
+        className="w-full max-w-md rounded-[28px] bg-[#EFF4E7] p-7 shadow-[0_28px_80px_rgba(0,0,0,0.35)] sm:p-8"
+      >
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#313B2A]">
+          TradeGround
+        </p>
+        <h1 className="mt-2 text-[28px] font-bold tracking-tight text-[#1E201D]">
+          Єдина адмінка
+        </h1>
+        <p className="mt-2 text-[13px] leading-relaxed text-[#313B2A]/80">
+          Сайт · Mini App · Бот · Парсер — один вхід для всієї екосистеми.
+        </p>
 
-          <div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="group relative w-full flex justify-center py-2.5 sm:py-3 px-4 border border-transparent text-sm sm:text-base font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              {loading ? 'Вхід...' : 'Увійти'}
-            </button>
+        {error ? (
+          <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-700">
+            {error}
           </div>
-        </form>
-      </div>
+        ) : null}
+
+        <label className="mt-6 block">
+          <span className="mb-1.5 block text-[12px] font-semibold text-[#313B2A]">Логін</span>
+          <input
+            id="username"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            required
+            className="w-full rounded-2xl border border-[#1E201D]/15 bg-white px-4 py-3 text-[14px] text-[#1E201D] outline-none focus:border-[#313B2A]"
+            autoComplete="username"
+          />
+        </label>
+        <label className="mt-4 block">
+          <span className="mb-1.5 block text-[12px] font-semibold text-[#313B2A]">Пароль</span>
+          <input
+            id="password"
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            className="w-full rounded-2xl border border-[#1E201D]/15 bg-white px-4 py-3 text-[14px] text-[#1E201D] outline-none focus:border-[#313B2A]"
+            autoComplete="current-password"
+          />
+        </label>
+
+        <button
+          type="submit"
+          disabled={loading}
+          className="mt-6 flex h-12 w-full items-center justify-center rounded-full bg-[#C8E06A] text-[14px] font-semibold text-[#1E201D] disabled:opacity-50"
+        >
+          {loading ? 'Вхід…' : 'Увійти'}
+        </button>
+      </form>
     </div>
   );
 }

@@ -1,30 +1,22 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import AdminSidebar from '@/components/admin/AdminSidebar';
 
-export default function AdminLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
 
   useEffect(() => {
-    // Додаємо клас admin-panel до body
     document.body.classList.add('admin-panel');
-    
     return () => {
-      // Видаляємо клас при unmount
       document.body.classList.remove('admin-panel');
     };
   }, []);
 
   useEffect(() => {
-    // Перевіряємо автентифікацію
     if (pathname === '/admin/login') {
       setIsAuthenticated(false);
       return;
@@ -52,21 +44,21 @@ export default function AdminLayout({
 
   if (isAuthenticated === null) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="text-gray-900">Завантаження...</div>
+      <div className="flex min-h-screen items-center justify-center bg-[#EFF4E7] text-[#1E201D]">
+        Завантаження…
       </div>
     );
   }
 
-  if (!isAuthenticated) {
-    return null;
-  }
+  if (!isAuthenticated) return null;
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <AdminSidebar />
-      <main className="min-h-screen p-3 sm:p-4 md:p-6 lg:p-8 pt-16 w-full max-w-full overflow-x-hidden">
-        <div className="w-full max-w-full">{children}</div>
+    <div className="min-h-screen bg-[#EFF4E7] text-[#1E201D]">
+      <Suspense fallback={null}>
+        <AdminSidebar />
+      </Suspense>
+      <main className="min-h-screen w-full max-w-full overflow-x-hidden p-3 pt-16 sm:p-4 md:p-6 lg:p-8">
+        <div className="mx-auto w-full max-w-[1200px]">{children}</div>
       </main>
     </div>
   );

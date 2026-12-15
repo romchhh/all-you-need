@@ -1,9 +1,11 @@
 import { PrismaClient } from '@prisma/client';
 import { withPrismaPool } from '@/lib/prisma-url';
+import { toPgParams } from '@/lib/dbSql';
 
 const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient;
   createdViaEnsured?: boolean;
+  rawSqlPatched?: boolean;
 };
 
 const datasourceUrl = withPrismaPool(process.env.DATABASE_URL, { connectionLimit: 3 });
@@ -14,6 +16,31 @@ export const prisma =
     log: process.env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],
     ...(datasourceUrl ? { datasources: { db: { url: datasourceUrl } } } : {}),
   });
+
+/** Adapt raw SQL (? → $n, datetime → NOW) for PostgreSQL — same as Mini App. */
+function patchRawSql(client: PrismaClient) {
+  if (globalForPrisma.rawSqlPatched) return;
+  const origQuery = client.$queryRawUnsafe.bind(client);
+  const origExecute = client.$executeRawUnsafe.bind(client);
+
+  (client as unknown as { $queryRawUnsafe: typeof client.$queryRawUnsafe }).$queryRawUnsafe = (
+    sql: string,
+    ...params: unknown[]
+  ) => {
+    const { sql: q, params: p } = toPgParams(sql, params);
+    return origQuery(q, ...p);
+  };
+  (client as unknown as { $executeRawUnsafe: typeof client.$executeRawUnsafe }).$executeRawUnsafe = (
+    sql: string,
+    ...params: unknown[]
+  ) => {
+    const { sql: q, params: p } = toPgParams(sql, params);
+    return origExecute(q, ...p);
+  };
+  globalForPrisma.rawSqlPatched = true;
+}
+
+patchRawSql(prisma);
 
 // Always reuse one client per process (avoids connection leaks under load).
 globalForPrisma.prisma = prisma;

@@ -13,10 +13,18 @@ export async function GET(request: NextRequest) {
 
     const searchParams = request.nextUrl.searchParams;
     const status = searchParams.get('status') || 'pending';
+    const via = (searchParams.get('via') || '').trim(); // web | mini_app | ''
     const limit = Math.max(1, Math.min(100, parseInt(searchParams.get('limit') || '50', 10) || 50));
     const offset = Math.max(0, parseInt(searchParams.get('offset') || '0', 10) || 0);
 
-    console.log('[Moderation API - Marketplace] Fetching listings with status:', status);
+    console.log('[Moderation API - Marketplace] Fetching listings with status:', status, 'via:', via);
+
+    const viaClause =
+      via === 'web'
+        ? `AND COALESCE(l."createdVia", 'mini_app') = 'web'`
+        : via === 'mini_app'
+          ? `AND COALESCE(l."createdVia", 'mini_app') = 'mini_app'`
+          : '';
 
     // Отримуємо оголошення з маркетплейсу через SQL запит (обхід проблеми з форматом дати expiresAt)
     const marketplaceQuery = `
@@ -32,15 +40,19 @@ export async function GET(request: NextRequest) {
         l.images,
         l.createdAt,
         l.moderationStatus,
+        COALESCE(l."createdVia", 'mini_app') as "createdVia",
         u.id as userId,
         CAST(u.telegramId AS TEXT) as telegramId,
         u.username,
         u.firstName,
-        u.lastName
-      FROM Listing l
-      JOIN User u ON l.userId = u.id
-      WHERE l.moderationStatus = ?
-      ORDER BY l.createdAt DESC
+        u.lastName,
+        u.email
+      FROM "Listing" l
+      JOIN "User" u ON l."userId" = u.id
+      WHERE (l."moderationStatus" = ? OR (l."moderationStatus" IS NULL AND l.status = 'pending_moderation'))
+        ${status === 'pending' ? '' : ''}
+        ${viaClause}
+      ORDER BY l."createdAt" DESC
       LIMIT ? OFFSET ?
     `;
     
@@ -63,19 +75,22 @@ export async function GET(request: NextRequest) {
       images: row.images,
       createdAt: row.createdAt,
       moderationStatus: row.moderationStatus,
+      createdVia: row.createdVia || 'mini_app',
       user: {
         id: row.userId,
         telegramId: row.telegramId,
         username: row.username,
         firstName: row.firstName,
         lastName: row.lastName,
+        email: row.email || null,
       },
     }));
 
     const totalQuery = `
       SELECT COUNT(*) as count
-      FROM Listing
-      WHERE moderationStatus = ?
+      FROM "Listing" l
+      WHERE (l."moderationStatus" = ? OR (l."moderationStatus" IS NULL AND l.status = 'pending_moderation'))
+        ${viaClause}
     `;
     const totalResult = await prisma.$queryRawUnsafe(
       totalQuery,
@@ -95,6 +110,7 @@ export async function GET(request: NextRequest) {
       images: l.images,
       createdAt: l.createdAt,
       moderationStatus: l.moderationStatus,
+      createdVia: l.createdVia || 'mini_app',
       user: {
         id: l.user.id,
         telegramId: typeof l.user.telegramId === 'bigint' 
@@ -103,6 +119,7 @@ export async function GET(request: NextRequest) {
         username: l.user.username,
         firstName: l.user.firstName,
         lastName: l.user.lastName,
+        email: l.user.email || null,
       },
     }));
 

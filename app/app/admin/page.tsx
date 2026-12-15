@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import SimpleChart from '@/components/admin/SimpleChart';
 
 interface Stats {
@@ -152,12 +153,48 @@ export default function AdminDashboardPage() {
   return (
     <div className="space-y-4 sm:space-y-6 w-full max-w-full overflow-x-hidden">
       <div className="px-0 sm:px-2">
-        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-900">
-          Статистика
-        </h1>
-        <p className="text-sm sm:text-base text-gray-900 mt-1 sm:mt-2">
-          Огляд системи та активності користувачів
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#313B2A]/60">
+          TradeGround · єдина адмінка
         </p>
+        <h1 className="mt-1 text-2xl sm:text-3xl lg:text-4xl font-bold text-[#1E201D]">
+          Дашборд
+        </h1>
+        <p className="text-sm sm:text-base text-[#313B2A]/80 mt-1 sm:mt-2">
+          Сайт, Mini App, бот і парсер — в одному місці
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Link
+          href="/admin/listings/moderation"
+          className="rounded-[22px] border border-[#1E201D]/10 bg-white p-5 transition-shadow hover:shadow-md"
+        >
+          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#313B2A]/55">
+            Модерація
+          </p>
+          <p className="mt-1 text-[18px] font-bold text-[#1E201D]">Черга перевірок</p>
+          <p className="mt-1 text-[13px] text-[#313B2A]/70">Web · Mini App · Канал · Парсер</p>
+        </Link>
+        <Link
+          href="/admin/listings?source=marketplace"
+          className="rounded-[22px] border border-[#1E201D]/10 bg-white p-5 transition-shadow hover:shadow-md"
+        >
+          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#313B2A]/55">
+            Каталог
+          </p>
+          <p className="mt-1 text-[18px] font-bold text-[#1E201D]">Оголошення МП</p>
+          <p className="mt-1 text-[13px] text-[#313B2A]/70">Управління лістингами</p>
+        </Link>
+        <Link
+          href="/admin/finances"
+          className="rounded-[22px] border border-[#1E201D]/10 bg-white p-5 transition-shadow hover:shadow-md"
+        >
+          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#313B2A]/55">
+            Гроші
+          </p>
+          <p className="mt-1 text-[18px] font-bold text-[#1E201D]">Фінанси</p>
+          <p className="mt-1 text-[13px] text-[#313B2A]/70">Баланси, платежі, пакети</p>
+        </Link>
       </div>
 
       {/* Користувачі */}
