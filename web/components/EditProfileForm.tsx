@@ -7,6 +7,32 @@ import { Camera, User } from 'lucide-react';
 import { validatePhoneInput } from '@/lib/profile-client';
 import { withLang } from '@/lib/locale-path';
 
+async function compressAvatarToJpeg(file: File, maxEdge = 800): Promise<File> {
+  if (!file.type.startsWith('image/') && !/\.(jpe?g|png|webp|gif)$/i.test(file.name)) {
+    return file;
+  }
+  const bitmap = await createImageBitmap(file).catch(() => null);
+  if (!bitmap) return file;
+  const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
+  const w = Math.max(1, Math.round(bitmap.width * scale));
+  const h = Math.max(1, Math.round(bitmap.height * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    bitmap.close();
+    return file;
+  }
+  ctx.drawImage(bitmap, 0, 0, w, h);
+  bitmap.close();
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, 'image/jpeg', 0.88),
+  );
+  if (!blob) return file;
+  return new File([blob], 'avatar.jpg', { type: 'image/jpeg', lastModified: Date.now() });
+}
+
 export function EditProfileForm({
   lang,
   initial,
@@ -62,7 +88,10 @@ export function EditProfileForm({
       form.append('firstName', firstName.trim());
       form.append('lastName', lastName.trim());
       form.append('phone', phone.trim());
-      if (avatarFile) form.append('avatar', avatarFile);
+      if (avatarFile) {
+        const safe = await compressAvatarToJpeg(avatarFile).catch(() => avatarFile);
+        form.append('avatar', safe, safe.name || 'avatar.jpg');
+      }
 
       const res = await fetch('/api/user/profile', { method: 'PUT', body: form });
       const data = await res.json();

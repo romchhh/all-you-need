@@ -66,7 +66,9 @@ export async function GET(
     return new NextResponse(webStream, {
       headers: {
         'Content-Type': mimeByExt(extname(fullPath)),
-        'Cache-Control': 'public, max-age=86400, immutable',
+        'Cache-Control': imagePath.startsWith('avatars/') || imagePath.startsWith('business/')
+          ? 'public, max-age=60, must-revalidate'
+          : 'public, max-age=86400, stale-while-revalidate=604800',
       },
     });
   } catch (error) {

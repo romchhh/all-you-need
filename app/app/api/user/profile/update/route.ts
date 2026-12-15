@@ -5,6 +5,7 @@ import { deleteUserAvatarFiles } from '@/lib/server/avatarFiles';
 import { mkdir, writeFile } from 'fs/promises';
 import { join } from 'path';
 import { existsSync } from 'fs';
+import sharp from 'sharp';
 
 async function handleRequest(request: NextRequest) {
   try {
@@ -13,7 +14,9 @@ async function handleRequest(request: NextRequest) {
     const firstName = formData.get('firstName') as string;
     const lastName = formData.get('lastName') as string;
     const phone = formData.get('phone') as string | null;
-    const avatarFile = formData.get('avatar') as File | null;
+    const avatarEntry = formData.get('avatar');
+    const avatarFile =
+      avatarEntry instanceof Blob && avatarEntry.size > 0 ? avatarEntry : null;
 
     if (!telegramId) {
       return NextResponse.json(
@@ -33,10 +36,8 @@ async function handleRequest(request: NextRequest) {
 
     let avatarPath: string | null = null;
 
-    // Завантажуємо нове фото якщо є - просто замінюємо без обробки
-    if (avatarFile && avatarFile.size > 0) {
-      // Перевіряємо розмір файлу (максимум 5 МБ)
-      const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 МБ
+    if (avatarFile) {
+      const MAX_FILE_SIZE = 5 * 1024 * 1024;
       if (avatarFile.size > MAX_FILE_SIZE) {
         return NextResponse.json(
           { error: 'File size exceeds 5MB limit' },
@@ -49,33 +50,32 @@ async function handleRequest(request: NextRequest) {
         await mkdir(uploadsDir, { recursive: true });
       }
 
-      // Видаляємо всі старі аватари цього користувача (avatar_123.* та avatar_123_*)
       await deleteUserAvatarFiles(telegramId);
 
-      // Визначаємо розширення файлу
-      const originalName = avatarFile.name;
-      const extension = originalName.split('.').pop()?.toLowerCase() || 'jpg';
-      const validExtensions = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
-      const finalExtension = validExtensions.includes(extension) ? extension : 'jpg';
-      
-      // Стабільне ім'я файлу
-      const filename = `avatar_${telegramId}.${finalExtension}`;
+      const bytes = Buffer.from(await avatarFile.arrayBuffer());
+      let out: Buffer;
+      try {
+        out = await sharp(bytes)
+          .rotate()
+          .resize(800, 800, { fit: 'cover', position: 'centre' })
+          .jpeg({ quality: 88, mozjpeg: true })
+          .toBuffer();
+      } catch (err) {
+        console.error('[profile/update] sharp failed, saving original bytes', err);
+        out = bytes;
+      }
+
+      // Versioned filename busts immutable caches
+      const filename = `avatar_${telegramId}_${Date.now()}.jpg`;
       const filepath = join(uploadsDir, filename);
-      
-      // Зберігаємо нове фото
-      const bytes = await avatarFile.arrayBuffer();
-      await writeFile(filepath, Buffer.from(bytes));
-      
+      await writeFile(filepath, out);
       avatarPath = `/avatars/${filename}`;
     }
 
-    // Валідація та нормалізація номера телефону
     let normalizedPhone: string | null = null;
     if (phone && phone.trim()) {
-      // Видаляємо всі символи крім цифр та +
       let cleaned = phone.trim().replace(/[^\d+]/g, '');
-      
-      // Нормалізуємо до формату +380XXXXXXXXX
+
       if (cleaned.startsWith('+380')) {
         normalizedPhone = cleaned;
       } else if (cleaned.startsWith('380')) {
@@ -85,7 +85,6 @@ async function handleRequest(request: NextRequest) {
       } else if (cleaned.length === 9 && /^[0-9]{9}$/.test(cleaned)) {
         normalizedPhone = '+380' + cleaned;
       } else if (cleaned.startsWith('+')) {
-        // Міжнародний формат
         normalizedPhone = cleaned;
       } else {
         return NextResponse.json(
@@ -95,19 +94,18 @@ async function handleRequest(request: NextRequest) {
       }
     }
 
-    // Оновлюємо профіль
-    const updateData: any = {
+    const updateData: {
+      firstName: string | null;
+      lastName: string | null;
+      phone: string | null;
+    } = {
       firstName: firstName || null,
       lastName: lastName || null,
       phone: normalizedPhone,
     };
 
-    if (avatarPath) {
-      updateData.avatar = avatarPath;
-    }
-
     const updateTime = new Date().toISOString().replace('T', ' ').substring(0, 19);
-    
+
     if (avatarPath) {
       await prisma.$executeRawUnsafe(
         `UPDATE User 
@@ -142,7 +140,6 @@ async function handleRequest(request: NextRequest) {
       );
     }
 
-    // Отримуємо оновлені дані
     const updatedUsers = await prisma.$queryRawUnsafe(
       `SELECT 
         id,

@@ -1748,19 +1748,14 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
             body: formData,
           });
 
-          if (response.ok) {
-            const updatedProfile = await response.json();
-            // Очікуємо завершення refetch перед закриттям модального вікна
-            await refetch();
-            setIsEditModalOpen(false);
-            showToast(t('profile.profileUpdated') || 'Профіль оновлено', 'success');
-            tg?.HapticFeedback?.notificationOccurred('success');
-          } else {
-            const errorData = await response.json();
+          if (!response.ok) {
+            const errorData = await response.json().catch(() => ({}));
             console.error('Error updating profile:', errorData);
-            showToast(t('profile.saveError') || 'Помилка збереження профілю', 'error');
-            tg?.HapticFeedback?.notificationOccurred('error');
+            // Throw so EditProfileModal keeps open and shows error
+            throw new Error(errorData.error || 'Failed to update profile');
           }
+
+          await refetch();
         }}
         tg={tg}
       />

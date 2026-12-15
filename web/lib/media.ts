@@ -2,13 +2,14 @@
 
 const APP_ORIGIN = (process.env.NEXT_PUBLIC_APP_URL || 'https://tradegrnd.com').replace(/\/$/, '');
 
-/** Docker mounts shared public/listings into web → serve same-origin. */
+/**
+ * Browser/img src must be same-origin so locally saved files under public/
+ * (or LISTINGS/AVATARS_UPLOAD_DIR mounts) actually load.
+ * Absolute Mini App origin is only for emails / Telegram / cross-host links.
+ */
 function preferSameOriginMedia(): boolean {
-  return Boolean(
-    process.env.LISTINGS_UPLOAD_DIR ||
-      process.env.AVATARS_UPLOAD_DIR ||
-      process.env.MEDIA_SAME_ORIGIN === '1',
-  );
+  if (process.env.MEDIA_SAME_ORIGIN === '0') return false;
+  return true;
 }
 
 export function isSyntheticListingImage(imagePath: string | null | undefined): boolean {
@@ -79,26 +80,46 @@ export function toAppPath(imagePath: string | null | undefined): string {
   return `/api/images/${cleanPath}`;
 }
 
-export function toPublicUrl(imagePath: string | null | undefined): string | null {
+export function toPublicUrl(
+  imagePath: string | null | undefined,
+  opts?: { absolute?: boolean; cacheBust?: string | number | null },
+): string | null {
   const path = toAppPath(imagePath);
   if (!path) return null;
   if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:')) {
     return path;
   }
-  // Legacy local-only paths (should not be written anymore)
-  if (path.startsWith('/uploads/')) {
-    return path;
+
+  let resolved = path;
+  if (opts?.cacheBust != null && String(opts.cacheBust).length > 0) {
+    const sep = resolved.includes('?') ? '&' : '?';
+    resolved = `${resolved}${sep}v=${encodeURIComponent(String(opts.cacheBust))}`;
   }
-  // Shared media: same-origin when volume is mounted; else Mini App origin
+
+  // Legacy local-only paths
+  if (resolved.startsWith('/uploads/')) {
+    return resolved;
+  }
+
+  // Proxy via /api/images so files in AVATARS/LISTINGS_UPLOAD_DIR or
+  // ../app/public are found even when web/public is empty (local monorepo).
   if (
-    path.startsWith('/listings/') ||
-    path.startsWith('/avatars/') ||
-    path.startsWith('/business/')
+    resolved.startsWith('/listings/') ||
+    resolved.startsWith('/avatars/') ||
+    resolved.startsWith('/business/')
   ) {
-    if (preferSameOriginMedia()) return path;
-    return `${APP_ORIGIN}${path}`;
+    resolved = `/api/images${resolved}`;
   }
-  return `${APP_ORIGIN}${path}`;
+
+  if (preferSameOriginMedia() && !opts?.absolute) {
+    return resolved;
+  }
+
+  if (opts?.absolute || !preferSameOriginMedia()) {
+    return `${APP_ORIGIN}${resolved}`;
+  }
+
+  return resolved;
 }
 
 export function parseImageList(raw: string | null | undefined): string[] {

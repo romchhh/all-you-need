@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 export function UserAvatar({
   src,
@@ -14,6 +14,9 @@ export function UserAvatar({
   textClassName?: string;
 }) {
   const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
   const letter = (name || 'T').trim().slice(0, 1).toUpperCase() || 'T';
   const showImg = !!src && !failed;
 

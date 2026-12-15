@@ -1,13 +1,47 @@
 /**
  * Повертає коректний URL для зображення (аватар, лістінг тощо).
- * Для відносних шляхів використовує /api/images/ для коректного завантаження.
+ * Avatars/business: serve from static /avatars|/business (avoids nested /api/images
+ * rewrite + year-long immutable cache on wrong path). Listings still go via /api/images.
  */
-export function getResolvedImageUrl(path: string | null | undefined): string {
+export function getResolvedImageUrl(
+  path: string | null | undefined,
+  cacheBust?: string | number | null,
+): string {
   if (!path || !path.trim()) return '';
-  if (path.startsWith('http://') || path.startsWith('https://')) return path;
-  const cleanPath = path.split('?')[0]?.trim() || path;
+  if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:')) {
+    return path;
+  }
+
+  const raw = path.trim();
+  const [withoutHash] = raw.split('#');
+  const [pathname, existingQuery = ''] = withoutHash.split('?');
+  const cleanPath = (pathname || '').trim();
+  if (!cleanPath) return '';
+
   const pathWithoutSlash = cleanPath.startsWith('/') ? cleanPath.slice(1) : cleanPath;
-  return pathWithoutSlash ? `/api/images/${pathWithoutSlash}` : '';
+  let url: string;
+  if (
+    pathWithoutSlash.startsWith('avatars/') ||
+    pathWithoutSlash.startsWith('business/')
+  ) {
+    url = `/${pathWithoutSlash}`;
+  } else if (
+    pathWithoutSlash.startsWith('listings/') ||
+    pathWithoutSlash.startsWith('images/')
+  ) {
+    url = `/api/images/${pathWithoutSlash}`;
+  } else if (/^avatar[_-]/.test(pathWithoutSlash)) {
+    url = `/avatars/${pathWithoutSlash}`;
+  } else {
+    url = `/api/images/${pathWithoutSlash}`;
+  }
+
+  const params = new URLSearchParams(existingQuery);
+  if (cacheBust != null && String(cacheBust).length > 0 && !params.has('v')) {
+    params.set('v', String(cacheBust));
+  }
+  const qs = params.toString();
+  return qs ? `${url}?${qs}` : url;
 }
 
 /** Стискає зображення на клієнті перед завантаженням (canvas). */

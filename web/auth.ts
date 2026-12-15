@@ -68,12 +68,21 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       });
 
       if (existingIdentity) {
+        const existingUser = await prisma.user.findUnique({
+          where: { id: existingIdentity.userId },
+          select: { avatar: true },
+        });
+        // Don't clobber a custom /avatars upload with Google picture on every login
+        const keepCustomAvatar =
+          !!existingUser?.avatar &&
+          (existingUser.avatar.startsWith('/avatars/') ||
+            existingUser.avatar.includes('/avatars/'));
         await prisma.user.update({
           where: { id: existingIdentity.userId },
           data: {
             ...(email ? { email } : {}),
             ...(name ? { name, firstName: name.split(/\s+/)[0] || name } : {}),
-            ...(avatar ? { avatar } : {}),
+            ...(avatar && !keepCustomAvatar ? { avatar } : {}),
             emailVerifiedAt: new Date(),
           },
         });
@@ -98,9 +107,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           },
         });
       } else if (!dbUser.emailVerifiedAt) {
+        const keepCustomAvatar =
+          !!dbUser.avatar &&
+          (dbUser.avatar.startsWith('/avatars/') || dbUser.avatar.includes('/avatars/'));
         await prisma.user.update({
           where: { id: dbUser.id },
-          data: { emailVerifiedAt: new Date(), ...(name ? { name } : {}), ...(avatar ? { avatar } : {}) },
+          data: {
+            emailVerifiedAt: new Date(),
+            ...(name ? { name } : {}),
+            ...(avatar && !keepCustomAvatar ? { avatar } : {}),
+          },
         });
       }
 

@@ -8,6 +8,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useHideBottomNav } from '@/features/ui/hooks/useHideBottomNav';
 import { useBodyScrollLock } from '@/features/ui/hooks/useBodyScrollLock';
+import { compressImageOnClient, getResolvedImageUrl } from '@/utils/imageUtils';
 
 interface EditProfileModalProps {
   isOpen: boolean;
@@ -16,7 +17,12 @@ interface EditProfileModalProps {
   currentLastName: string | null;
   currentPhone: string | null;
   currentAvatar: string | null;
-  onSave: (firstName: string, lastName: string, phone: string, avatar: File | null) => void;
+  onSave: (
+    firstName: string,
+    lastName: string,
+    phone: string,
+    avatar: File | null,
+  ) => void | Promise<void>;
   tg: TelegramWebApp | null;
 }
 
@@ -34,7 +40,9 @@ export const EditProfileModal = ({
   const [lastName, setLastName] = useState(currentLastName || '');
   const [phone, setPhone] = useState(currentPhone || '');
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
-  const [avatarPreview, setAvatarPreview] = useState<string | null>(currentAvatar);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(
+    currentAvatar ? getResolvedImageUrl(currentAvatar) : null,
+  );
   const [loading, setLoading] = useState(false);
   const [phoneError, setPhoneError] = useState<string>('');
   const { toast, showToast, hideToast } = useToast();
@@ -102,7 +110,15 @@ export const EditProfileModal = ({
     validatePhone(cleaned);
   };
 
-  // Оновлюємо локальний стан при зміні props
+  useEffect(() => {
+    if (!isOpen) return;
+    setFirstName(currentFirstName || '');
+    setLastName(currentLastName || '');
+    setPhone(currentPhone || '');
+    setAvatarFile(null);
+    setAvatarPreview(currentAvatar ? getResolvedImageUrl(currentAvatar) : null);
+    setPhoneError('');
+  }, [isOpen, currentFirstName, currentLastName, currentPhone, currentAvatar]);
 
   if (!isOpen) return null;
 
@@ -152,7 +168,16 @@ export const EditProfileModal = ({
     
     setLoading(true);
     try {
-      await onSave(firstName, lastName, phone.trim(), avatarFile);
+      let fileToSave = avatarFile;
+      if (avatarFile) {
+        try {
+          fileToSave = await compressImageOnClient(avatarFile, 1.5);
+        } catch {
+          fileToSave = avatarFile;
+        }
+      }
+      await onSave(firstName, lastName, phone.trim(), fileToSave);
+      showToast(t('profile.profileUpdated') || 'Профіль оновлено', 'success');
       tg?.HapticFeedback.notificationOccurred('success');
       onClose();
     } catch (error) {

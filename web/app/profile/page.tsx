@@ -3,16 +3,17 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import {
   ExternalLink,
+  Eye,
   Heart,
-  HelpCircle,
   LogOut,
   Pencil,
   Plus,
-  Shield,
   Star,
+  Wallet,
 } from 'lucide-react';
 import { ProfileListingsManager } from '@/components/ProfileListingsManager';
 import { ProfileWallet } from '@/components/ProfileWallet';
+import { ProfileMenu } from '@/components/ProfileMenu';
 import { ProfileChannelListings } from '@/components/ProfileChannelListings';
 import { UserAvatar } from '@/components/UserAvatar';
 import { getSessionUser } from '@/lib/session-user';
@@ -120,25 +121,8 @@ export default async function ProfilePage({ searchParams }: PageProps) {
     { key: 'expired' as const, value: null as number | null },
   ];
 
-  const quickStats = [
-    {
-      label: uk ? 'Баланс' : 'Баланс',
-      value: `€${Number(user.balance || 0).toFixed(2)}`,
-    },
-    {
-      label: uk ? 'Пакети' : 'Пакеты',
-      value: String(user.listingPackagesBalance),
-    },
-    {
-      label: t.views,
-      value: String(stats.views),
-    },
-    {
-      label: t.favorites,
-      value: String(favoriteIds.length),
-      href: withLang('/favorites', lang),
-    },
-  ];
+  const balance = Number(user.balance || 0);
+  const packagesBalance = user.listingPackagesBalance || 0;
 
   return (
     <div className="pb-12 sm:pb-16">
@@ -149,11 +133,11 @@ export default async function ProfilePage({ searchParams }: PageProps) {
               <UserAvatar
                 src={avatarUrl}
                 name={displayName}
-                className="h-[72px] w-[72px] shrink-0 rounded-[22px] bg-white/10 text-white ring-2 ring-[var(--tg-lime)]/40 sm:h-24 sm:w-24 sm:rounded-[28px]"
+                className="h-[72px] w-[72px] shrink-0 rounded-full bg-white/10 text-white ring-2 ring-[#C8E6A0]/45 sm:h-24 sm:w-24"
                 textClassName="text-2xl sm:text-[26px]"
               />
               <div className="min-w-0 pt-1">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--tg-lime)]">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#C8E6A0]">
                   {uk ? 'Особистий кабінет' : 'Личный кабинет'}
                 </p>
                 <h1 className="mt-1 truncate text-[28px] font-bold tracking-tight sm:text-[36px]">
@@ -164,7 +148,7 @@ export default async function ProfilePage({ searchParams }: PageProps) {
                   {user.phone ? <span>{user.phone}</span> : null}
                   {user.username ? <span>@{user.username}</span> : null}
                 </div>
-                <p className="mt-2.5 inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-white/80">
+                <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-white/75">
                   <span className="inline-flex items-center gap-1.5">
                     <Star
                       size={14}
@@ -172,12 +156,25 @@ export default async function ProfilePage({ searchParams }: PageProps) {
                       aria-hidden
                     />
                     {Number(user.rating || 5).toFixed(1)}
-                  </span>
-                  <span className="text-white/40">·</span>
-                  <span>
+                    <span className="text-white/40">·</span>
                     {user.reviewsCount} {t.reviews}
                   </span>
-                </p>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Wallet size={14} className="text-[#C8E6A0]" />
+                    €{balance.toFixed(2)}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Eye size={14} className="text-white/50" />
+                    {stats.views} {t.views.toLowerCase()}
+                  </span>
+                  <Link
+                    href={withLang('/favorites', lang)}
+                    className="inline-flex items-center gap-1.5 text-white/75 hover:text-white"
+                  >
+                    <Heart size={14} className="text-white/50" />
+                    {favoriteIds.length} {t.favorites.toLowerCase()}
+                  </Link>
+                </div>
                 {onPlatform ? (
                   <p className="mt-2 text-[13px] text-white/70">{onPlatform}</p>
                 ) : null}
@@ -190,9 +187,15 @@ export default async function ProfilePage({ searchParams }: PageProps) {
             </div>
 
             <div className="flex flex-wrap gap-2">
-              <Link href={withLang('/sell', lang)} className="tg-btn-lime h-11 px-5 text-[13px]">
-                <Plus size={15} className="text-[var(--tg-ink)]" />
-                <span className="text-[var(--tg-ink)]">{t.createListing}</span>
+              <a href="#wallet" className="tg-btn-lime h-11 px-5 text-[13px]">
+                <Wallet size={15} className="text-[var(--tg-ink)]" />
+                <span className="text-[var(--tg-ink)]">
+                  {uk ? 'Поповнити баланс' : 'Пополнить баланс'}
+                </span>
+              </a>
+              <Link href={withLang('/sell', lang)} className="inline-flex h-11 items-center gap-1.5 rounded-full border-2 border-white/25 bg-transparent px-4 text-[13px] font-semibold text-white hover:bg-white/10">
+                <Plus size={15} />
+                {t.createListing}
               </Link>
               <Link
                 href={withLang('/profile/edit', lang)}
@@ -224,82 +227,9 @@ export default async function ProfilePage({ searchParams }: PageProps) {
         </div>
       </section>
 
-      <div className="tg-container -mt-4 sm:-mt-5">
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {quickStats.map((stat) => {
-            const body = (
-              <>
-                <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--tg-muted)]">
-                  {stat.label}
-                </p>
-                <p className="mt-1 truncate text-[22px] font-bold text-[var(--tg-ink)]">
-                  {stat.value}
-                </p>
-              </>
-            );
-            return 'href' in stat && stat.href ? (
-              <Link
-                key={stat.label}
-                href={stat.href}
-                className="rounded-[20px] border border-[var(--tg-border)] bg-white px-4 py-4 shadow-[0_8px_24px_rgba(20,30,20,0.04)] transition-colors hover:border-[var(--tg-olive)]/30"
-              >
-                {body}
-              </Link>
-            ) : (
-              <div
-                key={stat.label}
-                className="rounded-[20px] border border-[var(--tg-border)] bg-white px-4 py-4 shadow-[0_8px_24px_rgba(20,30,20,0.04)]"
-              >
-                {body}
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Link
-            href={withLang('/profile/analytics', lang)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--tg-border)] bg-white px-3.5 py-2 text-[12px] font-medium text-[var(--tg-ink)]"
-          >
-            {uk ? 'Аналітика' : 'Аналитика'}
-          </Link>
-          <Link
-            href={withLang('/subscriptions', lang)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--tg-border)] bg-white px-3.5 py-2 text-[12px] font-medium text-[var(--tg-ink)]"
-          >
-            {uk ? 'Підписки на міста' : 'Подписки на города'}
-          </Link>
-          <Link
-            href={withLang('/favorites', lang)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--tg-border)] bg-white px-3.5 py-2 text-[12px] font-medium text-[var(--tg-ink)]"
-          >
-            <Heart size={14} />
-            {t.favorites}
-          </Link>
-          <Link
-            href={withLang('/business/edit', lang)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--tg-border)] bg-white px-3.5 py-2 text-[12px] font-medium text-[var(--tg-ink)]"
-          >
-            {t.businessCabinet}
-          </Link>
-          <Link
-            href={withLang('/help', lang)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--tg-border)] bg-white px-3.5 py-2 text-[12px] font-medium text-[var(--tg-ink)]"
-          >
-            <HelpCircle size={14} />
-            {uk ? 'Допомога' : 'Помощь'}
-          </Link>
-          <Link
-            href={withLang('/privacy', lang)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--tg-border)] bg-white px-3.5 py-2 text-[12px] font-medium text-[var(--tg-ink)]"
-          >
-            <Shield size={14} />
-            {t.footerLegal.privacy}
-          </Link>
-        </div>
-
+      <div className="tg-container mt-5 sm:mt-6">
         {sp?.payment === 'success' ? (
-          <p className="mt-4 rounded-2xl bg-emerald-50 px-4 py-3 text-[13px] text-emerald-800">
+          <p className="mb-4 rounded-2xl border border-[#C8E6A0]/35 bg-[#E8F0E0] px-4 py-3 text-[13px] text-[#2D3E28]">
             {uk
               ? 'Оплату прийнято. Баланс або пакет оновляться за кілька секунд.'
               : 'Оплата принята. Баланс или пакет обновятся через несколько секунд.'}
@@ -308,17 +238,23 @@ export default async function ProfilePage({ searchParams }: PageProps) {
 
         <ProfileWallet
           lang={lang}
-          balance={Number(user.balance || 0)}
-          packagesBalance={user.listingPackagesBalance || 0}
+          balance={balance}
+          packagesBalance={packagesBalance}
+        />
+
+        <ProfileMenu
+          lang={lang}
+          favoritesCount={favoriteIds.length}
+          hasBusiness={Boolean(user.businessProfile)}
         />
 
         {user.businessProfile ? (
-          <div className="mt-4 flex flex-col gap-3 rounded-[20px] border border-[var(--tg-border)] bg-white px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <div className="mt-5 flex flex-col gap-3 rounded-[24px] border border-[#3F5331]/15 bg-white px-4 py-4 shadow-[0_8px_24px_rgba(30,32,29,0.04)] sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--tg-muted)]">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#3F5331]/70">
                 {t.businessCabinet}
               </p>
-              <p className="mt-1 text-[15px] font-semibold text-[var(--tg-ink)]">
+              <p className="mt-1 text-[16px] font-bold text-[var(--tg-ink)]">
                 {user.businessProfile.businessName}
               </p>
               <p className="text-[12px] text-[var(--tg-muted)]">
@@ -329,7 +265,7 @@ export default async function ProfilePage({ searchParams }: PageProps) {
               {publicBusinessHref ? (
                 <Link
                   href={publicBusinessHref}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--tg-border)] px-3.5 py-2 text-[12px] font-semibold text-[var(--tg-ink)]"
+                  className="inline-flex items-center gap-1.5 rounded-2xl border border-[var(--tg-border)] px-3.5 py-2.5 text-[12px] font-semibold text-[var(--tg-ink)]"
                 >
                   <ExternalLink size={13} />
                   {uk ? 'Публічна сторінка' : 'Публичная страница'}
@@ -337,9 +273,9 @@ export default async function ProfilePage({ searchParams }: PageProps) {
               ) : null}
               <Link
                 href={withLang('/business/edit', lang)}
-                className="tg-btn-lime h-9 px-4 text-[12px]"
+                className="inline-flex h-10 items-center rounded-2xl bg-[#C8E6A0] px-4 text-[12px] font-semibold text-[#1a1a1a]"
               >
-                <span className="text-[var(--tg-ink)]">{uk ? 'Керувати' : 'Управлять'}</span>
+                {uk ? 'Керувати' : 'Управлять'}
               </Link>
             </div>
           </div>

@@ -21,7 +21,7 @@ export async function PUT(request: NextRequest) {
     let firstName = '';
     let lastName = '';
     let phoneRaw = '';
-    let avatarFile: File | null = null;
+    let avatarFile: Blob | null = null;
 
     if (contentType.includes('multipart/form-data')) {
       const form = await request.formData();
@@ -29,7 +29,8 @@ export async function PUT(request: NextRequest) {
       lastName = String(form.get('lastName') || '');
       phoneRaw = String(form.get('phone') || '');
       const file = form.get('avatar');
-      if (file instanceof File && file.size > 0) avatarFile = file;
+      // Undici may yield Blob (not File) — still persist if it has bytes
+      if (file instanceof Blob && file.size > 0) avatarFile = file;
     } else {
       const body = await request.json();
       firstName = String(body.firstName || '');

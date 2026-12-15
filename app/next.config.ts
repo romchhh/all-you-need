@@ -1,9 +1,17 @@
 import type { NextConfig } from "next";
-import { LISTING_MEDIA_CACHE_CONTROL } from "./lib/media/listingMediaConstants";
+import {
+  LISTING_MEDIA_CACHE_CONTROL,
+  AVATAR_MEDIA_CACHE_CONTROL,
+} from "./lib/media/listingMediaConstants";
 
 const listingMediaCacheHeader = {
   key: 'Cache-Control',
   value: LISTING_MEDIA_CACHE_CONTROL,
+};
+
+const avatarMediaCacheHeader = {
+  key: 'Cache-Control',
+  value: AVATAR_MEDIA_CACHE_CONTROL,
 };
 
 const nextConfig: NextConfig = {
@@ -59,7 +67,11 @@ const nextConfig: NextConfig = {
       },
       {
         source: '/avatars/:path*',
-        headers: [listingMediaCacheHeader],
+        headers: [avatarMediaCacheHeader],
+      },
+      {
+        source: '/business/:path*',
+        headers: [avatarMediaCacheHeader],
       },
       {
         source: '/images/:path*',
