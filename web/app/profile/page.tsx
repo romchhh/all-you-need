@@ -46,19 +46,6 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
   });
 }
 
-function statusLabel(status: string, lang: Lang) {
-  const map: Record<string, { ru: string; uk: string }> = {
-    all: { ru: 'Все', uk: 'Усі' },
-    active: { ru: 'Активные', uk: 'Активні' },
-    pending_moderation: { ru: 'На модерации', uk: 'На модерації' },
-    sold: { ru: 'Проданные', uk: 'Продані' },
-    deactivated: { ru: 'Снятые', uk: 'Зняті' },
-    rejected: { ru: 'Отклонённые', uk: 'Відхилені' },
-    expired: { ru: 'Истекшие', uk: 'Закінчені' },
-  };
-  return map[status]?.[lang] || status;
-}
-
 export default async function ProfilePage({ searchParams }: PageProps) {
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
   const lang: Lang = await getRequestLang(sp?.lang);
@@ -192,7 +179,6 @@ export default async function ProfilePage({ searchParams }: PageProps) {
       }
       favoritesCount={favoriteIds.length}
       statusFilter={statusFilter}
-      statusLabel={(s) => statusLabel(s, lang)}
     />
   );
 }

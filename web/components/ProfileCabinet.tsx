@@ -72,11 +72,23 @@ type Props = {
   businessProfile: WebBusinessProfileData | null;
   favoritesCount: number;
   statusFilter: string;
-  statusLabel: (status: string) => string;
 };
 
 function storageKey(userId: number) {
   return `profileViewMode:web:${userId}`;
+}
+
+function statusLabel(status: string, lang: string) {
+  const map: Record<string, { ru: string; uk: string }> = {
+    all: { ru: 'Все', uk: 'Усі' },
+    active: { ru: 'Активные', uk: 'Активні' },
+    pending_moderation: { ru: 'На модерации', uk: 'На модерації' },
+    sold: { ru: 'Проданные', uk: 'Продані' },
+    deactivated: { ru: 'Снятые', uk: 'Зняті' },
+    rejected: { ru: 'Отклонённые', uk: 'Відхилені' },
+    expired: { ru: 'Истекшие', uk: 'Закінчені' },
+  };
+  return map[status]?.[lang === 'uk' ? 'uk' : 'ru'] || status;
 }
 
 function filterByTab(listings: WebListingCard[], tab: BusinessListingTab): WebListingCard[] {
@@ -378,7 +390,7 @@ export function ProfileCabinet(props: Props) {
                         : 'border border-[var(--tg-border)] bg-white text-[var(--tg-muted)] hover:text-[var(--tg-ink)]'
                     }`}
                   >
-                    {props.statusLabel(item.key)}
+                    {statusLabel(item.key, lang)}
                     {item.value != null ? (
                       <span
                         className={`rounded-full px-1.5 py-0.5 text-[10px] ${
