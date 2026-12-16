@@ -2,6 +2,21 @@
 
 const APP_ORIGIN = (process.env.NEXT_PUBLIC_APP_URL || 'https://tradegrnd.com').replace(/\/$/, '');
 
+/** Public host for absolute URLs (Telegram moderation, emails). Prefer web site. */
+function absoluteMediaOrigin(): string {
+  const raw =
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    process.env.NEXTAUTH_URL ||
+    process.env.WEBAPP_URL ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    APP_ORIGIN;
+  const cleaned = String(raw).replace(/\/$/, '');
+  if (/localhost|127\.0\.0\.1/i.test(cleaned) && process.env.NEXT_PUBLIC_APP_URL) {
+    return process.env.NEXT_PUBLIC_APP_URL.replace(/\/$/, '');
+  }
+  return cleaned || APP_ORIGIN;
+}
+
 /**
  * Browser/img src must be same-origin so locally saved files under public/
  * (or LISTINGS/AVATARS_UPLOAD_DIR mounts) actually load.
@@ -72,7 +87,11 @@ export function toAppPath(imagePath: string | null | undefined): string {
   }
   if (cleanPath.includes('parsed_photos')) {
     const match = cleanPath.match(/(?:^|\/)parsed_photos\/(.+)$/);
-    return match?.[1] ? `/api/parsed-images/${match[1]}` : '';
+    // Served by web /api/images with parsed_photos fallback (no separate route)
+    return match?.[1] ? `/api/images/parsed-images/${match[1]}` : '';
+  }
+  if (cleanPath.startsWith('api/parsed-images/')) {
+    return `/api/images/parsed-images/${cleanPath.slice('api/parsed-images/'.length)}`;
   }
   if (cleanPath.startsWith('api/images/') || cleanPath.startsWith('images/')) {
     return `/${cleanPath}`;
@@ -116,7 +135,7 @@ export function toPublicUrl(
   }
 
   if (opts?.absolute || !preferSameOriginMedia()) {
-    return `${APP_ORIGIN}${resolved}`;
+    return `${absoluteMediaOrigin()}${resolved}`;
   }
 
   return resolved;

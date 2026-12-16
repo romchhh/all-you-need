@@ -23,6 +23,12 @@ import { formatWorkingHoursForDisplay } from '@/lib/working-hours';
 import { getRequestLang } from '@/lib/request-lang';
 import { withLang } from '@/lib/locale-path';
 import { prisma } from '@/lib/prisma';
+import { parsePortfolioItems } from '@/lib/business-settings';
+import { toPublicUrl } from '@/lib/media';
+import { listPublicReviews } from '@/lib/reviews';
+import { trackBusinessProfileView } from '@/lib/business-stats';
+import { requireSessionUserId } from '@/lib/session-user';
+import { BusinessReviewsSection } from '@/components/BusinessReviewsSection';
 
 type PageProps = {
   params?: Promise<{ slug: string }> | { slug: string };
@@ -115,6 +121,24 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
     business.linkedListingIds,
     lang,
   );
+
+  const portfolio = parsePortfolioItems(business.portfolioImages)
+    .map((item) => ({ ...item, url: toPublicUrl(item.url) || item.url }))
+    .filter((item) => item.url);
+
+  void trackBusinessProfileView(business.id);
+
+  const viewerId = await requireSessionUserId();
+  const reviews = await listPublicReviews(business.userId, 30);
+  const existingReview =
+    viewerId != null
+      ? await prisma.review.findFirst({
+          where: { userId: viewerId, targetId: business.userId },
+          select: { id: true },
+        })
+      : null;
+  const viewerHasReviewed = Boolean(existingReview);
+  const isOwnProfile = viewerId != null && viewerId === business.userId;
 
   const telegramHref = business.telegram
     ? business.telegram.startsWith('http')
@@ -329,6 +353,31 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
           ) : null}
         </div>
 
+        {portfolio.length > 0 ? (
+          <section className="mt-8 sm:mt-10">
+            <h2 className="text-[22px] font-bold tracking-tight text-[var(--tg-ink)] sm:text-[26px]">
+              {uk ? 'Портфоліо' : 'Портфолио'}
+            </h2>
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {portfolio.map((item, idx) => (
+                <figure key={`${item.url}-${idx}`} className="overflow-hidden rounded-[18px]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={item.url}
+                    alt={item.description || ''}
+                    className="aspect-square w-full object-cover"
+                  />
+                  {item.description ? (
+                    <figcaption className="mt-1.5 text-[12px] text-[var(--tg-muted)]">
+                      {item.description}
+                    </figcaption>
+                  ) : null}
+                </figure>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
         <section className="mt-8 sm:mt-10">
           <h2 className="text-[22px] font-bold tracking-tight text-[var(--tg-ink)] sm:text-[26px]">
             {t.businessListings}
@@ -349,6 +398,16 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
             </div>
           )}
         </section>
+
+        <BusinessReviewsSection
+          lang={lang}
+          targetUserId={business.userId}
+          initialReviews={reviews}
+          viewerHasReviewed={viewerHasReviewed}
+          isLoggedIn={viewerId != null}
+          isOwnProfile={isOwnProfile}
+          businessName={business.name}
+        />
       </div>
     </article>
   );

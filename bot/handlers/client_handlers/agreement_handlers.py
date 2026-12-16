@@ -343,6 +343,7 @@ async def _handle_start_command(message: types.Message, user: types.User, user_i
 
     ref_link = None
     referral_id = None
+    weblink_token = None
     if len(args) > 1:
         if args[1].startswith('linktowatch_'):
             try:
@@ -354,6 +355,23 @@ async def _handle_start_command(message: types.Message, user: types.User, user_i
                 referral_id = int(args[1].split('_')[1])
             except (ValueError, IndexError) as e:
                 pass
+        elif args[1].startswith('weblink_'):
+            weblink_token = args[1][len('weblink_'):].strip()
+
+    # Web account ↔ Telegram link (from site profile)
+    if weblink_token:
+        try:
+            from utils.web_account_link import consume_web_link_token
+            result = consume_web_link_token(weblink_token, int(user_id), username)
+            lang_code = (user.language_code or 'uk').lower()
+            msg = result.get('message_uk') if lang_code.startswith('uk') else result.get('message_ru')
+            await message.answer(msg or ('✅ OK' if result.get('ok') else '❌ Error'), parse_mode="HTML")
+            if result.get('ok'):
+                return
+        except Exception as e:
+            print(f"[weblink] error: {e}")
+            await message.answer("⚠️ Не вдалося привʼязати акаунт. Спробуйте ще раз з сайту.")
+            return
 
     user_exists = check_user(user_id)
 

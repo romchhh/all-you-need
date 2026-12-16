@@ -8,7 +8,9 @@ import { getRequestLang } from '@/lib/request-lang';
 import { withLang } from '@/lib/locale-path';
 
 type PageProps = {
-  searchParams?: Promise<{ lang?: string; city?: string }> | { lang?: string; city?: string };
+  searchParams?:
+    | Promise<{ lang?: string; city?: string; profileType?: string }>
+    | { lang?: string; city?: string; profileType?: string };
 };
 
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
@@ -35,9 +37,14 @@ export default async function SellPage({ searchParams }: PageProps) {
     );
   }
 
+  const profileType =
+    sp?.profileType === 'business' || sp?.profileType === 'personal'
+      ? sp.profileType
+      : undefined;
+
   return (
     <div className="tg-container py-8 sm:py-10">
-      <SellHub t={t} lang={lang} ownerKey={`user:${userId}`} />
+      <SellHub t={t} lang={lang} ownerKey={`user:${userId}`} profileType={profileType} />
     </div>
   );
 }

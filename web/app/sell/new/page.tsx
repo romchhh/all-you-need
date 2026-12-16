@@ -9,8 +9,8 @@ import { withLang } from '@/lib/locale-path';
 
 type PageProps = {
   searchParams?:
-    | Promise<{ lang?: string; draft?: string }>
-    | { lang?: string; draft?: string };
+    | Promise<{ lang?: string; draft?: string; profileType?: string }>
+    | { lang?: string; draft?: string; profileType?: string };
 };
 
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
@@ -37,6 +37,11 @@ export default async function NewListingPage({ searchParams }: PageProps) {
     );
   }
 
+  const profileType =
+    sp?.profileType === 'business' || sp?.profileType === 'personal'
+      ? sp.profileType
+      : undefined;
+
   return (
     <div className="tg-container py-8 sm:py-10">
       <ListingEditor
@@ -44,6 +49,7 @@ export default async function NewListingPage({ searchParams }: PageProps) {
         lang={lang}
         ownerKey={`user:${userId}`}
         draftId={sp?.draft || undefined}
+        initial={profileType ? { profileType } : undefined}
       />
     </div>
   );

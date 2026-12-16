@@ -3,6 +3,8 @@ import { getMonobankInvoiceStatus } from '@/lib/payments/monobank';
 import { applyPromotionPurchaseToListing } from '@/lib/payments/paymentHelpers';
 import type { PromotionType } from '@/lib/payments/paymentConstants';
 import { submitChannelListingToModeration } from '@/lib/moderation/submit-channel-listing';
+import { activateWebBusinessSubscription } from '@/lib/payments/activateBusiness';
+import { isValidBusinessPlan, type BusinessPlanId } from '@/lib/payments/businessConstants';
 
 type PaymentRow = { id: number; userId: number; status: string; amountEur: number };
 
@@ -167,6 +169,43 @@ export async function fulfillSuccessfulPayment(
       void submitChannelListingToModeration(channelId).catch((err) => {
         console.error('[fulfillPayment] channel moderation failed', err);
       });
+    }
+  }
+
+  // Business subscription
+  const businessSubs = (await prisma.$queryRawUnsafe(
+    `SELECT id, "businessProfileId", plan, metadata FROM "BusinessSubscriptionPurchase"
+     WHERE "invoiceId" = ? AND status = 'pending'`,
+    invoiceId,
+  )) as Array<{
+    id: number;
+    businessProfileId: number;
+    plan: string;
+    metadata: string | null;
+  }>;
+
+  if (businessSubs.length > 0) {
+    handledSpecial = true;
+    const sub = businessSubs[0];
+    const subStarts = new Date();
+    const subEnds = new Date(subStarts);
+    subEnds.setDate(subEnds.getDate() + 30);
+
+    await prisma.$executeRawUnsafe(
+      `UPDATE "BusinessSubscriptionPurchase"
+       SET status = 'active', "startsAt" = ?, "endsAt" = ?
+       WHERE id = ? AND status = 'pending'`,
+      subStarts,
+      subEnds,
+      sub.id,
+    );
+
+    if (isValidBusinessPlan(sub.plan)) {
+      await activateWebBusinessSubscription(
+        payment.userId,
+        sub.businessProfileId,
+        sub.plan as BusinessPlanId,
+      );
     }
   }
 

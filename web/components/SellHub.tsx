@@ -11,10 +11,12 @@ export function SellHub({
   t,
   lang,
   ownerKey,
+  profileType,
 }: {
   t: WebLocale;
   lang: string;
   ownerKey: string;
+  profileType?: 'personal' | 'business';
 }) {
   const [drafts, setDrafts] = useState<ListingDraft[]>([]);
   const uk = lang === 'uk';
@@ -56,7 +58,11 @@ export function SellHub({
 
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
         <Link
-          href={withLang('/sell/new', lang)}
+          href={
+            profileType
+              ? `${withLang('/sell/new', lang)}?profileType=${profileType}`
+              : withLang('/sell/new', lang)
+          }
           className="rounded-[24px] border border-[var(--tg-border)] bg-white p-5 transition-colors hover:border-[var(--tg-olive)]/40"
         >
           <Plus size={20} className="text-[var(--tg-olive)]" />

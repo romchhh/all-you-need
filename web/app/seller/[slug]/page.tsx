@@ -12,6 +12,10 @@ import { getRequestLang } from '@/lib/request-lang';
 import { pageMetadata } from '@/lib/seo';
 import { getSellerPublicProfile } from '@/lib/sellers';
 import { parseSellerParam, sellerHref } from '@/lib/urls';
+import { listPublicReviews } from '@/lib/reviews';
+import { requireSessionUserId } from '@/lib/session-user';
+import { prisma } from '@/lib/prisma';
+import { BusinessReviewsSection } from '@/components/BusinessReviewsSection';
 
 type PageProps = {
   params?: Promise<{ slug: string }> | { slug: string };
@@ -65,6 +69,16 @@ export default async function SellerPage({ params, searchParams }: PageProps) {
   const onPlatform = formatOnPlatform(seller.memberSince, lang);
   const sinceMonth = formatMemberSinceMonth(seller.memberSince, lang);
   const telegramHref = seller.username ? `https://t.me/${seller.username}` : null;
+
+  const viewerId = await requireSessionUserId();
+  const reviews = await listPublicReviews(seller.id, 30);
+  const existingReview =
+    viewerId != null
+      ? await prisma.review.findFirst({
+          where: { userId: viewerId, targetId: seller.id },
+          select: { id: true },
+        })
+      : null;
 
   return (
     <article className="pb-12 sm:pb-16">
@@ -192,6 +206,16 @@ export default async function SellerPage({ params, searchParams }: PageProps) {
             </div>
           )}
         </section>
+
+        <BusinessReviewsSection
+          lang={lang}
+          targetUserId={seller.id}
+          initialReviews={reviews}
+          viewerHasReviewed={Boolean(existingReview)}
+          isLoggedIn={viewerId != null}
+          isOwnProfile={viewerId != null && viewerId === seller.id}
+          businessName={seller.name}
+        />
       </div>
     </article>
   );

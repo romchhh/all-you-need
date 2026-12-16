@@ -32,6 +32,7 @@ export type WebListingCard = {
   category?: string | null;
   subcategory?: string | null;
   description?: string | null;
+  profileType?: 'personal' | 'business' | string | null;
 };
 
 export type PopularTile = WebListingCard;
@@ -199,6 +200,7 @@ export type WebBusinessDetail = WebBusinessCard & {
   instagram: string | null;
   website: string | null;
   workingHours: string | null;
+  portfolioImages: string | null;
   fullDescription: string;
 };
 
@@ -220,6 +222,7 @@ export async function getBusinessById(id: number, lang: Lang): Promise<WebBusine
         instagram: true,
         website: true,
         workingHours: true,
+        portfolioImages: true,
       },
     });
     if (!b) return null;
@@ -235,6 +238,7 @@ export async function getBusinessById(id: number, lang: Lang): Promise<WebBusine
       instagram: b.instagram,
       website: b.website,
       workingHours: b.workingHours,
+      portfolioImages: b.portfolioImages,
       fullDescription: (b.description || '').trim(),
     };
   } catch (error) {

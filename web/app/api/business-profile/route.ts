@@ -1,13 +1,71 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireSessionUserId } from '@/lib/session-user';
+import { saveBusinessImage } from '@/lib/business-media';
+import { toPublicUrl } from '@/lib/media';
+import {
+  parsePortfolioItems,
+  serializePortfolioItems,
+  serializeListingDisplayConfig,
+  type ListingDisplayMode,
+  type PortfolioImageItem,
+} from '@/lib/business-settings';
+import {
+  parseWorkingHoursSettings,
+  serializeWorkingHoursSettings,
+} from '@/lib/working-hours';
 
+/**
+ * Save business profile as draft only — never auto-activate / publish.
+ * Activation happens via /api/business-profile/subscribe after payment (or free plan).
+ */
 export async function PUT(request: NextRequest) {
   try {
     const userId = await requireSessionUserId();
     if (userId == null) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const body = await request.json();
+    const contentType = request.headers.get('content-type') || '';
+    let body: Record<string, unknown> = {};
+    let logoPath: string | undefined;
+    let coverPath: string | undefined;
+    const portfolioNewPaths: string[] = [];
+
+    if (contentType.includes('multipart/form-data')) {
+      const form = await request.formData();
+      body = {
+        businessName: form.get('businessName'),
+        category: form.get('category'),
+        subcategory: form.get('subcategory'),
+        description: form.get('description'),
+        city: form.get('city'),
+        address: form.get('address'),
+        serviceArea: form.get('serviceArea'),
+        telegram: form.get('telegram'),
+        phone: form.get('phone'),
+        instagram: form.get('instagram'),
+        website: form.get('website'),
+        workingHours: form.get('workingHours'),
+        portfolioKeep: form.get('portfolioKeep'),
+        listingDisplayMode: form.get('listingDisplayMode'),
+        listingIds: form.get('listingIds'),
+      };
+      const logoFile = form.get('logo');
+      const coverFile = form.get('coverImage');
+      if (logoFile instanceof Blob && logoFile.size > 0) {
+        logoPath = await saveBusinessImage(logoFile, 'logo');
+      }
+      if (coverFile instanceof Blob && coverFile.size > 0) {
+        coverPath = await saveBusinessImage(coverFile, 'cover');
+      }
+      for (const entry of form.getAll('portfolioNew')) {
+        if (entry instanceof Blob && entry.size > 0) {
+          portfolioNewPaths.push(await saveBusinessImage(entry, 'cover'));
+        }
+      }
+    } else {
+      body = await request.json();
+    }
+
     const businessName = String(body.businessName || '').trim();
     const category = String(body.category || '').trim();
     const description = String(body.description || '').trim();
@@ -15,6 +73,75 @@ export async function PUT(request: NextRequest) {
 
     if (!businessName || !category || !description || !city) {
       return NextResponse.json({ error: 'Заповніть обовʼязкові поля' }, { status: 400 });
+    }
+
+    const existing = await prisma.businessProfile.findUnique({ where: { userId } });
+    const keepActive =
+      existing?.subscriptionStatus === 'active' &&
+      (existing.subscriptionEndsAt == null || existing.subscriptionEndsAt.getTime() > Date.now());
+
+    let workingHours: string | undefined;
+    if (body.workingHours != null && String(body.workingHours).trim()) {
+      try {
+        const parsed = parseWorkingHoursSettings(String(body.workingHours));
+        workingHours = serializeWorkingHoursSettings(parsed);
+      } catch {
+        workingHours = String(body.workingHours);
+      }
+    }
+
+    let portfolioImages: string | undefined;
+    if (body.portfolioKeep != null || portfolioNewPaths.length > 0) {
+      const kept = parsePortfolioItems(
+        typeof body.portfolioKeep === 'string'
+          ? body.portfolioKeep
+          : body.portfolioKeep
+            ? JSON.stringify(body.portfolioKeep)
+            : existing?.portfolioImages,
+      );
+      const added: PortfolioImageItem[] = portfolioNewPaths.map((url) => ({ url }));
+      portfolioImages = serializePortfolioItems([...kept, ...added]);
+    } else if (body.portfolioImages != null) {
+      portfolioImages = serializePortfolioItems(
+        parsePortfolioItems(
+          typeof body.portfolioImages === 'string'
+            ? body.portfolioImages
+            : JSON.stringify(body.portfolioImages),
+        ),
+      );
+    }
+
+    let linkedListingIds: string | undefined;
+    if (body.listingDisplayMode != null || body.listingIds != null) {
+      const mode = (String(body.listingDisplayMode || 'all') === 'manual' ? 'manual' : 'all') as ListingDisplayMode;
+      let ids: number[] = [];
+      if (mode === 'manual') {
+        const raw = body.listingIds;
+        if (Array.isArray(raw)) {
+          ids = raw.map((x) => Number(x)).filter((n) => Number.isFinite(n) && n > 0);
+        } else if (typeof raw === 'string' && raw.trim()) {
+          try {
+            const parsed = JSON.parse(raw) as unknown;
+            if (Array.isArray(parsed)) {
+              ids = parsed.map((x) => Number(x)).filter((n) => Number.isFinite(n) && n > 0);
+            }
+          } catch {
+            ids = raw.split(',').map((x) => Number(x.trim())).filter((n) => Number.isFinite(n) && n > 0);
+          }
+        }
+        // Mark selected listings as business profileType
+        for (const lid of ids) {
+          await prisma.$executeRawUnsafe(
+            `UPDATE "Listing" SET "profileType" = 'business', "updatedAt" = NOW()
+             WHERE "userId" = ? AND id = ?`,
+            userId,
+            lid,
+          );
+        }
+      } else {
+        // all mode — leave profileType as-is; store config
+      }
+      linkedListingIds = serializeListingDisplayConfig(mode, ids);
     }
 
     const data = {
@@ -29,19 +156,86 @@ export async function PUT(request: NextRequest) {
       phone: body.phone ? String(body.phone) : null,
       instagram: body.instagram ? String(body.instagram) : null,
       website: body.website ? String(body.website) : null,
-      isPublished: true,
-      subscriptionStatus: 'active',
+      ...(workingHours !== undefined ? { workingHours } : {}),
+      ...(portfolioImages !== undefined ? { portfolioImages } : {}),
+      ...(linkedListingIds !== undefined ? { linkedListingIds } : {}),
+      ...(logoPath ? { logo: logoPath } : {}),
+      ...(coverPath ? { coverImage: coverPath } : {}),
+      ...(keepActive
+        ? {}
+        : {
+            isPublished: false,
+            subscriptionStatus: existing?.subscriptionStatus === 'active' ? 'expired' : 'draft',
+          }),
     };
 
     const profile = await prisma.businessProfile.upsert({
       where: { userId },
-      create: { userId, ...data },
+      create: {
+        userId,
+        ...data,
+        isPublished: false,
+        subscriptionStatus: 'draft',
+      },
       update: data,
     });
 
-    return NextResponse.json({ ok: true, id: profile.id });
+    return NextResponse.json({
+      ok: true,
+      id: profile.id,
+      subscriptionStatus: profile.subscriptionStatus,
+      isPublished: profile.isPublished,
+      logo: profile.logo ? toPublicUrl(profile.logo) : null,
+      coverImage: profile.coverImage ? toPublicUrl(profile.coverImage) : null,
+      portfolioImages: parsePortfolioItems(profile.portfolioImages).map((i) => ({
+        ...i,
+        url: toPublicUrl(i.url) || i.url,
+      })),
+      workingHours: profile.workingHours,
+      linkedListingIds: profile.linkedListingIds,
+    });
   } catch (error) {
     console.error('[PUT /api/business-profile]', error);
+    const msg = error instanceof Error ? error.message : '';
+    if (msg === 'FILE_TOO_LARGE') {
+      return NextResponse.json({ error: 'Файл завеликий (макс. 12 МБ)' }, { status: 413 });
+    }
     return NextResponse.json({ error: 'Save failed' }, { status: 500 });
+  }
+}
+
+export async function GET() {
+  try {
+    const userId = await requireSessionUserId();
+    if (userId == null) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+    const profile = await prisma.businessProfile.findUnique({ where: { userId } });
+    if (!profile) {
+      return NextResponse.json({ profile: null });
+    }
+
+    const listings = await prisma.listing.findMany({
+      where: { userId, status: { in: ['active', 'approved', 'pending_moderation'] } },
+      select: { id: true, title: true, profileType: true, status: true },
+      orderBy: { id: 'desc' },
+      take: 100,
+    });
+
+    return NextResponse.json({
+      profile: {
+        ...profile,
+        logoUrl: profile.logo ? toPublicUrl(profile.logo) : null,
+        coverUrl: profile.coverImage ? toPublicUrl(profile.coverImage) : null,
+        portfolio: parsePortfolioItems(profile.portfolioImages).map((i) => ({
+          ...i,
+          url: toPublicUrl(i.url) || i.url,
+        })),
+        subscriptionEndsAt: profile.subscriptionEndsAt?.toISOString() ?? null,
+      },
+      listings,
+    });
+  } catch (error) {
+    console.error('[GET /api/business-profile]', error);
+    return NextResponse.json({ error: 'Failed' }, { status: 500 });
   }
 }

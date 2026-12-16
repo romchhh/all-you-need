@@ -48,6 +48,7 @@ export default async function EditProfilePage({ searchParams }: PageProps) {
           email: user.email,
           username: user.username,
           avatarUrl: user.avatar ? toPublicUrl(user.avatar) : null,
+          telegramLinked: Boolean(user.telegramId),
         }}
       />
     </div>

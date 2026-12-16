@@ -1,5 +1,7 @@
 import { redirect } from 'next/navigation';
 import { BusinessEditor } from '@/components/BusinessEditor';
+import { BusinessOwnerReviews } from '@/components/BusinessOwnerReviews';
+import { BusinessStatsPanel } from '@/components/BusinessStatsPanel';
 import { requireSessionUserId } from '@/lib/session-user';
 import { prisma } from '@/lib/prisma';
 import { getLocale, type Lang } from '@/lib/i18n';
@@ -21,31 +23,60 @@ export default async function BusinessEditPage({ searchParams }: PageProps) {
     );
   }
 
-  const profile = await prisma.businessProfile.findUnique({ where: { userId } });
+  const [profile, listings] = await Promise.all([
+    prisma.businessProfile.findUnique({ where: { userId } }),
+    prisma.listing.findMany({
+      where: {
+        userId,
+        status: { in: ['active', 'approved', 'pending_moderation'] },
+      },
+      select: { id: true, title: true, profileType: true },
+      orderBy: { id: 'desc' },
+      take: 100,
+    }),
+  ]);
+
+  const showOwnerTools =
+    Boolean(profile) &&
+    (profile!.subscriptionStatus === 'active' || profile!.subscriptionStatus === 'expired');
 
   return (
-      <div className="px-2 py-8 sm:px-3 sm:py-10">
-        <BusinessEditor
-          t={t}
-          lang={lang}
-          initial={
-            profile
-              ? {
-                  businessName: profile.businessName,
-                  category: profile.category,
-                  subcategory: profile.subcategory,
-                  description: profile.description,
-                  city: profile.city,
-                  address: profile.address,
-                  telegram: profile.telegram,
-                  phone: profile.phone,
-                  instagram: profile.instagram,
-                  website: profile.website,
-                  serviceArea: profile.serviceArea,
-                }
-              : undefined
-          }
-        />
-      </div>
+    <div className="px-2 py-8 sm:px-3 sm:py-10">
+      <BusinessEditor
+        t={t}
+        lang={lang}
+        listings={listings}
+        initial={
+          profile
+            ? {
+                businessName: profile.businessName,
+                category: profile.category,
+                subcategory: profile.subcategory,
+                description: profile.description,
+                city: profile.city,
+                address: profile.address,
+                telegram: profile.telegram,
+                phone: profile.phone,
+                instagram: profile.instagram,
+                website: profile.website,
+                serviceArea: profile.serviceArea,
+                logo: profile.logo,
+                coverImage: profile.coverImage,
+                subscriptionStatus: profile.subscriptionStatus,
+                isPublished: profile.isPublished,
+                workingHours: profile.workingHours,
+                portfolioImages: profile.portfolioImages,
+                linkedListingIds: profile.linkedListingIds,
+              }
+            : undefined
+        }
+      />
+      {showOwnerTools ? (
+        <>
+          <BusinessStatsPanel lang={lang} />
+          <BusinessOwnerReviews lang={lang} />
+        </>
+      ) : null}
+    </div>
   );
 }

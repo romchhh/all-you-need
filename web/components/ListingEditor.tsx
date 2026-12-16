@@ -24,6 +24,7 @@ import {
 } from '@/lib/listing-drafts';
 import type { WebLocale } from '@/locales/ru';
 import { withLang } from '@/lib/locale-path';
+import { PACKAGE_PRICES, type PackageType } from '@/lib/payments/paymentConstants';
 
 type Initial = {
   id?: number;
@@ -89,6 +90,8 @@ export function ListingEditor({
   const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [showPackageModal, setShowPackageModal] = useState(false);
+  const [buyingPackage, setBuyingPackage] = useState(false);
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
   const hydratedDraft = useRef(false);
 
@@ -283,10 +286,11 @@ export function ListingEditor({
       const data = await res.json();
       if (!res.ok) {
         if (data.needsPackage) {
+          setShowPackageModal(true);
           setError(
             uk
-              ? 'Немає пакетів оголошень. Купіть пакет у профілі (гаманець).'
-              : 'Нет пакетов объявлений. Купите пакет в профиле (кошелёк).',
+              ? 'Немає пакетів оголошень — оберіть пакет нижче.'
+              : 'Нет пакетов объявлений — выберите пакет ниже.',
           );
           return;
         }
@@ -694,6 +698,82 @@ export function ListingEditor({
           </button>
         </div>
       </div>
+
+      {showPackageModal ? (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center">
+          <div className="w-full max-w-md rounded-[24px] bg-white p-5 shadow-xl">
+            <h3 className="text-[18px] font-bold text-[var(--tg-ink)]">
+              {uk ? 'Пакет оголошень' : 'Пакет объявлений'}
+            </h3>
+            <p className="mt-1 text-[13px] text-[var(--tg-muted)]">
+              {uk
+                ? 'Безкоштовне оголошення вже використано. Купіть пакет і спробуйте знову.'
+                : 'Бесплатное объявление уже использовано. Купите пакет и попробуйте снова.'}
+            </p>
+            <div className="mt-4 grid gap-2">
+              {(Object.keys(PACKAGE_PRICES) as PackageType[]).map((key) => {
+                const pkg = PACKAGE_PRICES[key];
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    disabled={buyingPackage}
+                    onClick={() => {
+                      void (async () => {
+                        setBuyingPackage(true);
+                        setError('');
+                        try {
+                          const res = await fetch('/api/listings/packages', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              packageType: key,
+                              paymentMethod: 'direct',
+                              lang: uk ? 'uk' : 'ru',
+                            }),
+                          });
+                          const data = await res.json();
+                          if (!res.ok) {
+                            setError(data.error || t.authError);
+                            return;
+                          }
+                          if (data.pageUrl) {
+                            window.location.href = data.pageUrl;
+                            return;
+                          }
+                          setShowPackageModal(false);
+                          setInfo(
+                            uk
+                              ? 'Пакет додано — натисніть «Опублікувати» ще раз'
+                              : 'Пакет добавлен — нажмите «Опубликовать» ещё раз',
+                          );
+                        } catch {
+                          setError(t.authError);
+                        } finally {
+                          setBuyingPackage(false);
+                        }
+                      })();
+                    }}
+                    className="flex items-center justify-between rounded-2xl border border-[var(--tg-border)] px-4 py-3 text-left text-[13px] font-semibold disabled:opacity-50"
+                  >
+                    <span>
+                      {pkg.count} {uk ? 'оголошень' : 'объявлений'}
+                    </span>
+                    <span>€{pkg.price}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              className="mt-4 w-full text-center text-[13px] text-[var(--tg-muted)] underline"
+              onClick={() => setShowPackageModal(false)}
+            >
+              {uk ? 'Закрити' : 'Закрыть'}
+            </button>
+          </div>
+        </div>
+      ) : null}
     </form>
   );
 }

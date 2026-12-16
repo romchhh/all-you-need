@@ -24,6 +24,7 @@ export function ProfileChannelListings({ lang }: { lang: string }) {
   const [items, setItems] = useState<ChannelItem[]>([]);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [error, setError] = useState('');
+  const [payMethod, setPayMethod] = useState<'direct' | 'balance'>('direct');
 
   async function load() {
     try {
@@ -46,7 +47,7 @@ export function ProfileChannelListings({ lang }: { lang: string }) {
       const res = await fetch(`/api/channel-listings/${id}/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ paymentMethod: 'direct', lang }),
+        body: JSON.stringify({ paymentMethod: payMethod, lang }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -103,6 +104,25 @@ export function ProfileChannelListings({ lang }: { lang: string }) {
       {error ? (
         <p className="mt-3 rounded-2xl bg-red-50 px-4 py-3 text-[13px] text-red-600">{error}</p>
       ) : null}
+
+      <div className="mt-3 flex gap-3 text-[12px] text-[var(--tg-muted)]">
+        <label className="inline-flex items-center gap-1.5">
+          <input
+            type="radio"
+            checked={payMethod === 'direct'}
+            onChange={() => setPayMethod('direct')}
+          />
+          MonoPay
+        </label>
+        <label className="inline-flex items-center gap-1.5">
+          <input
+            type="radio"
+            checked={payMethod === 'balance'}
+            onChange={() => setPayMethod('balance')}
+          />
+          {uk ? 'З балансу' : 'С баланса'}
+        </label>
+      </div>
 
       {items.length === 0 ? (
         <p className="mt-4 text-[13px] text-[var(--tg-muted)]">

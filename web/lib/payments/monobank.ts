@@ -123,7 +123,9 @@ export async function createMonobankInvoiceForUser(
         },
       ],
     },
-    redirectUrl: `${SITE_URL.replace(/\/$/, '')}/${lang}/profile?payment=success`,
+    redirectUrl: `${SITE_URL.replace(/\/$/, '')}${
+      lang === 'uk' ? '/uk' : ''
+    }/payment/success?type=${encodeURIComponent(type)}`,
     webHookUrl: `${SITE_URL.replace(/\/$/, '')}/api/payments/webhook`,
     validity: 3600,
     paymentType: 'debit' as const,

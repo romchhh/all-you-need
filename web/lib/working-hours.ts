@@ -1,10 +1,10 @@
-/** Format business workingHours JSON (Mini App settings) for web display. */
+/** Format / parse business workingHours JSON (shared with Mini App settings). */
 
-const WEEKDAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
-type WeekdayKey = (typeof WEEKDAY_KEYS)[number];
+export const WEEKDAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+export type WeekdayKey = (typeof WEEKDAY_KEYS)[number];
 
-type DaySchedule = { open: boolean; from: string; to: string };
-type WorkingHoursSettings = {
+export type DaySchedule = { open: boolean; from: string; to: string };
+export type WorkingHoursSettings = {
   show: boolean;
   days: Record<WeekdayKey, DaySchedule>;
 };
@@ -51,7 +51,7 @@ function isWorkingHoursJson(raw: string | null | undefined): boolean {
   return trimmed.startsWith('{') && trimmed.includes('"days"');
 }
 
-function parseWorkingHoursSettings(raw: string | null | undefined): WorkingHoursSettings {
+export function parseWorkingHoursSettings(raw: string | null | undefined): WorkingHoursSettings {
   if (!raw || !isWorkingHoursJson(raw)) {
     return { ...DEFAULT_WORKING_HOURS };
   }
@@ -79,6 +79,12 @@ function parseWorkingHoursSettings(raw: string | null | undefined): WorkingHours
     return { ...DEFAULT_WORKING_HOURS };
   }
 }
+
+export function serializeWorkingHoursSettings(settings: WorkingHoursSettings): string {
+  return JSON.stringify(settings);
+}
+
+export const DEFAULT_WORKING_HOURS_EXPORT = DEFAULT_WORKING_HOURS;
 
 /** Human-readable schedule lines, or plain text for legacy free-form hours. */
 export function formatWorkingHoursForDisplay(

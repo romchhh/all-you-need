@@ -216,9 +216,13 @@ export async function processPromotionPurchaseFromBalance(
   currentBalance: number,
   promotionType: PromotionType,
   listingId: number,
+  opts?: { priceOverride?: number },
 ): Promise<{ newBalance: number; promotionEnds: Date }> {
   const promotionInfo = PROMOTION_PRICES[promotionType];
-  const price = promotionInfo.price;
+  const price =
+    opts?.priceOverride != null && Number.isFinite(opts.priceOverride)
+      ? Number(opts.priceOverride)
+      : promotionInfo.price;
   if (price > 0 && currentBalance < price) {
     throw new Error('Insufficient balance');
   }

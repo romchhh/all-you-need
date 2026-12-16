@@ -291,6 +291,17 @@ export function LoginForm({
             </button>
           </div>
 
+          {mode === 'login' ? (
+            <p className="text-right text-[12px]">
+              <Link
+                href={withLang('/forgot-password', lang)}
+                className="text-[var(--tg-muted)] underline hover:text-[var(--tg-ink)]"
+              >
+                {lang === 'uk' ? 'Забули пароль?' : 'Забыли пароль?'}
+              </Link>
+            </p>
+          ) : null}
+
           {mode === 'register' && password.length > 0 ? (
             <div className="rounded-2xl border border-[var(--tg-border)] bg-[#fafbf8] px-3.5 py-3">
               <div className="mb-2 flex items-center justify-between gap-2">

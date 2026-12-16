@@ -45,6 +45,7 @@ export function EditProfileForm({
     email: string | null;
     username: string | null;
     avatarUrl: string | null;
+    telegramLinked?: boolean;
   };
 }) {
   const router = useRouter();
@@ -57,6 +58,9 @@ export function EditProfileForm({
   const [avatarPreview, setAvatarPreview] = useState<string | null>(initial.avatarUrl);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [telegramLinked, setTelegramLinked] = useState(!!initial.telegramLinked);
+  const [linkBusy, setLinkBusy] = useState(false);
+  const [linkInfo, setLinkInfo] = useState('');
 
   function onPhoneChange(value: string) {
     let cleaned = value.replace(/[^\d+]/g, '');
@@ -211,16 +215,78 @@ export function EditProfileForm({
               </p>
             </div>
           ) : null}
-          {initial.username ? (
+          {telegramLinked || initial.username ? (
             <div>
               <span className="mb-1.5 block text-[12px] font-semibold text-[var(--tg-olive)]">
                 Telegram
               </span>
-              <p className="rounded-2xl bg-[var(--tg-surface)] px-4 py-3 text-[14px] text-[var(--tg-muted)]">
-                @{initial.username}
+              <p className="rounded-2xl bg-emerald-50 px-4 py-3 text-[14px] text-emerald-800">
+                {initial.username
+                  ? `@${initial.username}`
+                  : uk
+                    ? 'Привʼязано'
+                    : 'Привязан'}
               </p>
             </div>
-          ) : null}
+          ) : (
+            <div className="rounded-2xl border border-dashed border-[var(--tg-border)] p-4">
+              <p className="text-[13px] font-semibold text-[var(--tg-ink)]">
+                {uk ? 'Привʼязати Telegram' : 'Привязать Telegram'}
+              </p>
+              <p className="mt-1 text-[12px] text-[var(--tg-muted)]">
+                {uk
+                  ? 'Потрібно для сповіщень і єдиного гаманця з Mini App.'
+                  : 'Нужно для уведомлений и единого кошелька с Mini App.'}
+              </p>
+              {linkInfo ? (
+                <p className="mt-2 text-[12px] text-[#3F5331]">{linkInfo}</p>
+              ) : null}
+              <button
+                type="button"
+                disabled={linkBusy}
+                onClick={() => {
+                  void (async () => {
+                    setLinkBusy(true);
+                    setLinkInfo('');
+                    try {
+                      const res = await fetch('/api/auth/link-telegram', { method: 'POST' });
+                      const data = await res.json();
+                      if (!res.ok) {
+                        setError(data.error || (uk ? 'Помилка' : 'Ошибка'));
+                        return;
+                      }
+                      if (data.alreadyLinked) {
+                        setTelegramLinked(true);
+                        setLinkInfo(uk ? 'Вже привʼязано' : 'Уже привязано');
+                        return;
+                      }
+                      if (data.deepLink) {
+                        setLinkInfo(
+                          uk
+                            ? 'Відкрийте бота й натисніть Start — потім поверніться сюди.'
+                            : 'Откройте бота и нажмите Start — затем вернитесь сюда.',
+                        );
+                        window.open(data.deepLink, '_blank', 'noopener,noreferrer');
+                      }
+                    } catch {
+                      setError(uk ? 'Помилка мережі' : 'Ошибка сети');
+                    } finally {
+                      setLinkBusy(false);
+                    }
+                  })();
+                }}
+                className="mt-3 rounded-full bg-[var(--tg-header)] px-4 py-2.5 text-[13px] font-semibold text-white disabled:opacity-60"
+              >
+                {linkBusy
+                  ? uk
+                    ? 'Готуємо…'
+                    : 'Готовим…'
+                  : uk
+                    ? 'Відкрити бота'
+                    : 'Открыть бота'}
+              </button>
+            </div>
+          )}
         </div>
 
         {error ? (

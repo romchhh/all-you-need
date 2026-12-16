@@ -4,6 +4,7 @@
  */
 
 import { prisma } from '@/lib/prisma';
+import { toPublicUrl } from '@/lib/media';
 
 const MODERATION_GROUP_ID = (process.env.MODERATION_GROUP_ID || '')
   .trim()
@@ -30,14 +31,7 @@ function parseImages(raw: unknown): string[] {
 }
 
 function absoluteImageUrl(img: string): string {
-  if (img.startsWith('http://') || img.startsWith('https://')) return img;
-  const base =
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    process.env.WEBAPP_URL ||
-    process.env.NEXTAUTH_URL ||
-    'http://localhost:3005';
-  const path = img.startsWith('/') ? img : `/${img}`;
-  return `${base.replace(/\/$/, '')}${path}`;
+  return toPublicUrl(img, { absolute: true }) || img;
 }
 
 function escapeHtml(value: string): string {

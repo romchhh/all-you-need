@@ -131,6 +131,7 @@ function codeEmailHtml(params: {
   intro: string;
   code: string;
   ctaLabel: string;
+  ctaHref?: string;
   lang?: 'uk' | 'ru';
 }): string {
   const uk = params.lang !== 'ru';
@@ -224,7 +225,7 @@ function codeEmailHtml(params: {
           <!-- Lime CTA (tg-btn-lime) -->
           <tr>
             <td style="padding:20px 24px 36px;background:${TG.white};text-align:center;">
-              <a href="${escapeHtml(base)}/login" target="_blank" rel="noopener"
+              <a href="${escapeHtml(params.ctaHref || `${base}/login`)}" target="_blank" rel="noopener"
                  style="display:inline-block;padding:12px 22px;border-radius:9999px;background:${TG.lime};color:${TG.ink};font-size:13px;font-weight:600;text-decoration:none;font-family:'Montserrat',Arial,sans-serif;">
                 ${ctaLabel}
               </a>
@@ -282,12 +283,13 @@ export async function sendPasswordResetCodeEmail(email: string, code: string) {
   return sendEmail({
     to: email,
     subject: `${TG.name}: скидання пароля`,
-    text: `Ваш код для скидання пароля TradeGround: ${code}\n\nКод дійсний 15 хвилин.\n\n${siteUrl()}/login`,
+    text: `Ваш код для скидання пароля TradeGround: ${code}\n\nКод дійсний 15 хвилин.\n\n${siteUrl()}/forgot-password`,
     html: codeEmailHtml({
       title: 'Скидання пароля',
-      intro: 'Введіть цей код на сайті, щоб встановити новий пароль.',
+      intro: 'Введіть цей код на сторінці скидання пароля, щоб встановити новий.',
       code,
-      ctaLabel: 'Відкрити TradeGround',
+      ctaLabel: 'Скинути пароль',
+      ctaHref: `${siteUrl()}/forgot-password`,
       lang: 'uk',
     }),
   });

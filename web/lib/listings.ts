@@ -78,6 +78,7 @@ const listingCardSelect = {
   views: true,
   category: true,
   subcategory: true,
+  profileType: true,
 } as const;
 
 /**
@@ -154,6 +155,7 @@ function mapCard(
     views?: number;
     category?: string | null;
     subcategory?: string | null;
+    profileType?: string | null;
   },
   lang: Lang,
 ): WebListingCard {
@@ -172,6 +174,7 @@ function mapCard(
     category: row.category ?? null,
     subcategory: row.subcategory ?? null,
     description: row.description ?? null,
+    profileType: row.profileType === 'business' ? 'business' : 'personal',
   };
 }
 
@@ -186,6 +189,7 @@ export async function listCatalog(opts: {
   offset?: number;
   userId?: number;
   status?: string;
+  profileType?: 'personal' | 'business';
 }): Promise<WebListingCard[]> {
   const limit = opts.limit ?? 24;
   const offset = opts.offset ?? 0;
@@ -196,6 +200,11 @@ export async function listCatalog(opts: {
       if (opts.status && opts.status !== 'all') {
         where.status =
           opts.status === 'active' ? { in: ['active', 'approved'] } : opts.status;
+      }
+      if (opts.profileType === 'business') {
+        where.profileType = 'business';
+      } else if (opts.profileType === 'personal') {
+        where.OR = [{ profileType: 'personal' }, { profileType: null }];
       }
     } else {
       where.status = ACTIVE;
@@ -236,19 +245,45 @@ export async function listCatalog(opts: {
   }
 }
 
-export async function getUserListingStats(userId: number) {
-  const [total, active, pending, sold, viewsAgg] = await Promise.all([
-    prisma.listing.count({ where: { userId } }),
-    prisma.listing.count({ where: { userId, status: { in: ['active', 'approved'] } } }),
-    prisma.listing.count({ where: { userId, status: 'pending_moderation' } }),
-    prisma.listing.count({ where: { userId, status: 'sold' } }),
-    prisma.listing.aggregate({ where: { userId }, _sum: { views: true } }),
+export async function getUserListingStats(
+  userId: number,
+  profileType?: 'personal' | 'business',
+) {
+  function withProfile(extra: Record<string, unknown> = {}) {
+    if (profileType === 'business') {
+      return { userId, profileType: 'business', ...extra };
+    }
+    if (profileType === 'personal') {
+      return {
+        userId,
+        AND: [
+          { OR: [{ profileType: 'personal' }, { profileType: null }] },
+          extra,
+        ],
+      };
+    }
+    return { userId, ...extra };
+  }
+
+  const inactiveStatuses = ['deactivated', 'hidden', 'expired', 'sold', 'rejected'];
+  const [total, active, pending, sold, inactive, viewsAgg] = await Promise.all([
+    prisma.listing.count({ where: withProfile() }),
+    prisma.listing.count({
+      where: withProfile({ status: { in: ['active', 'approved'] } }),
+    }),
+    prisma.listing.count({ where: withProfile({ status: 'pending_moderation' }) }),
+    prisma.listing.count({ where: withProfile({ status: 'sold' }) }),
+    prisma.listing.count({
+      where: withProfile({ status: { in: inactiveStatuses } }),
+    }),
+    prisma.listing.aggregate({ where: withProfile(), _sum: { views: true } }),
   ]);
   return {
     total,
     active,
     pending,
     sold,
+    inactive,
     views: viewsAgg._sum.views || 0,
   };
 }
