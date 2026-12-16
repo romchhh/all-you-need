@@ -9,9 +9,22 @@ import {
   type BusinessPlanId,
 } from '@/lib/payments/businessConstants';
 import { activateWebBusinessSubscription } from '@/lib/payments/activateBusiness';
+import { downgradeWebProToFreeBusiness } from '@/lib/payments/downgradeBusiness';
+
+function isProStillActive(profile: {
+  plan: string | null;
+  subscriptionStatus: string | null;
+  subscriptionEndsAt: Date | null;
+}): boolean {
+  if ((profile.plan || '').toLowerCase() !== 'business_pro') return false;
+  if (profile.subscriptionStatus !== 'active') return false;
+  if (!profile.subscriptionEndsAt) return true;
+  return profile.subscriptionEndsAt.getTime() > Date.now();
+}
 
 /**
  * Activate free business plan or create MonoPay invoice for Business Pro.
+ * Pro → free Business while Pro is paid: schedule (auto-renew off), Mini App parity.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -23,6 +36,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const planRaw = String(body.plan || 'business_pro');
     const paymentMethod = String(body.paymentMethod || 'direct');
+    const forceImmediate = body.immediate === true;
 
     if (!isValidBusinessPlan(planRaw)) {
       return NextResponse.json({ error: 'Invalid plan' }, { status: 400 });
@@ -41,8 +55,41 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Додайте логотип перед оплатою' }, { status: 400 });
     }
 
-    // Free plan — activate immediately
+    // Free plan
     if (price <= 0) {
+      // Already free Business — no-op success
+      if (
+        (profile.plan || '').toLowerCase() === 'business' &&
+        profile.subscriptionStatus === 'active'
+      ) {
+        return NextResponse.json({ ok: true, activated: true, plan: 'business', already: true });
+      }
+
+      // Active paid Pro → schedule downgrade (keep Pro until period ends)
+      if (isProStillActive(profile) && !forceImmediate) {
+        await prisma.businessProfile.update({
+          where: { id: profile.id },
+          data: { subscriptionAutoRenew: false, updatedAt: new Date() },
+        });
+        return NextResponse.json({
+          ok: true,
+          scheduled: true,
+          plan: 'business',
+          subscriptionAutoRenew: false,
+          subscriptionEndsAt: profile.subscriptionEndsAt?.toISOString() ?? null,
+        });
+      }
+
+      // Expired / ended Pro or draft → switch to free Business now
+      if ((profile.plan || '').toLowerCase() === 'business_pro') {
+        await downgradeWebProToFreeBusiness(
+          userId,
+          profile.id,
+          profile.subscriptionEndsAt ?? new Date(),
+        );
+        return NextResponse.json({ ok: true, activated: true, plan: 'business', downgraded: true });
+      }
+
       await prisma.businessSubscriptionPurchase.create({
         data: {
           userId,

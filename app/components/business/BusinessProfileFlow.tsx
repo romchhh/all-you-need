@@ -345,7 +345,9 @@ export default function BusinessProfileFlow({
   );
   const subscribeExistingProfile = renewMode || planPickerMode;
   const existingPlanId: BusinessPlanId | null =
-    existingProfile?.plan === 'business_pro'
+    String(existingProfile?.plan || '')
+      .toLowerCase()
+      .trim() === 'business_pro'
       ? 'business_pro'
       : existingProfile?.plan
         ? 'business'
@@ -353,7 +355,8 @@ export default function BusinessProfileFlow({
   const isProSubscriptionActive =
     existingPlanId === 'business_pro' &&
     existingProfile?.subscriptionStatus === 'active' &&
-    (!existingProfile.subscriptionEndsAt || new Date(existingProfile.subscriptionEndsAt) > new Date());
+    (!existingProfile.subscriptionEndsAt ||
+      new Date(existingProfile.subscriptionEndsAt).getTime() > Date.now());
 
   const flowHeaderTitle = editMode
     ? t('businessProfile.editTitle')
@@ -1006,7 +1009,11 @@ export default function BusinessProfileFlow({
         return;
       }
 
-      showToast(t('businessProfile.success'), 'success');
+      if (data.scheduled) {
+        showToast(t('businessProfile.tariff.downgradeScheduled'), 'success');
+      } else {
+        showToast(t('businessProfile.success'), 'success');
+      }
       tg?.HapticFeedback.notificationOccurred('success');
       clearBusinessWizardState(paymentTelegramId);
       onSuccess();
@@ -1139,12 +1146,37 @@ export default function BusinessProfileFlow({
         void (async () => {
           setLoading(true);
           try {
-            const res = await fetch('/api/user/business-profile/auto-renew', {
+            // Prefer dedicated auto-renew endpoint; fall back to subscribe (schedules Pro→Business).
+            let scheduled = false;
+            const renewRes = await fetch('/api/user/business-profile/auto-renew', {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ telegramId: paymentTelegramId, autoRenew: false }),
             });
-            if (!res.ok) {
+            if (renewRes.ok) {
+              scheduled = true;
+            } else {
+              const subRes = await fetch('/api/user/business-profile/subscribe', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  telegramId: paymentTelegramId,
+                  plan: 'business',
+                  paymentMethod: 'balance',
+                  renew: true,
+                }),
+              });
+              const subData = await subRes.json().catch(() => ({}));
+              if (!subRes.ok) {
+                showToast(
+                  typeof subData.error === 'string' ? subData.error : t('common.error'),
+                  'error',
+                );
+                return;
+              }
+              scheduled = Boolean(subData.scheduled || subData.success);
+            }
+            if (!scheduled) {
               showToast(t('common.error'), 'error');
               return;
             }
@@ -1683,6 +1715,14 @@ export default function BusinessProfileFlow({
               {form.selectedPlan === 'business_pro' ? (
                 <p className={`text-xs mt-4 ${isLight ? 'text-gray-500' : 'text-white/45'}`}>
                   {t('businessProfile.tariff.disclaimerPro')}
+                </p>
+              ) : null}
+              {isProSubscriptionActive &&
+              subscribeExistingProfile &&
+              !renewMode &&
+              form.selectedPlan === 'business' ? (
+                <p className={`text-sm mt-4 leading-relaxed ${isLight ? 'text-gray-600' : 'text-white/60'}`}>
+                  {t('businessProfile.tariff.downgradeScheduled')}
                 </p>
               ) : null}
             </>

@@ -22,7 +22,8 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: 'Business profile not found' }, { status: 404 });
     }
 
-    if (profile.plan !== 'business_pro') {
+    const planNorm = String(profile.plan || '').toLowerCase().trim();
+    if (planNorm !== 'business_pro') {
       return NextResponse.json({ error: 'Auto-renew applies only to Business PRO' }, { status: 400 });
     }
 
@@ -39,7 +40,11 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
-    return NextResponse.json({ success: true, subscriptionAutoRenew: autoRenew });
+    return NextResponse.json({
+      success: true,
+      subscriptionAutoRenew: autoRenew,
+      scheduledDowngrade: autoRenew === false,
+    });
   } catch (error) {
     console.error('[Business auto-renew]', error);
     return NextResponse.json({ error: 'Failed to update auto-renew' }, { status: 500 });

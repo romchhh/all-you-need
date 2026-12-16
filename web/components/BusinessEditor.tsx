@@ -47,6 +47,9 @@ type Initial = {
   logo?: string | null;
   coverImage?: string | null;
   subscriptionStatus?: string | null;
+  plan?: string | null;
+  subscriptionEndsAt?: string | null;
+  subscriptionAutoRenew?: boolean | null;
   isPublished?: boolean;
   workingHours?: string | null;
   portfolioImages?: string | null;
@@ -85,6 +88,13 @@ export function BusinessEditor({
     mediaPreview(initial?.coverImage),
   );
   const [status, setStatus] = useState(initial?.subscriptionStatus || 'draft');
+  const [plan, setPlan] = useState(
+    (initial?.plan || '').toLowerCase() === 'business_pro' ? 'business_pro' : 'business',
+  );
+  const [subscriptionEndsAt, setSubscriptionEndsAt] = useState<string | null>(
+    initial?.subscriptionEndsAt || null,
+  );
+  const [autoRenew, setAutoRenew] = useState(initial?.subscriptionAutoRenew !== false);
   const [hours, setHours] = useState<WorkingHoursSettings>(() =>
     parseWorkingHoursSettings(initial?.workingHours),
   );
@@ -108,13 +118,28 @@ export function BusinessEditor({
     : { mon: 'Пн', tue: 'Вт', wed: 'Ср', thu: 'Чт', fri: 'Пт', sat: 'Сб', sun: 'Вс' };
 
   const isActive = status === 'active';
+  const isPro = plan === 'business_pro';
   const proPrice = BUSINESS_PLANS.business_pro.price;
+  const endsMs = subscriptionEndsAt ? new Date(subscriptionEndsAt).getTime() : NaN;
+  const proStillPaid =
+    isPro && isActive && (!Number.isFinite(endsMs) || endsMs > Date.now());
+  const endsLabel =
+    subscriptionEndsAt && Number.isFinite(endsMs)
+      ? new Date(subscriptionEndsAt).toLocaleDateString(uk ? 'uk-UA' : 'ru-RU', {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        })
+      : null;
 
   const statusLabel = useMemo(() => {
-    if (isActive) return uk ? 'Активна підписка' : 'Активная подписка';
+    if (isPro && isActive) {
+      return uk ? 'Business Pro · активний' : 'Business Pro · активен';
+    }
+    if (isActive) return uk ? 'Business · активний' : 'Business · активен';
     if (status === 'expired') return uk ? 'Підписка закінчилась' : 'Подписка истекла';
     return uk ? 'Чернетка — не опубліковано' : 'Черновик — не опубликовано';
-  }, [isActive, status, uk]);
+  }, [isActive, isPro, status, uk]);
 
   function onPickLogo(file: File | null) {
     setLogoFile(file);
@@ -191,7 +216,10 @@ export function BusinessEditor({
     }
   }
 
-  async function onSubscribe(plan: 'business' | 'business_pro', paymentMethod: 'direct' | 'balance') {
+  async function onSubscribe(
+    nextPlan: 'business' | 'business_pro',
+    paymentMethod: 'direct' | 'balance',
+  ) {
     setError('');
     setInfo('');
     setPaying(true);
@@ -202,7 +230,7 @@ export function BusinessEditor({
       const res = await fetch('/api/business-profile/subscribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plan, paymentMethod, lang: uk ? 'uk' : 'ru' }),
+        body: JSON.stringify({ plan: nextPlan, paymentMethod, lang: uk ? 'uk' : 'ru' }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -213,11 +241,67 @@ export function BusinessEditor({
         window.location.href = data.pageUrl;
         return;
       }
-      if (data.activated) {
+      if (data.scheduled) {
+        setAutoRenew(false);
+        setInfo(
+          uk
+            ? `Pro залишиться активним до кінця оплаченого періоду${endsLabel ? ` (${endsLabel})` : ''}, потім ви перейдете на безкоштовний Business.`
+            : `Pro останется активным до конца оплаченного периода${endsLabel ? ` (${endsLabel})` : ''}, затем вы перейдёте на бесплатный Business.`,
+        );
+        router.refresh();
+        return;
+      }
+      if (data.activated || data.downgraded) {
         setStatus('active');
-        setInfo(uk ? 'Бізнес-профіль активовано' : 'Бизнес-профиль активирован');
+        setPlan(nextPlan === 'business_pro' ? 'business_pro' : 'business');
+        if (nextPlan === 'business') {
+          setSubscriptionEndsAt(null);
+          setAutoRenew(true);
+        }
+        setInfo(
+          nextPlan === 'business_pro'
+            ? uk
+              ? 'Business Pro активовано'
+              : 'Business Pro активирован'
+            : uk
+              ? 'Перейшли на безкоштовний Business'
+              : 'Перешли на бесплатный Business',
+        );
         router.refresh();
       }
+    } catch {
+      setError(t.authError);
+    } finally {
+      setPaying(false);
+    }
+  }
+
+  async function setProAutoRenew(next: boolean) {
+    setError('');
+    setInfo('');
+    setPaying(true);
+    try {
+      const res = await fetch('/api/business-profile/auto-renew', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ autoRenew: next }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || t.authError);
+        return;
+      }
+      setAutoRenew(next);
+      setInfo(
+        next
+          ? uk
+            ? 'Автопродовження Pro увімкнено'
+            : 'Автопродление Pro включено'
+          : uk
+            ? `Pro залишиться активним до кінця оплаченого періоду${endsLabel ? ` (${endsLabel})` : ''}, потім ви перейдете на безкоштовний Business.`
+            : `Pro останется активным до конца оплаченного периода${endsLabel ? ` (${endsLabel})` : ''}, затем вы перейдёте на бесплатный Business.`,
+      );
+      router.refresh();
     } catch {
       setError(t.authError);
     } finally {
@@ -617,63 +701,145 @@ export function BusinessEditor({
             : 'Сохранить черновик'}
       </button>
 
-      {!isActive ? (
-        <section className="tg-section-card space-y-3 bg-[linear-gradient(180deg,#fafbf8_0%,#fff_100%)]">
-          <div>
-            <h2 className="tg-section-title">
-              {uk ? 'Опублікувати профіль' : 'Опубликовать профиль'}
-            </h2>
-            <p className="tg-section-subtitle">
-              {uk
-                ? 'Без оплати профіль лишається чернеткою. Business Pro — 9.90 € / місяць.'
-                : 'Без оплаты профиль остаётся черновиком. Business Pro — 9.90 € / месяц.'}
-            </p>
-          </div>
-          <div className="flex flex-col gap-2.5 sm:flex-row">
-            <button
-              type="button"
-              disabled={loading || paying}
-              onClick={() => void onSubscribe('business', 'direct')}
-              className="flex-1 rounded-full border border-[var(--tg-border)] px-4 py-3.5 text-[13px] font-semibold transition-colors hover:bg-[var(--tg-surface)] disabled:opacity-60"
-            >
-              {uk ? 'Безкоштовний план' : 'Бесплатный план'}
-            </button>
-            <button
-              type="button"
-              disabled={loading || paying}
-              onClick={() => void onSubscribe('business_pro', 'direct')}
-              className="tg-btn-lime flex-1 h-auto justify-center px-4 py-3.5 text-[13px] disabled:opacity-60"
-            >
-              <span className="text-[var(--tg-ink)]">
+      <section
+        id="tariff"
+        className="tg-section-card space-y-3 bg-[linear-gradient(180deg,#fafbf8_0%,#fff_100%)]"
+      >
+        <div>
+          <h2 className="tg-section-title">{uk ? 'Тариф' : 'Тариф'}</h2>
+          <p className="tg-section-subtitle">
+            {proStillPaid
+              ? uk
+                ? `Зараз Business Pro${endsLabel ? ` · до ${endsLabel}` : ''}`
+                : `Сейчас Business Pro${endsLabel ? ` · до ${endsLabel}` : ''}`
+              : isActive
+                ? uk
+                  ? 'Зараз безкоштовний Business'
+                  : 'Сейчас бесплатный Business'
+                : uk
+                  ? 'Оберіть план, щоб опублікувати профіль'
+                  : 'Выберите план, чтобы опубликовать профиль'}
+          </p>
+        </div>
+
+        {proStillPaid ? (
+          <>
+            <div className="rounded-2xl border border-[var(--tg-border)] bg-white px-4 py-3.5">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-[13px] font-semibold text-[var(--tg-ink)]">
+                    {uk ? 'Автопродовження Pro' : 'Автопродление Pro'}
+                  </p>
+                  <p className="mt-0.5 text-[12px] leading-snug text-[var(--tg-muted)]">
+                    {autoRenew
+                      ? uk
+                        ? 'Після закінчення періоду Pro спробує продовжитися.'
+                        : 'После окончания периода Pro попытается продлиться.'
+                      : uk
+                        ? 'Після закінчення періоду ви перейдете на безкоштовний Business.'
+                        : 'После окончания периода вы перейдёте на бесплатный Business.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={autoRenew}
+                  disabled={loading || paying}
+                  onClick={() => void setProAutoRenew(!autoRenew)}
+                  className={`relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-60 ${
+                    autoRenew ? 'bg-[var(--tg-olive)]' : 'bg-[#cfcfcf]'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform ${
+                      autoRenew ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+
+            {autoRenew ? (
+              <button
+                type="button"
+                disabled={loading || paying}
+                onClick={() => void onSubscribe('business', 'direct')}
+                className="w-full rounded-full border border-[var(--tg-border)] bg-white px-4 py-3.5 text-[13px] font-semibold text-[var(--tg-ink)] transition-colors hover:bg-[var(--tg-surface)] disabled:opacity-60"
+              >
                 {paying
                   ? uk
-                    ? 'Оплата…'
-                    : 'Оплата…'
+                    ? 'Зберігаємо…'
+                    : 'Сохраняем…'
                   : uk
-                    ? `Business Pro · ${proPrice.toFixed(2)} €`
-                    : `Business Pro · ${proPrice.toFixed(2)} €`}
-              </span>
+                    ? 'Перейти на безкоштовний Business'
+                    : 'Перейти на бесплатный Business'}
+              </button>
+            ) : (
+              <p className="rounded-2xl bg-amber-50 px-4 py-3 text-[12px] leading-relaxed text-amber-950 ring-1 ring-amber-100">
+                {uk
+                  ? `Перехід на Business заплановано. Pro діє до ${endsLabel || 'кінця періоду'}.`
+                  : `Переход на Business запланирован. Pro действует до ${endsLabel || 'конца периода'}.`}
+              </p>
+            )}
+          </>
+        ) : (
+          <>
+            <div className="flex flex-col gap-2.5 sm:flex-row">
+              <button
+                type="button"
+                disabled={loading || paying || (isActive && !isPro)}
+                onClick={() => void onSubscribe('business', 'direct')}
+                className={`flex-1 rounded-full border px-4 py-3.5 text-[13px] font-semibold transition-colors disabled:opacity-60 ${
+                  isActive && !isPro
+                    ? 'border-[var(--tg-olive)]/30 bg-[var(--tg-lime-soft)] text-[var(--tg-ink)]'
+                    : 'border-[var(--tg-border)] bg-white text-[var(--tg-ink)] hover:bg-[var(--tg-surface)]'
+                }`}
+              >
+                {isActive && !isPro
+                  ? uk
+                    ? 'Поточний: Business'
+                    : 'Текущий: Business'
+                  : uk
+                    ? 'Безкоштовний Business'
+                    : 'Бесплатный Business'}
+              </button>
+              <button
+                type="button"
+                disabled={loading || paying}
+                onClick={() => void onSubscribe('business_pro', 'direct')}
+                className="tg-btn-lime flex-1 h-auto justify-center px-4 py-3.5 text-[13px] disabled:opacity-60"
+              >
+                <span className="text-[var(--tg-ink)]">
+                  {paying
+                    ? uk
+                      ? 'Оплата…'
+                      : 'Оплата…'
+                    : uk
+                      ? `Business Pro · ${proPrice.toFixed(2)} €`
+                      : `Business Pro · ${proPrice.toFixed(2)} €`}
+                </span>
+              </button>
+            </div>
+            <button
+              type="button"
+              disabled={loading || paying}
+              onClick={() => void onSubscribe('business_pro', 'balance')}
+              className="w-full text-center text-[12px] font-medium text-[var(--tg-muted)] transition-colors hover:text-[var(--tg-ink)] disabled:opacity-60"
+            >
+              {uk ? 'Сплатити Pro з балансу' : 'Оплатить Pro с баланса'}
             </button>
-          </div>
-          <button
-            type="button"
-            disabled={loading || paying}
-            onClick={() => void onSubscribe('business_pro', 'balance')}
-            className="w-full text-center text-[12px] font-medium text-[var(--tg-muted)] transition-colors hover:text-[var(--tg-ink)] disabled:opacity-60"
-          >
-            {uk ? 'Сплатити Pro з балансу' : 'Оплатить Pro с баланса'}
-          </button>
-        </section>
-      ) : (
-        <p className="text-center text-[13px] text-[var(--tg-muted)]">
-          <a
-            href={withLang('/profile', lang)}
-            className="font-medium text-[var(--tg-olive)] underline-offset-2 hover:underline"
-          >
-            {uk ? 'До профілю' : 'К профилю'}
-          </a>
-        </p>
-      )}
+          </>
+        )}
+      </section>
+
+      <p className="text-center text-[13px] text-[var(--tg-muted)]">
+        <a
+          href={withLang('/profile', lang)}
+          className="font-medium text-[var(--tg-olive)] underline-offset-2 hover:underline"
+        >
+          {uk ? 'До профілю' : 'К профилю'}
+        </a>
+      </p>
     </form>
   );
 }

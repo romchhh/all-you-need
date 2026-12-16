@@ -8,10 +8,22 @@ import {
   activateBusinessSubscription,
   processBusinessSubscriptionFromBalance,
   createBusinessSubscriptionRecord,
+  downgradeProToFreeBusiness,
   type BusinessProfileInput,
 } from '@/lib/businessProfileHelpers';
 import { parseListingDisplayConfig } from '@/lib/businessProfileSettings';
 import { createMonobankInvoice } from '@/lib/monobank';
+
+function isProStillActive(profile: {
+  plan: string | null;
+  subscriptionStatus: string | null;
+  subscriptionEndsAt: Date | null;
+}): boolean {
+  if (String(profile.plan || '').toLowerCase().trim() !== 'business_pro') return false;
+  if (profile.subscriptionStatus !== 'active') return false;
+  if (!profile.subscriptionEndsAt) return true;
+  return profile.subscriptionEndsAt.getTime() > Date.now();
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -90,6 +102,7 @@ export async function POST(request: NextRequest) {
     const planId = plan as BusinessPlanId;
     const price = BUSINESS_PLANS[planId].price;
     const effectivePaymentMethod = price <= 0 ? 'balance' : paymentMethod;
+    const forceImmediate = body.immediate === true;
     // Порожній масив → activateBusinessSubscription резолвить «усі» і зберігає mode=all.
     // Не передаємо parseLinkedListingIds при mode=all (там ids=[] і псувало вітрину).
     const storedConfig = existingProfile
@@ -102,6 +115,42 @@ export async function POST(request: NextRequest) {
           ? storedConfig.ids
           : [];
     const subscriptionMetadata = { listingIds: normalizedListingIds, renew: Boolean(renew) };
+
+    // Free Business while paid Pro is still running → schedule (auto-renew off), Mini App parity
+    if (price <= 0 && existingProfile && isProStillActive(existingProfile) && !forceImmediate) {
+      await prisma.businessProfile.update({
+        where: { id: existingProfile.id },
+        data: { subscriptionAutoRenew: false, updatedAt: new Date() },
+      });
+      return NextResponse.json({
+        success: true,
+        scheduled: true,
+        isActive: true,
+        plan: 'business',
+        subscriptionAutoRenew: false,
+        subscriptionEndsAt: existingProfile.subscriptionEndsAt?.toISOString() ?? null,
+      });
+    }
+
+    // Ended / expired Pro → switch to free Business now
+    if (
+      price <= 0 &&
+      existingProfile &&
+      String(existingProfile.plan || '').toLowerCase().trim() === 'business_pro' &&
+      !isProStillActive(existingProfile)
+    ) {
+      await downgradeProToFreeBusiness(
+        user.id,
+        existingProfile.id,
+        existingProfile.subscriptionEndsAt ?? null,
+      );
+      return NextResponse.json({
+        success: true,
+        isActive: true,
+        plan: 'business',
+        downgraded: true,
+      });
+    }
 
     if (effectivePaymentMethod === 'balance') {
       const balance = Number(user.balance);

@@ -25,6 +25,8 @@ import {
 import { getBusinessProfileUi } from '@/components/business/businessProfileUi';
 import type { BusinessProfileData } from '@/components/business/BusinessOwnerProfileView';
 import { IosSwitch } from '@/components/ui/IosSwitch';
+import { useToast } from '@/features/ui/hooks/useToast';
+import { Toast } from '@/components/ui/Toast';
 
 interface BusinessSubscriptionSheetProps {
   isOpen: boolean;
@@ -59,13 +61,14 @@ export function BusinessSubscriptionSheet({
   const planLang = language === 'ru' ? 'ru' : 'uk';
   const ui = getBusinessProfileUi(isLight);
   const [autoRenewSaving, setAutoRenewSaving] = useState(false);
+  const { toast, showToast, hideToast } = useToast();
 
   useBodyScrollLock(isOpen);
   useHideBottomNav(isOpen);
 
   if (!isOpen) return null;
 
-  const isPro = businessProfile.plan === 'business_pro';
+  const isPro = String(businessProfile.plan || '').toLowerCase() === 'business_pro';
   const planId = (isPro ? 'business_pro' : 'business') as BusinessPlanId;
   const plan = BUSINESS_PLANS[planId];
   const planCredits = BUSINESS_PLAN_MONTHLY_CREDITS[planId];
@@ -101,11 +104,23 @@ export function BusinessSubscriptionSheet({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ telegramId, autoRenew: next }),
       });
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
         console.error('[auto-renew]', data.error || res.status);
+        showToast(
+          typeof data.error === 'string' ? data.error : t('common.error'),
+          'error',
+        );
         return;
       }
+      showToast(
+        next
+          ? t('businessProfile.subscription.renewsOn', {
+              date: renewalDate || '—',
+            })
+          : t('businessProfile.tariff.downgradeScheduled'),
+        'success',
+      );
       onProfileRefresh?.();
     } finally {
       setAutoRenewSaving(false);
@@ -340,6 +355,13 @@ export function BusinessSubscriptionSheet({
           ) : null}
         </div>
       </div>
+
+      <Toast
+        message={toast.message}
+        type={toast.type}
+        isVisible={toast.isVisible}
+        onClose={hideToast}
+      />
     </div>
   );
 }

@@ -281,13 +281,13 @@ export function BusinessOwnerCabinet({
         </div>
 
         <Link
-          href={withLang('/business/edit', lang)}
+          href={`${withLang('/business/edit', lang)}#tariff`}
           className="mt-3 inline-flex w-full items-center justify-center gap-1 rounded-full border border-[var(--tg-border)] px-4 py-2.5 text-[13px] font-semibold text-[var(--tg-ink)]"
         >
           {isPro
             ? uk
-              ? 'Керувати підпискою'
-              : 'Управлять подпиской'
+              ? 'Змінити тариф'
+              : 'Сменить тариф'
             : uk
               ? 'Керувати тарифом'
               : 'Управлять тарифом'}
