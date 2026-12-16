@@ -112,32 +112,29 @@ export function EditProfileForm({
     }
   }
 
-  const fieldClass =
-    'w-full rounded-2xl border border-[var(--tg-border)] bg-white px-4 py-3 text-[14px] outline-none focus:border-[var(--tg-olive)]';
-
   return (
     <form onSubmit={onSubmit} className="mx-auto max-w-xl">
-      <div className="mb-6">
+      <div className="mb-7">
         <Link
           href={withLang('/profile', lang)}
-          className="text-[13px] font-medium text-[var(--tg-muted)] hover:text-[var(--tg-ink)]"
+          className="text-[13px] font-medium text-[var(--tg-muted)] transition-colors hover:text-[var(--tg-ink)]"
         >
           ← {uk ? 'До профілю' : 'К профилю'}
         </Link>
-        <h1 className="mt-2 text-[28px] font-bold tracking-tight text-[var(--tg-ink)] sm:text-[32px]">
+        <h1 className="mt-2 text-[28px] font-bold tracking-tight text-[var(--tg-ink)] text-balance sm:text-[34px]">
           {uk ? 'Редагувати профіль' : 'Редактировать профиль'}
         </h1>
-        <p className="mt-1 text-[13px] text-[var(--tg-muted)]">
+        <p className="mt-1.5 max-w-md text-[13px] leading-relaxed text-[var(--tg-muted)]">
           {uk
             ? 'Імʼя, телефон і фото — як у мініапі TradeGround'
             : 'Имя, телефон и фото — как в мини-приложении TradeGround'}
         </p>
       </div>
 
-      <div className="rounded-[24px] border border-[var(--tg-border)] bg-white p-5 sm:p-6">
+      <div className="tg-section-card">
         <div className="flex flex-col items-center gap-3">
           <div className="relative">
-            <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full bg-[var(--tg-header)] text-3xl font-bold text-white ring-2 ring-[var(--tg-lime)]/50">
+            <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full bg-[var(--tg-header)] text-3xl font-bold text-white ring-2 ring-[var(--tg-lime)]/55 shadow-[0_10px_28px_rgba(30,32,29,0.18)]">
               {avatarPreview ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -150,7 +147,7 @@ export function EditProfileForm({
                 <User size={36} />
               )}
             </div>
-            <label className="absolute bottom-0 right-0 inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-[var(--tg-lime)] text-[var(--tg-ink)] shadow">
+            <label className="absolute bottom-0 right-0 inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-[var(--tg-lime)] text-[var(--tg-ink)] shadow-md ring-2 ring-white transition hover:bg-[var(--tg-lime-hover)]">
               <Camera size={16} />
               <input
                 type="file"
@@ -172,44 +169,38 @@ export function EditProfileForm({
           </p>
         </div>
 
-        <div className="mt-6 space-y-4">
+        <div className="mt-7 space-y-4">
           <label className="block">
-            <span className="mb-1.5 block text-[12px] font-semibold text-[var(--tg-olive)]">
-              {uk ? 'Імʼя *' : 'Имя *'}
-            </span>
+            <span className="tg-field-label">{uk ? 'Імʼя *' : 'Имя *'}</span>
             <input
               value={firstName}
               onChange={(e) => setFirstName(e.target.value)}
               required
-              className={fieldClass}
+              className="tg-field"
             />
           </label>
           <label className="block">
-            <span className="mb-1.5 block text-[12px] font-semibold text-[var(--tg-olive)]">
-              {uk ? 'Прізвище' : 'Фамилия'}
-            </span>
+            <span className="tg-field-label">{uk ? 'Прізвище' : 'Фамилия'}</span>
             <input
               value={lastName}
               onChange={(e) => setLastName(e.target.value)}
-              className={fieldClass}
+              className="tg-field"
             />
           </label>
           <label className="block">
-            <span className="mb-1.5 block text-[12px] font-semibold text-[var(--tg-olive)]">
-              {uk ? 'Телефон' : 'Телефон'}
-            </span>
+            <span className="tg-field-label">{uk ? 'Телефон' : 'Телефон'}</span>
             <input
               value={phone}
               onChange={(e) => onPhoneChange(e.target.value)}
               placeholder="+49…"
-              className={fieldClass}
+              className="tg-field"
             />
-            {phoneError ? <p className="mt-1 text-[12px] text-red-600">{phoneError}</p> : null}
+            {phoneError ? <p className="tg-field-hint text-red-600">{phoneError}</p> : null}
           </label>
 
           {initial.email ? (
             <div>
-              <span className="mb-1.5 block text-[12px] font-semibold text-[var(--tg-olive)]">Email</span>
+              <span className="tg-field-label">Email</span>
               <p className="rounded-2xl bg-[var(--tg-surface)] px-4 py-3 text-[14px] text-[var(--tg-muted)]">
                 {initial.email}
               </p>
@@ -217,10 +208,8 @@ export function EditProfileForm({
           ) : null}
           {telegramLinked || initial.username ? (
             <div>
-              <span className="mb-1.5 block text-[12px] font-semibold text-[var(--tg-olive)]">
-                Telegram
-              </span>
-              <p className="rounded-2xl bg-emerald-50 px-4 py-3 text-[14px] text-emerald-800">
+              <span className="tg-field-label">Telegram</span>
+              <p className="rounded-2xl bg-emerald-50 px-4 py-3 text-[14px] font-medium text-emerald-800 ring-1 ring-emerald-100">
                 {initial.username
                   ? `@${initial.username}`
                   : uk
@@ -229,11 +218,11 @@ export function EditProfileForm({
               </p>
             </div>
           ) : (
-            <div className="rounded-2xl border border-dashed border-[var(--tg-border)] p-4">
+            <div className="rounded-2xl border border-dashed border-[var(--tg-border)] bg-[var(--tg-surface)]/40 p-4">
               <p className="text-[13px] font-semibold text-[var(--tg-ink)]">
                 {uk ? 'Привʼязати Telegram' : 'Привязать Telegram'}
               </p>
-              <p className="mt-1 text-[12px] text-[var(--tg-muted)]">
+              <p className="mt-1 text-[12px] leading-relaxed text-[var(--tg-muted)]">
                 {uk
                   ? 'Потрібно для сповіщень і єдиного гаманця з Mini App.'
                   : 'Нужно для уведомлений и единого кошелька с Mini App.'}
@@ -293,11 +282,11 @@ export function EditProfileForm({
           <p className="mt-4 rounded-2xl bg-red-50 px-4 py-3 text-[13px] text-red-600">{error}</p>
         ) : null}
 
-        <div className="mt-6 flex flex-col gap-2 sm:flex-row">
+        <div className="mt-7 flex flex-col gap-2.5 sm:flex-row">
           <button
             type="submit"
             disabled={loading}
-            className="flex-1 rounded-full bg-[var(--tg-lime)] px-5 py-3.5 text-[14px] font-semibold text-[var(--tg-ink)] disabled:opacity-60"
+            className="tg-btn-lime h-12 flex-1 justify-center px-5 text-[14px] disabled:opacity-60"
           >
             <span className="text-[var(--tg-ink)]">
               {loading ? (uk ? 'Зберігаємо…' : 'Сохраняем…') : uk ? 'Зберегти' : 'Сохранить'}
@@ -305,7 +294,7 @@ export function EditProfileForm({
           </button>
           <Link
             href={withLang('/profile', lang)}
-            className="inline-flex flex-1 items-center justify-center rounded-full border border-[var(--tg-border)] px-5 py-3.5 text-[14px] font-semibold text-[var(--tg-ink)]"
+            className="inline-flex h-12 flex-1 items-center justify-center rounded-full border border-[var(--tg-border)] px-5 text-[14px] font-semibold text-[var(--tg-ink)] transition-colors hover:bg-[var(--tg-surface)]"
           >
             {uk ? 'Скасувати' : 'Отмена'}
           </Link>

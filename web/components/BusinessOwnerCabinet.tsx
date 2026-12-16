@@ -156,9 +156,9 @@ export function BusinessOwnerCabinet({
       />
 
       {/* Identity */}
-      <div className="rounded-[22px] border border-[var(--tg-border)] bg-white p-4 sm:p-5">
+      <div className="tg-section-card">
         <div className="mb-4 flex items-start gap-4">
-          <div className="h-20 w-20 shrink-0 overflow-hidden rounded-full border-2 border-white bg-[var(--tg-header)] shadow-md sm:h-24 sm:w-24">
+          <div className="h-20 w-20 shrink-0 overflow-hidden rounded-full border-2 border-white bg-[var(--tg-header)] shadow-[0_10px_24px_rgba(30,32,29,0.16)] sm:h-24 sm:w-24">
             {businessProfile.logo ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={businessProfile.logo} alt="" className="h-full w-full object-cover" />
@@ -224,8 +224,8 @@ export function BusinessOwnerCabinet({
       </div>
 
       {/* Tariff */}
-      <div className="rounded-[22px] border border-[var(--tg-border)] bg-white p-4 sm:p-5">
-        <p className="text-sm font-semibold text-[var(--tg-ink)]">
+      <div className="tg-section-card">
+        <p className="text-sm font-semibold tracking-tight text-[var(--tg-ink)]">
           {uk ? `Ваш тариф: ${planBadge}` : `Ваш тариф: ${planBadge}`}
         </p>
         <p
@@ -296,7 +296,7 @@ export function BusinessOwnerCabinet({
       </div>
 
       {/* 30-day KPIs */}
-      <div className="overflow-hidden rounded-[22px] border border-[var(--tg-border)] bg-white">
+      <div className="overflow-hidden rounded-[24px] border border-[var(--tg-border)] bg-white shadow-[0_1px_0_rgba(30,32,29,0.03)]">
         <div className="flex items-center justify-between border-b border-[var(--tg-border)] px-4 py-3">
           <h3 className="text-sm font-semibold text-[var(--tg-ink)]">
             {uk ? 'Результати за 30 днів' : 'Результаты за 30 дней'}

@@ -119,7 +119,7 @@ export function ForgotPasswordForm({ t, lang }: { t: WebLocale; lang: string }) 
             onChange={(e) => setEmail(e.target.value)}
             placeholder="Email"
             required
-            className="w-full rounded-2xl border border-[var(--tg-border)] px-4 py-3 text-[14px] outline-none focus:border-[var(--tg-lime)]"
+            className="tg-field"
           />
           <button
             type="submit"
@@ -137,7 +137,7 @@ export function ForgotPasswordForm({ t, lang }: { t: WebLocale; lang: string }) 
             onChange={(e) => setEmail(e.target.value)}
             placeholder="Email"
             required
-            className="w-full rounded-2xl border border-[var(--tg-border)] px-4 py-3 text-[14px] outline-none focus:border-[var(--tg-lime)]"
+            className="tg-field"
           />
           <input
             value={code}
@@ -145,7 +145,7 @@ export function ForgotPasswordForm({ t, lang }: { t: WebLocale; lang: string }) 
             inputMode="numeric"
             placeholder="000000"
             required
-            className="w-full rounded-2xl border border-[var(--tg-border)] px-4 py-3 text-center text-[20px] tracking-[0.35em] outline-none focus:border-[var(--tg-lime)]"
+            className="tg-field text-center text-[20px] tracking-[0.35em]"
           />
           <div className="relative">
             <input
@@ -155,7 +155,7 @@ export function ForgotPasswordForm({ t, lang }: { t: WebLocale; lang: string }) 
               placeholder={t.authPassword}
               required
               minLength={8}
-              className="w-full rounded-2xl border border-[var(--tg-border)] px-4 py-3 pr-12 text-[14px] outline-none focus:border-[var(--tg-lime)]"
+              className="tg-field pr-12"
             />
             <button
               type="button"

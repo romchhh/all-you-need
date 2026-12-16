@@ -124,92 +124,109 @@ export function ChannelListingEditor({ lang }: { lang: string }) {
     }
   }
 
-  const fieldClass =
-    'w-full rounded-2xl border border-[var(--tg-border)] bg-white px-4 py-3 text-[14px] text-[var(--tg-ink)] outline-none focus:border-[var(--tg-olive)]';
-
   return (
     <form onSubmit={onSubmit} className="mx-auto max-w-3xl pb-28">
       <Link
         href={withLang('/sell', lang)}
-        className="text-[13px] font-medium text-[var(--tg-muted)] hover:text-[var(--tg-ink)]"
+        className="text-[13px] font-medium text-[var(--tg-muted)] transition-colors hover:text-[var(--tg-ink)]"
       >
         ← {uk ? 'Назад' : 'Назад'}
       </Link>
-      <h1 className="mt-2 text-[28px] font-bold tracking-tight text-[var(--tg-ink)]">
+      <h1 className="mt-2 text-[28px] font-bold tracking-tight text-[var(--tg-ink)] text-balance sm:text-[34px]">
         {uk ? 'Публікація в канал' : 'Публикация в канал'}
       </h1>
-      <p className="mt-1 text-[13px] text-[var(--tg-muted)]">
+      <p className="mt-1.5 max-w-lg text-[13px] leading-relaxed text-[var(--tg-muted)]">
         {uk
           ? 'Тарифи як у Telegram-боті. Після оплати — модерація.'
           : 'Тарифы как в Telegram-боте. После оплаты — модерация.'}
       </p>
 
       {error ? (
-        <p className="mt-4 rounded-2xl bg-red-50 px-4 py-3 text-[13px] text-red-600">{error}</p>
+        <p className="mt-4 rounded-2xl bg-red-50 px-4 py-3 text-[13px] leading-relaxed text-red-600">
+          {error}
+        </p>
       ) : null}
 
-      <section className="mt-6 rounded-[24px] border border-[var(--tg-border)] bg-white p-4 sm:p-6">
-        <ListingPhotoGrid
-          items={photos}
-          onAdd={addPhotos}
-          onRemove={(index) => setPhotos((prev) => prev.filter((_, i) => i !== index))}
-          onMove={(from, to) => {
-            setPhotos((prev) => {
-              const copy = [...prev];
-              const [item] = copy.splice(from, 1);
-              copy.splice(to, 0, item);
-              return copy;
-            });
-          }}
-          coverLabel={uk ? 'Обкладинка' : 'Обложка'}
-          addLabel={uk ? 'Додати' : 'Добавить'}
-        />
+      <section className="tg-section-card mt-6">
+        <h2 className="tg-section-title">{uk ? 'Фото' : 'Фото'}</h2>
+        <p className="tg-section-subtitle">
+          {uk
+            ? 'Перше фото — обкладинка. Можна перетягувати.'
+            : 'Первое фото — обложка. Можно перетаскивать.'}
+        </p>
+        <div className="mt-4">
+          <ListingPhotoGrid
+            items={photos}
+            onAdd={addPhotos}
+            onRemove={(index) => setPhotos((prev) => prev.filter((_, i) => i !== index))}
+            onMove={(from, to) => {
+              setPhotos((prev) => {
+                const copy = [...prev];
+                const [item] = copy.splice(from, 1);
+                copy.splice(to, 0, item);
+                return copy;
+              });
+            }}
+            coverLabel={uk ? 'Обкладинка' : 'Обложка'}
+            addLabel={uk ? 'Додати' : 'Добавить'}
+            emptyHint={
+              uk
+                ? 'Перетягніть фото сюди або натисніть «Додати»'
+                : 'Перетащите фото сюда или нажмите «Добавить»'
+            }
+            reorderHint={
+              uk
+                ? 'Тримайте й пересувайте, щоб змінити порядок'
+                : 'Удерживайте и перемещайте, чтобы изменить порядок'
+            }
+          />
+        </div>
       </section>
 
-      <section className="mt-4 space-y-4 rounded-[24px] border border-[var(--tg-border)] bg-white p-4 sm:p-6">
+      <section className="tg-section-card mt-4 space-y-4">
+        <div>
+          <h2 className="tg-section-title">{uk ? 'Деталі' : 'Детали'}</h2>
+          <p className="tg-section-subtitle">
+            {uk ? 'Назва, опис і місто публікації' : 'Название, описание и город публикации'}
+          </p>
+        </div>
         <label className="block">
-          <span className="mb-1.5 block text-[12px] font-semibold text-[var(--tg-olive)]">
-            {uk ? 'Назва' : 'Название'}
-          </span>
+          <span className="tg-field-label">{uk ? 'Назва' : 'Название'}</span>
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value.slice(0, LISTING_TITLE_MAX))}
-            className={fieldClass}
+            className="tg-field"
             required
           />
         </label>
         <label className="block">
-          <span className="mb-1.5 block text-[12px] font-semibold text-[var(--tg-olive)]">
-            {uk ? 'Опис' : 'Описание'}
-          </span>
+          <span className="tg-field-label">{uk ? 'Опис' : 'Описание'}</span>
           <textarea
             value={description}
             onChange={(e) => setDescription(e.target.value.slice(0, LISTING_DESCRIPTION_MAX))}
             rows={5}
-            className={fieldClass}
+            className="tg-field"
             required
           />
         </label>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
-            <span className="mb-1.5 block text-[12px] font-semibold text-[var(--tg-olive)]">
+            <span className="tg-field-label">
               {uk ? 'Ціна послуги (€)' : 'Цена услуги (€)'}
             </span>
             <input
               value={price}
               onChange={(e) => setPrice(e.target.value)}
               inputMode="decimal"
-              className={fieldClass}
+              className="tg-field"
             />
           </label>
           <label className="block">
-            <span className="mb-1.5 block text-[12px] font-semibold text-[var(--tg-olive)]">
-              {uk ? 'Місто' : 'Город'}
-            </span>
+            <span className="tg-field-label">{uk ? 'Місто' : 'Город'}</span>
             <select
               value={location}
               onChange={(e) => setLocation(e.target.value)}
-              className={fieldClass}
+              className="tg-field"
             >
               {HEADER_CITIES.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -221,20 +238,25 @@ export function ChannelListingEditor({ lang }: { lang: string }) {
         </div>
       </section>
 
-      <section className="mt-4 rounded-[24px] border border-[var(--tg-border)] bg-white p-4 sm:p-6">
-        <h2 className="text-[16px] font-bold text-[var(--tg-ink)]">
-          {uk ? 'Тарифи публікації' : 'Тарифы публикации'}
-        </h2>
-        <div className="mt-3 space-y-2">
+      <section className="tg-section-card mt-4">
+        <h2 className="tg-section-title">{uk ? 'Тарифи публікації' : 'Тарифы публикации'}</h2>
+        <p className="tg-section-subtitle">
+          {uk ? 'Оберіть опції для поста в каналі' : 'Выберите опции для поста в канале'}
+        </p>
+        <div className="mt-4 space-y-2">
           {(Object.keys(CHANNEL_TARIFF_PRICES) as ChannelTariff[]).map((key) => {
             const checked = tariffs.includes(key);
             const priceEur = CHANNEL_TARIFF_PRICES[key];
             return (
               <label
                 key={key}
-                className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--tg-border)] px-4 py-3"
+                className={`flex cursor-pointer items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 transition-colors ${
+                  checked
+                    ? 'border-[var(--tg-olive)]/30 bg-[var(--tg-lime-soft)]/60'
+                    : 'border-[var(--tg-border)] hover:bg-[var(--tg-surface)]/60'
+                }`}
               >
-                <span className="inline-flex items-center gap-2 text-[13px] text-[var(--tg-ink)]">
+                <span className="tg-check-row">
                   <input
                     type="checkbox"
                     checked={checked}
@@ -243,7 +265,7 @@ export function ChannelListingEditor({ lang }: { lang: string }) {
                   />
                   {uk ? TARIFF_META[key].uk : TARIFF_META[key].ru}
                 </span>
-                <span className="text-[13px] font-semibold text-[var(--tg-olive)]">
+                <span className="text-[13px] font-semibold tabular-nums text-[var(--tg-olive)]">
                   {priceEur === 0 ? (uk ? 'Безкоштовно' : 'Бесплатно') : `€${priceEur}`}
                 </span>
               </label>
@@ -253,7 +275,7 @@ export function ChannelListingEditor({ lang }: { lang: string }) {
 
         {total > 0 ? (
           <div className="mt-4 flex flex-wrap gap-4 text-[13px]">
-            <label className="inline-flex items-center gap-1.5">
+            <label className="tg-check-row">
               <input
                 type="radio"
                 checked={paymentMethod === 'direct'}
@@ -261,7 +283,7 @@ export function ChannelListingEditor({ lang }: { lang: string }) {
               />
               MonoPay
             </label>
-            <label className="inline-flex items-center gap-1.5">
+            <label className="tg-check-row">
               <input
                 type="radio"
                 checked={paymentMethod === 'balance'}
@@ -272,16 +294,16 @@ export function ChannelListingEditor({ lang }: { lang: string }) {
           </div>
         ) : null}
 
-        <p className="mt-4 text-[15px] font-bold text-[var(--tg-ink)]">
+        <p className="mt-4 text-[16px] font-bold tabular-nums tracking-tight text-[var(--tg-ink)]">
           {uk ? 'Разом' : 'Итого'}: €{total.toFixed(2)}
         </p>
       </section>
 
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-[var(--tg-border)] bg-white/95 px-4 py-3 backdrop-blur sm:static sm:mt-6 sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-[var(--tg-border)] bg-white/95 px-4 py-3.5 backdrop-blur-md safe-bottom sm:static sm:mt-6 sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
         <button
           type="submit"
           disabled={loading}
-          className="mx-auto flex h-12 w-full max-w-3xl items-center justify-center rounded-full bg-[var(--tg-lime)] text-[15px] font-semibold text-[var(--tg-ink)] disabled:opacity-50"
+          className="tg-btn-lime mx-auto flex h-12 w-full max-w-3xl justify-center text-[15px] disabled:opacity-50"
         >
           {loading
             ? uk

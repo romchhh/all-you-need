@@ -311,30 +311,29 @@ export function ListingEditor({
     }
   }
 
-  const fieldClass =
-    'w-full rounded-2xl border border-[var(--tg-border)] bg-white px-4 py-3 text-[14px] text-[var(--tg-ink)] outline-none transition-colors focus:border-[var(--tg-olive)]';
-
   return (
     <form onSubmit={onSubmit} className="mx-auto max-w-3xl pb-28">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+      <div className="mb-7 flex flex-wrap items-end justify-between gap-3">
         <div>
           <Link
             href={withLang('/sell', lang)}
-            className="text-[13px] font-medium text-[var(--tg-muted)] hover:text-[var(--tg-ink)]"
+            className="text-[13px] font-medium text-[var(--tg-muted)] transition-colors hover:text-[var(--tg-ink)]"
           >
             ← {uk ? 'До розміщення' : 'К размещению'}
           </Link>
-          <h1 className="mt-2 text-[28px] font-bold tracking-tight text-[var(--tg-ink)] sm:text-[32px]">
+          <h1 className="mt-2 text-[28px] font-bold tracking-tight text-[var(--tg-ink)] text-balance sm:text-[34px]">
             {isEdit ? t.editListing : t.createListing}
           </h1>
-          <p className="mt-1 text-[13px] text-[var(--tg-muted)]">{t.draftHint}</p>
+          <p className="mt-1.5 max-w-md text-[13px] leading-relaxed text-[var(--tg-muted)]">
+            {t.draftHint}
+          </p>
         </div>
         {!isEdit ? (
           <span
-            className={`rounded-full px-3 py-1.5 text-[12px] font-medium ${
+            className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold ${
               draftSavedAt
-                ? 'bg-emerald-50 text-emerald-700'
-                : 'bg-[var(--tg-surface)] text-[var(--tg-olive)]'
+                ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100'
+                : 'bg-[var(--tg-lime-soft)] text-[var(--tg-olive)]'
             }`}
           >
             {draftSavedAt
@@ -349,27 +348,26 @@ export function ListingEditor({
       </div>
 
       {error ? (
-        <p className="mb-4 rounded-2xl bg-red-50 px-4 py-3 text-[13px] text-red-600">{error}</p>
+        <p className="mb-4 rounded-2xl bg-red-50 px-4 py-3 text-[13px] leading-relaxed text-red-600">
+          {error}
+        </p>
       ) : null}
       {info ? (
-        <p className="mb-4 rounded-2xl bg-emerald-50 px-4 py-3 text-[13px] text-emerald-700">{info}</p>
+        <p className="mb-4 rounded-2xl bg-emerald-50 px-4 py-3 text-[13px] leading-relaxed text-emerald-700">
+          {info}
+        </p>
       ) : null}
 
-      <section className="rounded-[24px] border border-[var(--tg-border)] bg-white p-4 sm:p-6">
-        <div className="flex items-center justify-between gap-3">
+      <section className="tg-section-card">
+        <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-[16px] font-bold text-[var(--tg-ink)]">
-              {uk ? '1. Фото' : '1. Фото'}
-            </h2>
-            <p className="mt-0.5 text-[12px] text-[var(--tg-muted)]">
+            <h2 className="tg-section-title">{uk ? '1. Фото' : '1. Фото'}</h2>
+            <p className="tg-section-subtitle">
               {uk
-                ? 'Перше фото стане обкладинкою. Можна перетягувати.'
-                : 'Первое фото станет обложкой. Можно перетаскивать.'}
+                ? 'Перше фото — обкладинка. Перетягніть, щоб змінити порядок.'
+                : 'Первое фото — обложка. Перетащите, чтобы изменить порядок.'}
             </p>
           </div>
-          <span className="text-[12px] font-medium text-[var(--tg-muted)]">
-            {photos.length}/{LISTING_MAX_PHOTOS}
-          </span>
         </div>
         <div className="mt-4">
           <ListingPhotoGrid
@@ -379,35 +377,42 @@ export function ListingEditor({
             onMove={movePhoto}
             coverLabel={uk ? 'Обкладинка' : 'Обложка'}
             addLabel={uk ? 'Додати' : 'Добавить'}
+            emptyHint={
+              uk
+                ? 'Перетягніть фото сюди або натисніть «Додати»'
+                : 'Перетащите фото сюда или нажмите «Добавить»'
+            }
+            reorderHint={
+              uk
+                ? 'Тримайте й пересувайте, щоб змінити порядок'
+                : 'Удерживайте и перемещайте, чтобы изменить порядок'
+            }
           />
         </div>
       </section>
 
-      <section className="mt-4 rounded-[24px] border border-[var(--tg-border)] bg-white p-4 sm:p-6">
-        <h2 className="text-[16px] font-bold text-[var(--tg-ink)]">
-          {uk ? '2. Основне' : '2. Основное'}
-        </h2>
-        <div className="mt-4 space-y-4">
+      <section className="tg-section-card mt-4">
+        <h2 className="tg-section-title">{uk ? '2. Основне' : '2. Основное'}</h2>
+        <p className="tg-section-subtitle">
+          {uk ? 'Назва, опис і категорія для каталогу' : 'Название, описание и категория для каталога'}
+        </p>
+        <div className="mt-5 space-y-4">
           <label className="block">
-            <span className="mb-1.5 block text-[12px] font-semibold text-[var(--tg-olive)]">
-              {uk ? 'Назва' : 'Название'}
-            </span>
+            <span className="tg-field-label">{uk ? 'Назва' : 'Название'}</span>
             <input
               value={title}
               onChange={(e) => setTitle(e.target.value.slice(0, LISTING_TITLE_MAX))}
               placeholder={uk ? 'Наприклад: iPhone 13 128GB' : 'Например: iPhone 13 128GB'}
               required
-              className={fieldClass}
+              className="tg-field"
             />
-            <span className="mt-1 block text-right text-[11px] text-[var(--tg-muted)]">
+            <span className="tg-field-counter">
               {title.length}/{LISTING_TITLE_MAX}
             </span>
           </label>
 
           <label className="block">
-            <span className="mb-1.5 block text-[12px] font-semibold text-[var(--tg-olive)]">
-              {t.description}
-            </span>
+            <span className="tg-field-label">{t.description}</span>
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value.slice(0, LISTING_DESCRIPTION_MAX))}
@@ -418,18 +423,16 @@ export function ListingEditor({
               }
               required
               rows={5}
-              className={fieldClass}
+              className="tg-field"
             />
-            <span className="mt-1 block text-right text-[11px] text-[var(--tg-muted)]">
+            <span className="tg-field-counter">
               {description.length}/{LISTING_DESCRIPTION_MAX}
             </span>
           </label>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block">
-              <span className="mb-1.5 block text-[12px] font-semibold text-[var(--tg-olive)]">
-                {uk ? 'Категорія' : 'Категория'}
-              </span>
+              <span className="tg-field-label">{uk ? 'Категорія' : 'Категория'}</span>
               <select
                 value={
                   category === 'services_work' &&
@@ -456,7 +459,7 @@ export function ListingEditor({
                     setSubcategory('');
                   }
                 }}
-                className={fieldClass}
+                className="tg-field"
               >
                 {WEB_CATEGORIES.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -466,13 +469,11 @@ export function ListingEditor({
               </select>
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-[12px] font-semibold text-[var(--tg-olive)]">
-                {uk ? 'Місто' : 'Город'}
-              </span>
+              <span className="tg-field-label">{uk ? 'Місто' : 'Город'}</span>
               <select
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
-                className={fieldClass}
+                className="tg-field"
               >
                 {HEADER_CITIES.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -485,13 +486,11 @@ export function ListingEditor({
 
           {category === 'services_work' ? (
             <label className="mt-4 block">
-              <span className="mb-1.5 block text-[12px] font-semibold text-[var(--tg-olive)]">
-                {t.subcategory}
-              </span>
+              <span className="tg-field-label">{t.subcategory}</span>
               <select
                 value={subcategory}
                 onChange={(e) => setSubcategory(e.target.value)}
-                className={fieldClass}
+                className="tg-field"
               >
                 <option value="">{uk ? 'Послуги (загальне)' : 'Услуги (общее)'}</option>
                 <option value="vacancies">{uk ? 'Вакансії' : 'Вакансии'}</option>
@@ -504,45 +503,41 @@ export function ListingEditor({
         </div>
       </section>
 
-      <section className="mt-4 rounded-[24px] border border-[var(--tg-border)] bg-white p-4 sm:p-6">
-        <h2 className="text-[16px] font-bold text-[var(--tg-ink)]">
-          {uk ? '3. Ціна та деталі' : '3. Цена и детали'}
-        </h2>
-        <div className="mt-4 space-y-4">
-          <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-[var(--tg-surface)] px-4 py-3">
-            <label className="inline-flex items-center gap-2 text-[13px] font-medium text-[var(--tg-ink)]">
+      <section className="tg-section-card mt-4">
+        <h2 className="tg-section-title">{uk ? '3. Ціна та деталі' : '3. Цена и детали'}</h2>
+        <p className="tg-section-subtitle">
+          {uk ? 'Ціна, стан і тип продавця' : 'Цена, состояние и тип продавца'}
+        </p>
+        <div className="mt-5 space-y-4">
+          <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-[var(--tg-surface)] px-4 py-3.5">
+            <label className="tg-check-row">
               <input
                 type="checkbox"
                 checked={isFree}
                 onChange={(e) => setIsFree(e.target.checked)}
-                className="size-4 accent-[var(--tg-olive)]"
               />
               {uk ? 'Віддам безкоштовно' : 'Отдам бесплатно'}
             </label>
           </div>
 
           {!isFree ? (
-            <div className="grid gap-4 sm:grid-cols-[1fr_120px]">
+            <div className="grid gap-4 sm:grid-cols-[1fr_128px]">
               <label className="block">
-                <span className="mb-1.5 block text-[12px] font-semibold text-[var(--tg-olive)]">
-                  {uk ? 'Ціна' : 'Цена'}
-                </span>
+                <span className="tg-field-label">{uk ? 'Ціна' : 'Цена'}</span>
                 <input
                   value={price}
                   onChange={(e) => setPrice(e.target.value)}
                   placeholder="0"
                   inputMode="decimal"
-                  className={fieldClass}
+                  className="tg-field"
                 />
               </label>
               <label className="block">
-                <span className="mb-1.5 block text-[12px] font-semibold text-[var(--tg-olive)]">
-                  {uk ? 'Валюта' : 'Валюта'}
-                </span>
+                <span className="tg-field-label">{uk ? 'Валюта' : 'Валюта'}</span>
                 <select
                   value={currency}
                   onChange={(e) => setCurrency(e.target.value)}
-                  className={fieldClass}
+                  className="tg-field"
                 >
                   <option value="EUR">EUR</option>
                   <option value="USD">USD</option>
@@ -554,13 +549,11 @@ export function ListingEditor({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block">
-              <span className="mb-1.5 block text-[12px] font-semibold text-[var(--tg-olive)]">
-                {uk ? 'Стан' : 'Состояние'}
-              </span>
+              <span className="tg-field-label">{uk ? 'Стан' : 'Состояние'}</span>
               <select
                 value={condition}
                 onChange={(e) => setCondition(e.target.value)}
-                className={fieldClass}
+                className="tg-field"
               >
                 <option value="new">{uk ? 'Нове' : 'Новое'}</option>
                 <option value="like_new">{uk ? 'Як нове' : 'Как новое'}</option>
@@ -569,13 +562,11 @@ export function ListingEditor({
               </select>
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-[12px] font-semibold text-[var(--tg-olive)]">
-                {uk ? 'Тип продавця' : 'Тип продавца'}
-              </span>
+              <span className="tg-field-label">{uk ? 'Тип продавця' : 'Тип продавца'}</span>
               <select
                 value={profileType}
                 onChange={(e) => setProfileType(e.target.value)}
-                className={fieldClass}
+                className="tg-field"
               >
                 <option value="personal">{uk ? 'Особисте' : 'Личное'}</option>
                 <option value="business">{uk ? 'Бізнес' : 'Бизнес'}</option>
@@ -583,12 +574,11 @@ export function ListingEditor({
             </label>
           </div>
 
-          <label className="inline-flex items-center gap-2 text-[13px] text-[var(--tg-muted)]">
+          <label className="tg-check-row text-[var(--tg-muted)]">
             <input
               type="checkbox"
               checked={autoRenew}
               onChange={(e) => setAutoRenew(e.target.checked)}
-              className="size-4 accent-[var(--tg-olive)]"
             />
             {uk ? 'Автопродовження (+30 днів)' : 'Автопродление (+30 дней)'}
           </label>
@@ -596,14 +586,14 @@ export function ListingEditor({
       </section>
 
       {isEdit ? (
-        <section className="mt-4 rounded-[24px] border border-[var(--tg-border)] bg-white p-4 sm:p-6">
-          <h2 className="text-[16px] font-bold text-[var(--tg-ink)]">
+        <section className="tg-section-card mt-4">
+          <h2 className="tg-section-title">
             {uk ? '4. Статус оголошення' : '4. Статус объявления'}
           </h2>
-          <p className="mt-1 text-[12px] text-[var(--tg-muted)]">
+          <p className="tg-section-subtitle">
             {uk
-              ? 'Як у мініапі: активне, продано або зняте з публікації'
-              : 'Как в мини-приложении: активное, продано или снято с публикации'}
+              ? 'Активне, продано або зняте з публікації'
+              : 'Активное, продано или снято с публикации'}
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             {(
@@ -670,9 +660,9 @@ export function ListingEditor({
         </section>
       ) : null}
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--tg-border)] bg-white/95 px-[var(--tg-gutter)] py-3 backdrop-blur">
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--tg-border)] bg-white/95 px-[var(--tg-gutter)] py-3.5 backdrop-blur-md safe-bottom">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
-          <p className="hidden text-[12px] text-[var(--tg-muted)] sm:block">
+          <p className="hidden text-[12px] leading-snug text-[var(--tg-muted)] sm:block">
             {canSubmit
               ? uk
                 ? 'Готово до публікації'
@@ -684,7 +674,7 @@ export function ListingEditor({
           <button
             type="submit"
             disabled={loading || !canSubmit}
-            className="ml-auto w-full rounded-full bg-[var(--tg-lime)] px-6 py-3.5 text-[14px] font-semibold text-[var(--tg-ink)] disabled:opacity-50 sm:w-auto sm:min-w-[200px]"
+            className="tg-btn-lime ml-auto h-12 w-full justify-center px-7 text-[14px] disabled:opacity-50 sm:w-auto sm:min-w-[210px]"
           >
             <span className="text-[var(--tg-ink)]">
               {loading
@@ -700,17 +690,17 @@ export function ListingEditor({
       </div>
 
       {showPackageModal ? (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center">
-          <div className="w-full max-w-md rounded-[24px] bg-white p-5 shadow-xl">
-            <h3 className="text-[18px] font-bold text-[var(--tg-ink)]">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4 sm:items-center">
+          <div className="w-full max-w-md rounded-[28px] bg-white p-6 shadow-[0_24px_60px_rgba(30,32,29,0.22)]">
+            <h3 className="text-[20px] font-bold tracking-tight text-[var(--tg-ink)]">
               {uk ? 'Пакет оголошень' : 'Пакет объявлений'}
             </h3>
-            <p className="mt-1 text-[13px] text-[var(--tg-muted)]">
+            <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--tg-muted)]">
               {uk
                 ? 'Безкоштовне оголошення вже використано. Купіть пакет і спробуйте знову.'
                 : 'Бесплатное объявление уже использовано. Купите пакет и попробуйте снова.'}
             </p>
-            <div className="mt-4 grid gap-2">
+            <div className="mt-5 grid gap-2.5">
               {(Object.keys(PACKAGE_PRICES) as PackageType[]).map((key) => {
                 const pkg = PACKAGE_PRICES[key];
                 return (
@@ -754,19 +744,19 @@ export function ListingEditor({
                         }
                       })();
                     }}
-                    className="flex items-center justify-between rounded-2xl border border-[var(--tg-border)] px-4 py-3 text-left text-[13px] font-semibold disabled:opacity-50"
+                    className="flex items-center justify-between rounded-2xl border border-[var(--tg-border)] bg-[var(--tg-surface)]/50 px-4 py-3.5 text-left text-[13px] font-semibold transition-colors hover:border-[var(--tg-olive)]/35 hover:bg-white disabled:opacity-50"
                   >
                     <span>
                       {pkg.count} {uk ? 'оголошень' : 'объявлений'}
                     </span>
-                    <span>€{pkg.price}</span>
+                    <span className="tabular-nums text-[var(--tg-olive)]">€{pkg.price}</span>
                   </button>
                 );
               })}
             </div>
             <button
               type="button"
-              className="mt-4 w-full text-center text-[13px] text-[var(--tg-muted)] underline"
+              className="mt-5 w-full text-center text-[13px] font-medium text-[var(--tg-muted)] transition-colors hover:text-[var(--tg-ink)]"
               onClick={() => setShowPackageModal(false)}
             >
               {uk ? 'Закрити' : 'Закрыть'}

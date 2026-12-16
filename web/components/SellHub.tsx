@@ -45,13 +45,13 @@ export function SellHub({
   return (
     <div className="mx-auto max-w-3xl">
       <div className="overflow-hidden rounded-[28px] bg-[var(--tg-header)] px-5 py-7 text-white sm:px-8 sm:py-9">
-        <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[var(--tg-lime)]">
+        <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[var(--tg-lime)]">
           TradeGround
         </p>
-        <h1 className="mt-2 max-w-lg text-[28px] font-bold leading-tight tracking-tight sm:text-[36px]">
+        <h1 className="mt-2.5 max-w-lg text-[28px] font-bold leading-[1.12] tracking-tight text-balance sm:text-[36px]">
           {uk ? 'Розмістіть оголошення за кілька хвилин' : 'Разместите объявление за несколько минут'}
         </h1>
-        <p className="mt-3 max-w-md text-[14px] leading-relaxed text-white/75 sm:text-[15px]">
+        <p className="mt-3.5 max-w-md text-[14px] leading-relaxed text-white/72 sm:text-[15px]">
           {t.draftHint}
         </p>
       </div>
@@ -63,37 +63,43 @@ export function SellHub({
               ? `${withLang('/sell/new', lang)}?profileType=${profileType}`
               : withLang('/sell/new', lang)
           }
-          className="rounded-[24px] border border-[var(--tg-border)] bg-white p-5 transition-colors hover:border-[var(--tg-olive)]/40"
+          className="group rounded-[24px] border border-[var(--tg-border)] bg-white p-5 shadow-[0_1px_0_rgba(30,32,29,0.03)] transition-all hover:border-[var(--tg-olive)]/35 hover:shadow-[0_10px_28px_rgba(30,32,29,0.06)]"
         >
-          <Plus size={20} className="text-[var(--tg-olive)]" />
-          <h2 className="mt-3 text-[17px] font-bold text-[var(--tg-ink)]">
+          <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--tg-lime-soft)] text-[var(--tg-olive)] transition group-hover:bg-[var(--tg-lime)]">
+            <Plus size={18} />
+          </span>
+          <h2 className="mt-3.5 text-[17px] font-bold tracking-tight text-[var(--tg-ink)]">
             {uk ? 'Товари в каталог' : 'Товары в каталог'}
           </h2>
-          <p className="mt-1.5 text-[13px] leading-snug text-[var(--tg-muted)]">
+          <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--tg-muted)]">
             {uk
               ? 'Маркетплейс: пакети оголошень, TOP/VIP реклама, автопродовження.'
               : 'Маркетплейс: пакеты объявлений, TOP/VIP реклама, автопродление.'}
           </p>
           <span className="mt-4 inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--tg-olive)]">
-            {uk ? 'Створити' : 'Создать'} <ArrowRight size={14} />
+            {uk ? 'Створити' : 'Создать'}{' '}
+            <ArrowRight size={14} className="transition-transform group-hover:translate-x-0.5" />
           </span>
         </Link>
 
         <Link
           href={withLang('/sell/channel', lang)}
-          className="rounded-[24px] border border-[var(--tg-border)] bg-white p-5 transition-colors hover:border-[var(--tg-olive)]/40"
+          className="group rounded-[24px] border border-[var(--tg-border)] bg-white p-5 shadow-[0_1px_0_rgba(30,32,29,0.03)] transition-all hover:border-[var(--tg-olive)]/35 hover:shadow-[0_10px_28px_rgba(30,32,29,0.06)]"
         >
-          <Megaphone size={20} className="text-[var(--tg-olive)]" />
-          <h2 className="mt-3 text-[17px] font-bold text-[var(--tg-ink)]">
+          <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--tg-lime-soft)] text-[var(--tg-olive)] transition group-hover:bg-[var(--tg-lime)]">
+            <Megaphone size={18} />
+          </span>
+          <h2 className="mt-3.5 text-[17px] font-bold tracking-tight text-[var(--tg-ink)]">
             {uk ? 'Послуги в канал' : 'Услуги в канал'}
           </h2>
-          <p className="mt-1.5 text-[13px] leading-snug text-[var(--tg-muted)]">
+          <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--tg-muted)]">
             {uk
               ? 'Публікація в Telegram-канал з тарифами як у боті (виділення, закріп, сторіс).'
               : 'Публикация в Telegram-канал с тарифами как в боте (выделение, закреп, сторис).'}
           </p>
           <span className="mt-4 inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--tg-olive)]">
-            {uk ? 'Опублікувати' : 'Опубликовать'} <ArrowRight size={14} />
+            {uk ? 'Опублікувати' : 'Опубликовать'}{' '}
+            <ArrowRight size={14} className="transition-transform group-hover:translate-x-0.5" />
           </span>
         </Link>
       </div>
@@ -102,11 +108,13 @@ export function SellHub({
         {steps.map((step) => (
           <div
             key={step.title}
-            className="rounded-2xl border border-[var(--tg-border)] bg-[var(--tg-surface)] px-4 py-4"
+            className="rounded-2xl border border-[var(--tg-border)] bg-[var(--tg-surface)]/80 px-4 py-4"
           >
             <step.icon size={18} className="text-[var(--tg-olive)]" aria-hidden />
-            <p className="mt-2 text-[14px] font-semibold text-[var(--tg-ink)]">{step.title}</p>
-            <p className="mt-1 text-[12px] leading-snug text-[var(--tg-muted)]">{step.text}</p>
+            <p className="mt-2.5 text-[14px] font-semibold tracking-tight text-[var(--tg-ink)]">
+              {step.title}
+            </p>
+            <p className="mt-1 text-[12px] leading-relaxed text-[var(--tg-muted)]">{step.text}</p>
           </div>
         ))}
       </div>

@@ -231,7 +231,7 @@ export function LoginForm({
             onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
             inputMode="numeric"
             placeholder="000000"
-            className="w-full rounded-2xl border border-[var(--tg-border)] px-4 py-3 text-center text-[20px] tracking-[0.35em] outline-none focus:border-[var(--tg-lime)]"
+            className="tg-field text-center text-[20px] tracking-[0.35em]"
             required
           />
           <button
@@ -257,7 +257,7 @@ export function LoginForm({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={t.authName}
-              className="w-full rounded-2xl border border-[var(--tg-border)] px-4 py-3 text-[14px] outline-none focus:border-[var(--tg-lime)]"
+              className="tg-field"
             />
           ) : null}
           <input
@@ -267,7 +267,7 @@ export function LoginForm({
             placeholder="Email"
             autoComplete="email"
             required
-            className="w-full rounded-2xl border border-[var(--tg-border)] px-4 py-3 text-[14px] outline-none focus:border-[var(--tg-lime)]"
+            className="tg-field"
           />
 
           <div className="relative">
@@ -279,7 +279,7 @@ export function LoginForm({
               autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
               required
               minLength={mode === 'register' ? 8 : 6}
-              className="w-full rounded-2xl border border-[var(--tg-border)] px-4 py-3 pr-12 text-[14px] outline-none focus:border-[var(--tg-lime)]"
+              className="tg-field pr-12"
             />
             <button
               type="button"

@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
+import { ImagePlus, X } from 'lucide-react';
 import { WEB_CATEGORIES } from '@/lib/categories';
 import type { WebLocale } from '@/locales/ru';
 import { withLang } from '@/lib/locale-path';
@@ -138,10 +139,15 @@ export function BusinessEditor({
     fd.append('website', website);
     fd.append('serviceArea', serviceArea);
     fd.append('workingHours', serializeWorkingHoursSettings(hours));
-    fd.append('portfolioKeep', JSON.stringify(portfolioKeep.map((p) => ({
-      url: p.url.replace(/^\/api\/images/, ''),
-      description: p.description,
-    }))));
+    fd.append(
+      'portfolioKeep',
+      JSON.stringify(
+        portfolioKeep.map((p) => ({
+          url: p.url.replace(/^\/api\/images/, ''),
+          description: p.description,
+        })),
+      ),
+    );
     fd.append('listingDisplayMode', listingMode);
     fd.append('listingIds', JSON.stringify(selectedListingIds));
     if (logoFile) fd.append('logo', logoFile);
@@ -220,144 +226,221 @@ export function BusinessEditor({
   }
 
   return (
-    <form onSubmit={onSubmit} className="mx-auto max-w-2xl space-y-4">
-      <h1 className="text-[28px] font-bold tracking-tight text-[var(--tg-ink)]">{t.businessCabinet}</h1>
-      <p className="text-[13px] text-[var(--tg-muted)]">{t.businessCtaSubtitle}</p>
+    <form onSubmit={onSubmit} className="mx-auto max-w-2xl space-y-4 pb-10">
+      <div className="mb-2">
+        <h1 className="text-[28px] font-bold tracking-tight text-[var(--tg-ink)] text-balance sm:text-[34px]">
+          {t.businessCabinet}
+        </h1>
+        <p className="mt-1.5 max-w-lg text-[13px] leading-relaxed text-[var(--tg-muted)]">
+          {t.businessCtaSubtitle}
+        </p>
+      </div>
+
       <p
-        className={`rounded-xl px-3 py-2 text-[13px] ${
-          isActive ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'
+        className={`rounded-2xl px-4 py-3 text-[13px] font-medium leading-relaxed ${
+          isActive
+            ? 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-100'
+            : 'bg-amber-50 text-amber-950 ring-1 ring-amber-100'
         }`}
       >
         {statusLabel}
       </p>
-      {error ? <p className="rounded-xl bg-red-50 px-3 py-2 text-[13px] text-red-600">{error}</p> : null}
-      {info ? <p className="rounded-xl bg-[#f3f8eb] px-3 py-2 text-[13px] text-[#3F5331]">{info}</p> : null}
+      {error ? (
+        <p className="rounded-2xl bg-red-50 px-4 py-3 text-[13px] leading-relaxed text-red-600">
+          {error}
+        </p>
+      ) : null}
+      {info ? (
+        <p className="rounded-2xl bg-[var(--tg-lime-soft)] px-4 py-3 text-[13px] leading-relaxed text-[var(--tg-olive)]">
+          {info}
+        </p>
+      ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block space-y-2 rounded-2xl border border-dashed border-[var(--tg-border)] p-3">
-          <span className="text-[12px] font-semibold text-[var(--tg-ink)]">
-            {uk ? 'Логотип *' : 'Логотип *'}
-          </span>
-          {logoPreview ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={logoPreview} alt="" className="h-20 w-20 rounded-2xl object-cover" />
-          ) : (
-            <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-[#f3f4f2] text-[11px] text-[var(--tg-muted)]">
-              {uk ? 'Немає' : 'Нет'}
-            </div>
-          )}
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            onChange={(e) => onPickLogo(e.target.files?.[0] || null)}
-            className="block w-full text-[12px]"
-          />
-        </label>
-        <label className="block space-y-2 rounded-2xl border border-dashed border-[var(--tg-border)] p-3">
-          <span className="text-[12px] font-semibold text-[var(--tg-ink)]">
-            {uk ? 'Обкладинка' : 'Обложка'}
-          </span>
-          {coverPreview ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={coverPreview} alt="" className="h-20 w-full rounded-2xl object-cover" />
-          ) : (
-            <div className="flex h-20 items-center justify-center rounded-2xl bg-[#f3f4f2] text-[11px] text-[var(--tg-muted)]">
-              {uk ? 'Опційно' : 'Опционально'}
-            </div>
-          )}
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            onChange={(e) => onPickCover(e.target.files?.[0] || null)}
-            className="block w-full text-[12px]"
-          />
-        </label>
-      </div>
+      <section className="tg-section-card">
+        <h2 className="tg-section-title">{uk ? 'Медіа' : 'Медиа'}</h2>
+        <p className="tg-section-subtitle">
+          {uk ? 'Логотип обовʼязковий для публікації' : 'Логотип обязателен для публикации'}
+        </p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <label className="tg-media-drop cursor-pointer">
+            <span className="tg-field-label mb-0">{uk ? 'Логотип *' : 'Логотип *'}</span>
+            {logoPreview ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={logoPreview}
+                alt=""
+                className="h-24 w-24 rounded-2xl object-cover ring-1 ring-[var(--tg-border)]"
+              />
+            ) : (
+              <div className="flex h-24 w-24 flex-col items-center justify-center gap-1 rounded-2xl bg-[var(--tg-surface)] text-[var(--tg-muted)]">
+                <ImagePlus size={20} />
+                <span className="text-[10px] font-medium">{uk ? 'Обрати' : 'Выбрать'}</span>
+              </div>
+            )}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(e) => onPickLogo(e.target.files?.[0] || null)}
+            />
+          </label>
+          <label className="tg-media-drop cursor-pointer">
+            <span className="tg-field-label mb-0">{uk ? 'Обкладинка' : 'Обложка'}</span>
+            {coverPreview ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={coverPreview}
+                alt=""
+                className="h-24 w-full rounded-2xl object-cover ring-1 ring-[var(--tg-border)]"
+              />
+            ) : (
+              <div className="flex h-24 w-full flex-col items-center justify-center gap-1 rounded-2xl bg-[var(--tg-surface)] text-[var(--tg-muted)]">
+                <ImagePlus size={20} />
+                <span className="text-[10px] font-medium">{uk ? 'Опційно' : 'Опционально'}</span>
+              </div>
+            )}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(e) => onPickCover(e.target.files?.[0] || null)}
+            />
+          </label>
+        </div>
+      </section>
 
-      <input
-        value={businessName}
-        onChange={(e) => setBusinessName(e.target.value)}
-        placeholder={uk ? 'Назва бізнесу' : 'Название бизнеса'}
-        required
-        maxLength={80}
-        className="w-full rounded-2xl border border-[var(--tg-border)] px-4 py-3 text-[14px] outline-none focus:border-[var(--tg-lime)]"
-      />
-      <select
-        value={category}
-        onChange={(e) => setCategory(e.target.value)}
-        className="w-full rounded-2xl border border-[var(--tg-border)] px-4 py-3 text-[14px]"
-      >
-        {WEB_CATEGORIES.map((c) => (
-          <option key={c.id} value={c.dbIds[0]}>
-            {t.categories[c.localeKey]}
-          </option>
-        ))}
-      </select>
-      <textarea
-        value={description}
-        onChange={(e) => setDescription(e.target.value)}
-        placeholder={t.description}
-        required
-        rows={5}
-        className="w-full rounded-2xl border border-[var(--tg-border)] px-4 py-3 text-[14px] outline-none focus:border-[var(--tg-lime)]"
-      />
-      <div className="grid gap-3 sm:grid-cols-2">
-        <input
-          value={city}
-          onChange={(e) => setCity(e.target.value)}
-          placeholder={uk ? 'Місто' : 'Город'}
-          required
-          className="rounded-2xl border border-[var(--tg-border)] px-4 py-3 text-[14px]"
-        />
-        <input
-          value={address}
-          onChange={(e) => setAddress(e.target.value)}
-          placeholder={uk ? 'Адреса' : 'Адрес'}
-          className="rounded-2xl border border-[var(--tg-border)] px-4 py-3 text-[14px]"
-        />
-      </div>
-      <select
-        value={serviceArea}
-        onChange={(e) => setServiceArea(e.target.value)}
-        className="w-full rounded-2xl border border-[var(--tg-border)] px-4 py-3 text-[14px]"
-      >
-        <option value="city_only">{uk ? 'Лише місто' : 'Только город'}</option>
-        <option value="city_radius">{uk ? 'Місто + околиці' : 'Город + окрестности'}</option>
-        <option value="all_germany">{uk ? 'Вся Німеччина' : 'Вся Германия'}</option>
-      </select>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <input
-          value={telegram}
-          onChange={(e) => setTelegram(e.target.value)}
-          placeholder="Telegram"
-          className="rounded-2xl border border-[var(--tg-border)] px-4 py-3 text-[14px]"
-        />
-        <input
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          placeholder={uk ? 'Телефон' : 'Телефон'}
-          className="rounded-2xl border border-[var(--tg-border)] px-4 py-3 text-[14px]"
-        />
-        <input
-          value={instagram}
-          onChange={(e) => setInstagram(e.target.value)}
-          placeholder="Instagram"
-          className="rounded-2xl border border-[var(--tg-border)] px-4 py-3 text-[14px]"
-        />
-        <input
-          value={website}
-          onChange={(e) => setWebsite(e.target.value)}
-          placeholder={uk ? 'Сайт' : 'Сайт'}
-          className="rounded-2xl border border-[var(--tg-border)] px-4 py-3 text-[14px]"
-        />
-      </div>
-
-      <div className="space-y-2 rounded-[22px] border border-[var(--tg-border)] bg-[#fafbf8] p-4">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-[14px] font-semibold text-[var(--tg-ink)]">
-            {uk ? 'Години роботи' : 'Часы работы'}
+      <section className="tg-section-card space-y-4">
+        <div>
+          <h2 className="tg-section-title">{uk ? 'Про бізнес' : 'О бизнесе'}</h2>
+          <p className="tg-section-subtitle">
+            {uk ? 'Назва, категорія та опис профілю' : 'Название, категория и описание профиля'}
           </p>
-          <label className="flex items-center gap-2 text-[12px] text-[var(--tg-muted)]">
+        </div>
+        <label className="block">
+          <span className="tg-field-label">{uk ? 'Назва бізнесу' : 'Название бизнеса'}</span>
+          <input
+            value={businessName}
+            onChange={(e) => setBusinessName(e.target.value)}
+            placeholder={uk ? 'Назва бізнесу' : 'Название бизнеса'}
+            required
+            maxLength={80}
+            className="tg-field"
+          />
+        </label>
+        <label className="block">
+          <span className="tg-field-label">{uk ? 'Категорія' : 'Категория'}</span>
+          <select
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            className="tg-field"
+          >
+            {WEB_CATEGORIES.map((c) => (
+              <option key={c.id} value={c.dbIds[0]}>
+                {t.categories[c.localeKey]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className="tg-field-label">{t.description}</span>
+          <textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder={t.description}
+            required
+            rows={5}
+            className="tg-field"
+          />
+        </label>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block">
+            <span className="tg-field-label">{uk ? 'Місто' : 'Город'}</span>
+            <input
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              placeholder={uk ? 'Місто' : 'Город'}
+              required
+              className="tg-field"
+            />
+          </label>
+          <label className="block">
+            <span className="tg-field-label">{uk ? 'Адреса' : 'Адрес'}</span>
+            <input
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder={uk ? 'Адреса' : 'Адрес'}
+              className="tg-field"
+            />
+          </label>
+        </div>
+        <label className="block">
+          <span className="tg-field-label">{uk ? 'Зона обслуговування' : 'Зона обслуживания'}</span>
+          <select
+            value={serviceArea}
+            onChange={(e) => setServiceArea(e.target.value)}
+            className="tg-field"
+          >
+            <option value="city_only">{uk ? 'Лише місто' : 'Только город'}</option>
+            <option value="city_radius">{uk ? 'Місто + околиці' : 'Город + окрестности'}</option>
+            <option value="all_germany">{uk ? 'Вся Німеччина' : 'Вся Германия'}</option>
+          </select>
+        </label>
+      </section>
+
+      <section className="tg-section-card space-y-4">
+        <div>
+          <h2 className="tg-section-title">{uk ? 'Контакти' : 'Контакты'}</h2>
+          <p className="tg-section-subtitle">
+            {uk ? 'Як клієнти можуть з вами звʼязатися' : 'Как клиенты могут с вами связаться'}
+          </p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block">
+            <span className="tg-field-label">Telegram</span>
+            <input
+              value={telegram}
+              onChange={(e) => setTelegram(e.target.value)}
+              placeholder="@username"
+              className="tg-field"
+            />
+          </label>
+          <label className="block">
+            <span className="tg-field-label">{uk ? 'Телефон' : 'Телефон'}</span>
+            <input
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="+49…"
+              className="tg-field"
+            />
+          </label>
+          <label className="block">
+            <span className="tg-field-label">Instagram</span>
+            <input
+              value={instagram}
+              onChange={(e) => setInstagram(e.target.value)}
+              placeholder="@handle"
+              className="tg-field"
+            />
+          </label>
+          <label className="block">
+            <span className="tg-field-label">{uk ? 'Сайт' : 'Сайт'}</span>
+            <input
+              value={website}
+              onChange={(e) => setWebsite(e.target.value)}
+              placeholder="https://"
+              className="tg-field"
+            />
+          </label>
+        </div>
+      </section>
+
+      <section className="tg-section-card space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="tg-section-title">{uk ? 'Години роботи' : 'Часы работы'}</h2>
+            <p className="tg-section-subtitle">
+              {uk ? 'Показувати на публічній сторінці' : 'Показывать на публичной странице'}
+            </p>
+          </div>
+          <label className="tg-check-row shrink-0 text-[12px] text-[var(--tg-muted)]">
             <input
               type="checkbox"
               checked={hours.show}
@@ -370,9 +453,12 @@ export function BusinessEditor({
           ? WEEKDAY_KEYS.map((key) => {
               const day = hours.days[key];
               return (
-                <div key={key} className="flex flex-wrap items-center gap-2 text-[13px]">
-                  <span className="w-8 font-medium">{dayLabels[key]}</span>
-                  <label className="flex items-center gap-1 text-[12px]">
+                <div
+                  key={key}
+                  className="flex flex-wrap items-center gap-2 rounded-xl bg-[var(--tg-surface)]/70 px-3 py-2 text-[13px]"
+                >
+                  <span className="w-8 font-semibold text-[var(--tg-ink)]">{dayLabels[key]}</span>
+                  <label className="tg-check-row text-[12px] text-[var(--tg-muted)]">
                     <input
                       type="checkbox"
                       checked={day.open}
@@ -395,9 +481,9 @@ export function BusinessEditor({
                         days: { ...h.days, [key]: { ...day, from: e.target.value } },
                       }))
                     }
-                    className="rounded-lg border border-[var(--tg-border)] px-2 py-1 text-[12px]"
+                    className="tg-field !w-auto !rounded-xl !px-2.5 !py-1.5 !text-[12px]"
                   />
-                  <span>—</span>
+                  <span className="text-[var(--tg-muted)]">—</span>
                   <input
                     type="time"
                     value={day.to}
@@ -408,7 +494,7 @@ export function BusinessEditor({
                         days: { ...h.days, [key]: { ...day, to: e.target.value } },
                       }))
                     }
-                    className="rounded-lg border border-[var(--tg-border)] px-2 py-1 text-[12px]"
+                    className="tg-field !w-auto !rounded-xl !px-2.5 !py-1.5 !text-[12px]"
                   />
                 </div>
               );
@@ -416,59 +502,87 @@ export function BusinessEditor({
           : null}
         <button
           type="button"
-          className="text-[11px] text-[var(--tg-muted)] underline"
+          className="text-[12px] font-medium text-[var(--tg-muted)] transition-colors hover:text-[var(--tg-ink)]"
           onClick={() => setHours(DEFAULT_WORKING_HOURS_EXPORT)}
         >
           {uk ? 'Скинути за замовчуванням' : 'Сбросить по умолчанию'}
         </button>
-      </div>
+      </section>
 
-      <div className="space-y-2 rounded-[22px] border border-[var(--tg-border)] p-4">
-        <p className="text-[14px] font-semibold text-[var(--tg-ink)]">
-          {uk ? 'Портфоліо' : 'Портфолио'}
-        </p>
-        <div className="flex flex-wrap gap-2">
+      <section className="tg-section-card space-y-3">
+        <div>
+          <h2 className="tg-section-title">{uk ? 'Портфоліо' : 'Портфолио'}</h2>
+          <p className="tg-section-subtitle">
+            {uk ? 'До 12 робіт для вітрини' : 'До 12 работ для витрины'}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2.5">
           {portfolioKeep.map((item, idx) => (
-            <div key={`${item.url}-${idx}`} className="relative">
+            <div key={`${item.url}-${idx}`} className="group relative">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={item.url} alt="" className="h-16 w-16 rounded-xl object-cover" />
+              <img
+                src={item.url}
+                alt=""
+                className="h-[72px] w-[72px] rounded-2xl object-cover ring-1 ring-[var(--tg-border)]"
+              />
               <button
                 type="button"
-                className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-[10px] text-white"
+                className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-[var(--tg-header)] text-white shadow-sm"
                 onClick={() => setPortfolioKeep((prev) => prev.filter((_, i) => i !== idx))}
+                aria-label="Remove"
               >
-                ×
+                <X size={12} />
               </button>
             </div>
           ))}
+          {portfolioFiles.map((file, idx) => (
+            <div
+              key={`new-${file.name}-${idx}`}
+              className="flex h-[72px] w-[72px] items-center justify-center rounded-2xl bg-[var(--tg-lime-soft)] px-1 text-center text-[10px] font-medium text-[var(--tg-olive)] ring-1 ring-[var(--tg-border)]"
+            >
+              +{file.name.slice(0, 8)}
+            </div>
+          ))}
         </div>
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          multiple
-          onChange={(e) => setPortfolioFiles(Array.from(e.target.files || []).slice(0, 12))}
-          className="block w-full text-[12px]"
-        />
-      </div>
+        <label className="tg-media-drop cursor-pointer">
+          <span className="text-[12px] font-semibold text-[var(--tg-ink)]">
+            {uk ? 'Додати фото' : 'Добавить фото'}
+          </span>
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            onChange={(e) => setPortfolioFiles(Array.from(e.target.files || []).slice(0, 12))}
+          />
+        </label>
+      </section>
 
       {listings.length > 0 ? (
-        <div className="space-y-2 rounded-[22px] border border-[var(--tg-border)] p-4">
-          <p className="text-[14px] font-semibold text-[var(--tg-ink)]">
-            {uk ? 'Вітрина оголошень' : 'Витрина объявлений'}
-          </p>
-          <select
-            value={listingMode}
-            onChange={(e) => setListingMode(e.target.value as 'all' | 'manual')}
-            className="w-full rounded-2xl border border-[var(--tg-border)] px-4 py-2.5 text-[13px]"
-          >
-            <option value="all">{uk ? 'Усі оголошення' : 'Все объявления'}</option>
-            <option value="manual">{uk ? 'Обрані вручну' : 'Выбранные вручную'}</option>
-          </select>
+        <section className="tg-section-card space-y-3">
+          <div>
+            <h2 className="tg-section-title">{uk ? 'Вітрина оголошень' : 'Витрина объявлений'}</h2>
+            <p className="tg-section-subtitle">
+              {uk
+                ? 'Що показувати на публічній сторінці бізнесу'
+                : 'Что показывать на публичной странице бизнеса'}
+            </p>
+          </div>
+          <label className="block">
+            <span className="tg-field-label">{uk ? 'Режим' : 'Режим'}</span>
+            <select
+              value={listingMode}
+              onChange={(e) => setListingMode(e.target.value as 'all' | 'manual')}
+              className="tg-field"
+            >
+              <option value="all">{uk ? 'Усі оголошення' : 'Все объявления'}</option>
+              <option value="manual">{uk ? 'Обрані вручну' : 'Выбранные вручную'}</option>
+            </select>
+          </label>
           {listingMode === 'manual' ? (
-            <ul className="max-h-48 space-y-1 overflow-y-auto text-[13px]">
+            <ul className="max-h-52 space-y-1.5 overflow-y-auto rounded-2xl bg-[var(--tg-surface)]/60 p-3">
               {listings.map((l) => (
                 <li key={l.id}>
-                  <label className="flex items-center gap-2">
+                  <label className="tg-check-row w-full rounded-xl px-2 py-1.5 hover:bg-white">
                     <input
                       type="checkbox"
                       checked={selectedListingIds.includes(l.id)}
@@ -480,19 +594,19 @@ export function BusinessEditor({
                         );
                       }}
                     />
-                    <span className="truncate">{l.title}</span>
+                    <span className="truncate text-[13px]">{l.title}</span>
                   </label>
                 </li>
               ))}
             </ul>
           ) : null}
-        </div>
+        </section>
       ) : null}
 
       <button
         type="submit"
         disabled={loading || paying}
-        className="w-full rounded-full border border-[var(--tg-border)] bg-white px-5 py-3.5 text-[14px] font-semibold text-[var(--tg-ink)] disabled:opacity-60"
+        className="w-full rounded-full border border-[var(--tg-border)] bg-white px-5 py-3.5 text-[14px] font-semibold text-[var(--tg-ink)] transition-colors hover:bg-[var(--tg-surface)] disabled:opacity-60"
       >
         {loading
           ? uk
@@ -504,21 +618,23 @@ export function BusinessEditor({
       </button>
 
       {!isActive ? (
-        <div className="space-y-3 rounded-[22px] border border-[var(--tg-border)] bg-[#fafbf8] p-4">
-          <p className="text-[14px] font-semibold text-[var(--tg-ink)]">
-            {uk ? 'Опублікувати профіль' : 'Опубликовать профиль'}
-          </p>
-          <p className="text-[12px] text-[var(--tg-muted)]">
-            {uk
-              ? 'Без оплати профіль лишається чернеткою. Business Pro — 9.90 € / місяць.'
-              : 'Без оплаты профиль остаётся черновиком. Business Pro — 9.90 € / месяц.'}
-          </p>
-          <div className="flex flex-col gap-2 sm:flex-row">
+        <section className="tg-section-card space-y-3 bg-[linear-gradient(180deg,#fafbf8_0%,#fff_100%)]">
+          <div>
+            <h2 className="tg-section-title">
+              {uk ? 'Опублікувати профіль' : 'Опубликовать профиль'}
+            </h2>
+            <p className="tg-section-subtitle">
+              {uk
+                ? 'Без оплати профіль лишається чернеткою. Business Pro — 9.90 € / місяць.'
+                : 'Без оплаты профиль остаётся черновиком. Business Pro — 9.90 € / месяц.'}
+            </p>
+          </div>
+          <div className="flex flex-col gap-2.5 sm:flex-row">
             <button
               type="button"
               disabled={loading || paying}
               onClick={() => void onSubscribe('business', 'direct')}
-              className="flex-1 rounded-full border border-[var(--tg-border)] px-4 py-3 text-[13px] font-semibold disabled:opacity-60"
+              className="flex-1 rounded-full border border-[var(--tg-border)] px-4 py-3.5 text-[13px] font-semibold transition-colors hover:bg-[var(--tg-surface)] disabled:opacity-60"
             >
               {uk ? 'Безкоштовний план' : 'Бесплатный план'}
             </button>
@@ -526,29 +642,34 @@ export function BusinessEditor({
               type="button"
               disabled={loading || paying}
               onClick={() => void onSubscribe('business_pro', 'direct')}
-              className="flex-1 rounded-full bg-[var(--tg-lime)] px-4 py-3 text-[13px] font-semibold text-[var(--tg-ink)] disabled:opacity-60"
+              className="tg-btn-lime flex-1 h-auto justify-center px-4 py-3.5 text-[13px] disabled:opacity-60"
             >
-              {paying
-                ? uk
-                  ? 'Оплата…'
-                  : 'Оплата…'
-                : uk
-                  ? `Business Pro · ${proPrice.toFixed(2)} €`
-                  : `Business Pro · ${proPrice.toFixed(2)} €`}
+              <span className="text-[var(--tg-ink)]">
+                {paying
+                  ? uk
+                    ? 'Оплата…'
+                    : 'Оплата…'
+                  : uk
+                    ? `Business Pro · ${proPrice.toFixed(2)} €`
+                    : `Business Pro · ${proPrice.toFixed(2)} €`}
+              </span>
             </button>
           </div>
           <button
             type="button"
             disabled={loading || paying}
             onClick={() => void onSubscribe('business_pro', 'balance')}
-            className="w-full text-center text-[12px] font-medium text-[var(--tg-muted)] underline disabled:opacity-60"
+            className="w-full text-center text-[12px] font-medium text-[var(--tg-muted)] transition-colors hover:text-[var(--tg-ink)] disabled:opacity-60"
           >
             {uk ? 'Сплатити Pro з балансу' : 'Оплатить Pro с баланса'}
           </button>
-        </div>
+        </section>
       ) : (
         <p className="text-center text-[13px] text-[var(--tg-muted)]">
-          <a href={withLang('/profile', lang)} className="underline">
+          <a
+            href={withLang('/profile', lang)}
+            className="font-medium text-[var(--tg-olive)] underline-offset-2 hover:underline"
+          >
             {uk ? 'До профілю' : 'К профилю'}
           </a>
         </p>

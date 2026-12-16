@@ -283,3 +283,159 @@ a {
     animation: none !important;
   }
 }
+
+/* Shared form / editor surfaces */
+.tg-field {
+  width: 100%;
+  border-radius: 1rem;
+  border: 1px solid var(--tg-border);
+  background: var(--tg-white);
+  padding: 0.8125rem 1rem;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  color: var(--tg-ink);
+  outline: none;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.tg-field::placeholder {
+  color: #a8a8a8;
+}
+
+.tg-field:hover:not(:disabled):not(:focus) {
+  border-color: #d0d0d0;
+}
+
+.tg-field:focus {
+  border-color: var(--tg-olive);
+  box-shadow: 0 0 0 3px rgba(49, 59, 42, 0.12);
+}
+
+.tg-field:disabled {
+  background: var(--tg-surface);
+  color: var(--tg-muted);
+  cursor: not-allowed;
+}
+
+select.tg-field {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23808080' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.9rem center;
+  background-size: 1rem;
+  padding-right: 2.5rem;
+}
+
+textarea.tg-field {
+  min-height: 7.5rem;
+  resize: vertical;
+}
+
+.tg-field-label {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--tg-olive);
+}
+
+.tg-field-hint {
+  margin-top: 0.35rem;
+  font-size: 0.6875rem;
+  line-height: 1.35;
+  color: var(--tg-muted);
+}
+
+.tg-field-counter {
+  margin-top: 0.35rem;
+  display: block;
+  text-align: right;
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--tg-muted);
+}
+
+.tg-section-card {
+  border-radius: 1.5rem;
+  border: 1px solid var(--tg-border);
+  background: var(--tg-white);
+  padding: 1.15rem 1.15rem 1.25rem;
+  box-shadow: 0 1px 0 rgba(30, 32, 29, 0.03);
+}
+
+@media (min-width: 640px) {
+  .tg-section-card {
+    padding: 1.4rem 1.5rem 1.5rem;
+  }
+}
+
+.tg-section-title {
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--tg-ink);
+}
+
+.tg-section-subtitle {
+  margin-top: 0.2rem;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--tg-muted);
+}
+
+.tg-check-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--tg-ink);
+  cursor: pointer;
+}
+
+.tg-check-row input[type='checkbox'] {
+  width: 1.05rem;
+  height: 1.05rem;
+  accent-color: var(--tg-olive);
+  border-radius: 0.25rem;
+}
+
+.tg-media-drop {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  border-radius: 1.25rem;
+  border: 1.5px dashed var(--tg-border);
+  background: linear-gradient(180deg, #fafbf8 0%, var(--tg-white) 100%);
+  padding: 1rem;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.tg-media-drop:hover,
+.tg-media-drop:focus-within {
+  border-color: rgba(49, 59, 42, 0.35);
+  background: var(--tg-lime-soft);
+}
+
+.tg-media-drop input[type='file'] {
+  font-size: 0.75rem;
+  color: var(--tg-muted);
+}
+
+.tg-media-drop input[type='file']::file-selector-button {
+  margin-right: 0.75rem;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--tg-header);
+  color: white;
+  padding: 0.4rem 0.85rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}

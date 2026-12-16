@@ -167,7 +167,7 @@ export function BusinessReviewsSection({
                 rows={3}
                 maxLength={2000}
                 placeholder={uk ? 'Коментар (необовʼязково)' : 'Комментарий (необязательно)'}
-                className="w-full rounded-2xl border border-[var(--tg-border)] px-4 py-3 text-[14px] outline-none focus:border-[var(--tg-lime)]"
+                className="tg-field"
               />
               {error ? <p className="text-[13px] text-red-600">{error}</p> : null}
               {info ? <p className="text-[13px] text-[#3F5331]">{info}</p> : null}
