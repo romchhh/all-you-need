@@ -1,7 +1,7 @@
 /**
- * Повертає коректний URL для зображення (аватар, лістінг тощо).
- * Avatars/business: serve from static /avatars|/business (avoids nested /api/images
- * rewrite + year-long immutable cache on wrong path). Listings still go via /api/images.
+ * Повертає коректний URL для зображення (аватар, бізнес-лого, лістінг тощо).
+ * Усі відносні шляхи — через /api/images/, щоб файли з public/ (avatars, business,
+ * listings) стабільно віддавались і в Mini App, і локально.
  */
 export function getResolvedImageUrl(
   path: string | null | undefined,
@@ -18,23 +18,17 @@ export function getResolvedImageUrl(
   const cleanPath = (pathname || '').trim();
   if (!cleanPath) return '';
 
-  const pathWithoutSlash = cleanPath.startsWith('/') ? cleanPath.slice(1) : cleanPath;
-  let url: string;
-  if (
-    pathWithoutSlash.startsWith('avatars/') ||
-    pathWithoutSlash.startsWith('business/')
-  ) {
-    url = `/${pathWithoutSlash}`;
-  } else if (
-    pathWithoutSlash.startsWith('listings/') ||
-    pathWithoutSlash.startsWith('images/')
-  ) {
-    url = `/api/images/${pathWithoutSlash}`;
-  } else if (/^avatar[_-]/.test(pathWithoutSlash)) {
-    url = `/avatars/${pathWithoutSlash}`;
-  } else {
-    url = `/api/images/${pathWithoutSlash}`;
+  let pathWithoutSlash = cleanPath.startsWith('/') ? cleanPath.slice(1) : cleanPath;
+  // Already an /api/images/... URL — don't double-prefix
+  if (pathWithoutSlash.startsWith('api/images/')) {
+    pathWithoutSlash = pathWithoutSlash.slice('api/images/'.length);
   }
+  // Bare avatar filenames without folder
+  if (/^avatar[_-]/.test(pathWithoutSlash) && !pathWithoutSlash.includes('/')) {
+    pathWithoutSlash = `avatars/${pathWithoutSlash}`;
+  }
+
+  const url = pathWithoutSlash ? `/api/images/${pathWithoutSlash}` : '';
 
   const params = new URLSearchParams(existingQuery);
   if (cacheBust != null && String(cacheBust).length > 0 && !params.has('v')) {
