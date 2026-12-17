@@ -7,7 +7,8 @@ import { getListingDisplayDate, parseDbDate } from '@/utils/parseDbDate';
 import { formatPostedTimeUk } from '@/utils/formatPostedTimeUk';
 import type { Listing } from '@/types';
 
-const PREVIEW_LIMIT = 8;
+/** Скільки превʼю віддаємо в search/subscriptions картку (2–3 у UI). */
+const PREVIEW_LIMIT = 3;
 const VITRINE_LIMIT = 200;
 
 /** PG raw часто віддає id як bigint/string — Number.isFinite(1n|"12") === false. */
@@ -211,7 +212,7 @@ function formatListingRow(listing: Record<string, unknown>): Listing {
 export async function attachBusinessSearchListingPreviews<T extends { id: number }>(
   businesses: T[],
   previewLimit = PREVIEW_LIMIT
-): Promise<Array<T & { vitrineListings: Listing[] }>> {
+): Promise<Array<T & { vitrineListings: Listing[]; activeListingsCount: number }>> {
   if (businesses.length === 0) return [];
 
   const profiles = await prisma.businessProfile.findMany({
@@ -239,25 +240,37 @@ export async function attachBusinessSearchListingPreviews<T extends { id: number
     }
   }
 
-  const idLists = businesses.map((b) => {
+  const plans = businesses.map((b) => {
     const profile = profileById.get(b.id);
-    if (!profile) return [] as number[];
+    if (!profile) return { previewIds: [] as number[], activeCount: 0 };
     const config = parseListingDisplayConfig(profile.linkedListingIds);
+    const activeIds = listingsByUserId.get(profile.userId) ?? [];
     const ids =
       config.mode === 'manual'
-        ? normalizeListingIds(config.ids)
-        : listingsByUserId.get(profile.userId) ?? [];
-    return ids.slice(0, previewLimit);
+        ? (() => {
+            const activeSet = new Set(activeIds);
+            return normalizeListingIds(config.ids).filter((id) => activeSet.has(id));
+          })()
+        : activeIds;
+    return {
+      previewIds: ids.slice(0, previewLimit),
+      activeCount: ids.length,
+    };
   });
 
-  const allListingIds = [...new Set(idLists.flat())];
+  const allListingIds = [...new Set(plans.flatMap((p) => p.previewIds))];
   const formatted = await fetchFormattedActiveListingsByIds(allListingIds);
   const listingById = new Map(formatted.map((listing) => [listing.id, listing]));
 
   return businesses.map((b, index) => {
-    const ordered = idLists[index]
+    const plan = plans[index];
+    const ordered = plan.previewIds
       .map((id) => listingById.get(id))
       .filter((l): l is Listing => Boolean(l));
-    return { ...b, vitrineListings: ordered };
+    return {
+      ...b,
+      vitrineListings: ordered,
+      activeListingsCount: plan.activeCount,
+    };
   });
 }

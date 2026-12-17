@@ -140,7 +140,11 @@ export async function loadSearchDiscoverShell(options: {
     recommendedBusinesses = await attachBusinessSearchListingPreviews(mapped);
   } catch (previewError) {
     logApiError('search/shell business previews', previewError);
-    recommendedBusinesses = mapped.map((b) => ({ ...b, vitrineListings: [] }));
+    recommendedBusinesses = mapped.map((b) => ({
+      ...b,
+      vitrineListings: [],
+      activeListingsCount: 0,
+    }));
   }
 
   return {

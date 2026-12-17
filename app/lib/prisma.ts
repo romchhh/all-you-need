@@ -382,6 +382,10 @@ export async function ensureListingApiRawColumns(): Promise<void> {
       'createdVia',
       `ALTER TABLE Listing ADD COLUMN createdVia TEXT NOT NULL DEFAULT 'mini_app'`
     );
+    await addColumn(
+      'businessFollowersNotifiedAt',
+      'ALTER TABLE Listing ADD COLUMN businessFollowersNotifiedAt DATETIME'
+    );
 
     if (names.has('optimizedImages')) {
       optimizedImagesColumnExists = true;

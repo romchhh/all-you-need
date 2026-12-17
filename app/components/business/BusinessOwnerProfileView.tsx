@@ -211,11 +211,16 @@ export function BusinessOwnerProfileView({
                 <span>{formatRatingLine(rating, reviewsCount, t)}</span>
               </div>
             )}
-            <div className={`flex items-center gap-1 text-sm ${ac.mutedText}`}>
-              <Users size={14} />
-              <span>
-                {businessStats.followersCount} {t('businessProfile.public.followersLabel')}
-              </span>
+            <div className={`flex flex-col gap-0.5 text-sm ${ac.mutedText}`}>
+              <div className="flex items-center gap-1">
+                <Users size={14} className="shrink-0" />
+                <span>
+                  {businessStats.followersCount} {t('businessProfile.public.followersLabel')}
+                </span>
+              </div>
+              <p className="pl-5 text-[11px] leading-snug opacity-90">
+                {t('businessProfile.public.followersNotifyHint')}
+              </p>
             </div>
           </div>
         </div>
@@ -249,12 +254,18 @@ export function BusinessOwnerProfileView({
             <p className={`text-sm font-semibold ${ac.pageHeading}`}>
               {t('businessProfile.owner.yourPlan', { plan: planBadgeLabel })}
             </p>
-            <p className={`mt-1 text-xs font-medium ${proEnded ? 'text-red-600' : ui.limeText}`}>
-              {proEnded && renewalDate
-                ? t('businessProfile.tariff.proEndedOn', { date: renewalDate })
-                : isPro && renewalDate
-                  ? t('businessProfile.owner.statusActiveUntil', { date: renewalDate })
-                  : t('businessProfile.owner.statusActive')}
+            <p
+              className={`mt-1 text-xs font-medium ${
+                businessProfile.isPublished === false || proEnded ? 'text-red-600' : ui.limeText
+              }`}
+            >
+              {businessProfile.isPublished === false
+                ? t('businessProfile.owner.statusInactive')
+                : proEnded && renewalDate
+                  ? t('businessProfile.tariff.proEndedOn', { date: renewalDate })
+                  : isPro && renewalDate
+                    ? t('businessProfile.owner.statusActiveUntil', { date: renewalDate })
+                    : t('businessProfile.owner.statusActive')}
             </p>
           </div>
         </div>

@@ -997,7 +997,7 @@ export function BusinessProfilePage({
                     </button>
                   ))}
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 items-start gap-3">
                   {filteredListings.map((listing) => (
                     <ListingCard
                       key={listing.id}

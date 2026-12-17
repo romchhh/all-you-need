@@ -243,6 +243,23 @@ export async function approveListing(listing: ListingWithUser): Promise<void> {
       console.error('[approveListing] Search subscription notify:', err);
     });
 
+  void import('@/lib/business/businessFollowNotifications')
+    .then(({ notifyBusinessFollowersOfNewListing }) =>
+      notifyBusinessFollowersOfNewListing({
+        listingId: listing.id,
+        userId: listing.userId,
+        title: listing.title,
+        profileType: listing.profileType,
+        price: listing.price,
+        currency: listing.currency,
+        isFree: listing.isFree,
+        location: listing.location,
+      })
+    )
+    .catch((err) => {
+      console.error('[approveListing] Business follow notify:', err);
+    });
+
   // Дубль у Telegram-канали: послуги / нерухомість / робота / подія
   try {
     const { publishMarketplaceListingToChannels } = await import(

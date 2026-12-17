@@ -58,7 +58,11 @@ export async function GET(request: NextRequest) {
       businesses = await attachBusinessSearchListingPreviews(mapped);
     } catch (previewError) {
       logApiError('search/business previews', previewError);
-      businesses = mapped.map((b) => ({ ...b, vitrineListings: [] }));
+      businesses = mapped.map((b) => ({
+        ...b,
+        vitrineListings: [],
+        activeListingsCount: 0,
+      }));
     }
 
     return NextResponse.json({

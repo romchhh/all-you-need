@@ -126,6 +126,8 @@ model Listing {
   profileType       String   @default("personal") // personal | business
   /** Origin platform: web | mini_app | telegram_bot_sync */
   createdVia        String   @default("mini_app")
+  /** Коли підписників бізнесу вже сповістили про це оголошення (один раз). */
+  businessFollowersNotifiedAt DateTime?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
   publishedAt       DateTime?

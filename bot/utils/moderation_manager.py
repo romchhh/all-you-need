@@ -530,8 +530,12 @@ class ModerationManager:
                             from parser.notify.search_subscription import (
                                 schedule_search_subscription_notify,
                             )
+                            from parser.notify.business_follow import (
+                                schedule_business_follow_notify,
+                            )
 
                             schedule_search_subscription_notify(int(marketplace_listing_id))
+                            schedule_business_follow_notify(int(marketplace_listing_id))
                         except Exception as search_notify_err:
                             print(
                                 f"[approve_listing] Search subscription notify error: {search_notify_err}"
@@ -680,8 +684,12 @@ class ModerationManager:
                         from parser.notify.search_subscription import (
                             schedule_search_subscription_notify,
                         )
+                        from parser.notify.business_follow import (
+                            schedule_business_follow_notify,
+                        )
 
                         schedule_search_subscription_notify(listing_id)
+                        schedule_business_follow_notify(listing_id)
                     except Exception as search_notify_err:
                         print(
                             f"[approve_listing] Search subscription notify error: {search_notify_err}"

@@ -1158,7 +1158,7 @@ export function SearchView({
               {Array.from({ length: 4 }).map((_, i) => (
                 <div
                   key={i}
-                  className={`h-28 animate-pulse rounded-2xl ${isLight ? 'bg-gray-200/70' : 'bg-white/10'}`}
+                  className={`h-52 animate-pulse rounded-2xl ${isLight ? 'bg-gray-200/70' : 'bg-white/10'}`}
                 />
               ))}
             </div>
@@ -1207,7 +1207,7 @@ export function SearchView({
               {Array.from({ length: 3 }).map((_, i) => (
                 <div
                   key={i}
-                  className={`h-28 animate-pulse rounded-2xl ${isLight ? 'bg-gray-200/70' : 'bg-white/10'}`}
+                  className={`h-52 animate-pulse rounded-2xl ${isLight ? 'bg-gray-200/70' : 'bg-white/10'}`}
                 />
               ))}
             </div>
@@ -1398,7 +1398,7 @@ export function SearchView({
             {Array.from({ length: 3 }).map((_, i) => (
               <div
                 key={i}
-                className={`h-28 animate-pulse rounded-2xl ${isLight ? 'bg-gray-200/70' : 'bg-white/10'}`}
+                className={`h-52 animate-pulse rounded-2xl ${isLight ? 'bg-gray-200/70' : 'bg-white/10'}`}
               />
             ))}
           </div>

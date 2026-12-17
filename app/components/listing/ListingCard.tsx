@@ -179,8 +179,8 @@ const ListingCardComponent = ({
       <div
         className={
           isStacked
-            ? 'relative z-[1] aspect-[3/4] w-full shrink-0 overflow-hidden rounded-t-2xl sm:aspect-[4/5]'
-            : 'relative z-[1] aspect-[4/5] w-full shrink-0 overflow-hidden rounded-t-2xl sm:aspect-[3/4] lg:aspect-auto lg:h-full lg:min-h-[260px] lg:w-52 lg:self-stretch lg:rounded-l-2xl lg:rounded-t-none lg:rounded-tr-none xl:w-56'
+            ? 'relative z-[1] aspect-square w-full shrink-0 overflow-hidden rounded-t-2xl'
+            : 'relative z-[1] aspect-square w-full shrink-0 overflow-hidden rounded-t-2xl sm:aspect-[4/5] lg:aspect-auto lg:h-full lg:min-h-[260px] lg:w-52 lg:self-stretch lg:rounded-l-2xl lg:rounded-t-none lg:rounded-tr-none xl:w-56'
         }
       >
         {/* Бейдж реклами (VIP/TOP) - лівий верхній кут */}
@@ -207,10 +207,10 @@ const ListingCardComponent = ({
           <CachedListingImage
             src={imageUrl}
             alt={listing.title}
-            className={`absolute inset-0 w-full h-full min-w-full min-h-full object-cover ${
+            className={`absolute inset-0 h-full w-full min-h-full min-w-full object-cover object-center ${
               isSold || isDeactivated ? 'grayscale' : ''
             }`}
-            style={{ width: '100%', height: '100%' }}
+            style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center' }}
             priority={priority}
             sizes={isStacked ? '(max-width: 1023px) 50vw, 240px' : '(max-width: 1023px) 50vw, 25vw'}
             key={`${imageUrl}-${listing.id}`}

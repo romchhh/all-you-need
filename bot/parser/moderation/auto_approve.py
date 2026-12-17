@@ -638,8 +638,10 @@ async def _publish_and_notify(
 
     try:
         from parser.notify.search_subscription import schedule_search_subscription_notify
+        from parser.notify.business_follow import schedule_business_follow_notify
 
         schedule_search_subscription_notify(listing_id)
+        schedule_business_follow_notify(listing_id)
     except Exception as search_notify_err:
         logger.warning(
             "auto-approve search-subscription Listing %s: %s",

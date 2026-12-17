@@ -29,7 +29,11 @@ export async function GET(request: NextRequest) {
       recommendedBusinesses = await attachBusinessSearchListingPreviews(mapped);
     } catch (previewError) {
       logApiError('search/business/discover previews', previewError);
-      recommendedBusinesses = mapped.map((b) => ({ ...b, vitrineListings: [] }));
+      recommendedBusinesses = mapped.map((b) => ({
+        ...b,
+        vitrineListings: [],
+        activeListingsCount: 0,
+      }));
     }
 
     return NextResponse.json({ recommendedBusinesses });

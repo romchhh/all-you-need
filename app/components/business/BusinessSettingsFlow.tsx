@@ -1060,11 +1060,16 @@ export default function BusinessSettingsFlow({
                           </span>
                         </div>
                       ) : null}
-                      <div className={`flex items-center gap-1 text-sm ${ac.mutedText}`}>
-                        <Users size={14} />
-                        <span>
-                          {followersCount} {t('businessProfile.public.followersLabel')}
-                        </span>
+                      <div className={`flex flex-col gap-0.5 text-sm ${ac.mutedText}`}>
+                        <div className="flex items-center gap-1">
+                          <Users size={14} className="shrink-0" />
+                          <span>
+                            {followersCount} {t('businessProfile.public.followersLabel')}
+                          </span>
+                        </div>
+                        <p className="pl-5 text-[11px] leading-snug opacity-90">
+                          {t('businessProfile.public.followersNotifyHint')}
+                        </p>
                       </div>
                     </div>
                   </div>

@@ -64,20 +64,29 @@ export const getListingShareLink = (listingId: number): string => {
  * Deep link для відкриття оголошення в Mini App.
  * Формат t.me/Bot/app?startapp=… — коректний cold-open (на відміну від web_app HTTPS URL).
  */
-export const getListingMiniAppLink = (listingId: number): string => {
+function miniAppStartAppLink(startapp: string): string {
   const botUsername = (
     process.env.NEXT_PUBLIC_BOT_USERNAME ||
     process.env.BOT_USERNAME ||
     ''
   ).replace(/^@/, '');
   if (botUsername) {
-    return `https://t.me/${botUsername}/app?startapp=listing_${listingId}`;
+    return `https://t.me/${botUsername}/app?startapp=${startapp}`;
   }
   const baseUrl = getBotBaseUrl().replace(/\/$/, '');
   if (/\/app$/i.test(baseUrl)) {
-    return `${baseUrl}?startapp=listing_${listingId}`;
+    return `${baseUrl}?startapp=${startapp}`;
   }
-  return `${baseUrl}/app?startapp=listing_${listingId}`;
+  return `${baseUrl}/app?startapp=${startapp}`;
+}
+
+export const getListingMiniAppLink = (listingId: number): string => {
+  return miniAppStartAppLink(`listing_${listingId}`);
+};
+
+/** Deep link на публічний профіль продавця / бізнес-сторінку в Mini App. */
+export const getUserProfileMiniAppLink = (telegramId: string | number): string => {
+  return miniAppStartAppLink(`user_${telegramId}`);
 };
 
 /** Публічний base URL Mini App (для коротких /p/{id} тощо). */

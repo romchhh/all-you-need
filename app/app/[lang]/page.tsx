@@ -30,6 +30,10 @@ const AYNMarketplace = () => {
         router.replace(`/${lang}/bazaar?listing=${action.id}`);
         return true;
       }
+      if (action.type === 'user') {
+        router.replace(`/${lang}/bazaar?user=${encodeURIComponent(action.telegramId)}`);
+        return true;
+      }
       if (action.type === 'business') {
         sessionStorage.setItem(OPEN_BUSINESS_FLOW_KEY, '1');
         router.replace(`/${lang}/profile`);

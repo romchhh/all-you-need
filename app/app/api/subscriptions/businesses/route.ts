@@ -4,6 +4,7 @@ import {
   formatBusinessLocationLine,
   listFollowedBusinessProfiles,
 } from '@/lib/business/businessSearchHelpers';
+import { attachBusinessSearchListingPreviews } from '@/lib/business/businessSearchListings';
 import { logApiError } from '@/lib/server/logApiError';
 import { trackUserActivity } from '@/utils/trackActivity';
 
@@ -25,12 +26,24 @@ export async function GET(request: NextRequest) {
 
     const { items, total } = await listFollowedBusinessProfiles(telegramId, { limit, offset });
 
-    const businesses = items.map((item) => ({
+    const mapped = items.map((item) => ({
       ...item,
       activityLine: formatBusinessActivityLine(item.category, item.subcategory, lang),
       locationLine: formatBusinessLocationLine(item.city, item.address),
       isFollowing: true,
     }));
+
+    let businesses;
+    try {
+      businesses = await attachBusinessSearchListingPreviews(mapped);
+    } catch (previewError) {
+      logApiError('subscriptions/businesses previews', previewError);
+      businesses = mapped.map((b) => ({
+        ...b,
+        vitrineListings: [],
+        activeListingsCount: 0,
+      }));
+    }
 
     return NextResponse.json({ total, businesses });
   } catch (error) {

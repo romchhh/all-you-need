@@ -25,6 +25,8 @@ export type BusinessSearchCardData = {
   locationLine: string;
   isFollowing?: boolean;
   followersCount?: number;
+  /** Реальна кількість активних оголошень у профілі (не довжина превʼю). */
+  activeListingsCount?: number;
   vitrineListings?: Listing[];
 };
 
@@ -39,10 +41,11 @@ type BusinessSearchResultCardProps = {
   tg?: TelegramWebApp | null;
 };
 
-/** Скільки превʼю в рядку перед плашкою «N оголошень у профілі». */
+/** Скільки превʼю у скрол-стрічці (2–3 за ТЗ вітрини). */
 const VITRINE_PREVIEW_MAX = 3;
+/** Єдиний квадрат — вертикальні й горизонтальні фото обрізаються однаково. */
 const VITRINE_THUMB =
-  'relative aspect-[4/5] w-[4.75rem] shrink-0 overflow-hidden rounded-xl sm:w-[5.25rem]';
+  'relative aspect-square w-[5rem] shrink-0 overflow-hidden rounded-xl sm:w-[5.5rem]';
 
 function formatRatingReviews(
   rating: number,
@@ -101,7 +104,8 @@ function ListingThumb({
         <CachedListingImage
           src={imageSrc!}
           alt=""
-          className="absolute inset-0 h-full w-full object-cover"
+          className="absolute inset-0 h-full w-full object-cover object-center"
+          style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center' }}
           draggable={false}
           fadeIn={false}
           onError={() => setImageFailed(true)}
@@ -145,8 +149,8 @@ function VitrineSquare({
       aria-label={item.title}
     >
       <ListingThumb item={item} className="absolute inset-0 h-full w-full" />
-      <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-1 pb-1.5 pt-5">
-        <span className="block truncate text-center text-[10px] font-bold leading-tight text-white">
+      <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent px-1.5 pb-1.5 pt-6">
+        <span className="block truncate text-center text-[11px] font-bold tabular-nums leading-none text-white">
           {vitrinePriceLabel(item, t)}
         </span>
       </span>
@@ -168,7 +172,14 @@ export function BusinessSearchResultCard({
   const logoUrl = business.logo ? getResolvedImageUrl(business.logo) : null;
   const showRating = business.reviewsCount > 0 && business.rating > 0;
   const listings = (business.vitrineListings ?? []).filter((l) => l.status === 'active' || !l.status);
-  const listingCount = listings.length;
+  const listingCount = Math.max(
+    0,
+    Number(
+      Number.isFinite(business.activeListingsCount)
+        ? business.activeListingsCount
+        : listings.length
+    ) || 0
+  );
   const canOpenListings = listingCount > 0 && Boolean(onSelectListing);
   const previewListings = listings.slice(0, VITRINE_PREVIEW_MAX);
   const plaqueCategory = previewListings[0]?.category || 'all_categories';
@@ -276,8 +287,8 @@ export function BusinessSearchResultCard({
         ) : null}
 
         {canOpenListings ? (
-          <div className="flex min-w-0 items-stretch gap-0">
-            <div className="scrollbar-hide flex min-w-0 shrink items-stretch gap-2 overflow-x-auto pr-2.5">
+          <div className="min-w-0 space-y-2">
+            <div className="scrollbar-hide -mx-0.5 flex gap-2 overflow-x-auto px-0.5 pb-0.5">
               {previewListings.map((listing) => (
                 <VitrineSquare
                   key={listing.id}
@@ -290,30 +301,25 @@ export function BusinessSearchResultCard({
               ))}
             </div>
 
-            <div
-              className={`mx-0.5 w-px shrink-0 self-stretch ${
-                isLight ? 'bg-[#3F5331]/20' : 'bg-white/15'
-              }`}
-              aria-hidden
-            />
-
             <button
               type="button"
               onClick={openProfile}
-              className="flex min-w-0 flex-1 items-center gap-2.5 py-1 pl-2.5 pr-0.5 text-left transition-opacity active:opacity-80"
-              aria-label={t('businessProfile.public.singleListingInProfile')}
+              className={`flex w-full min-w-0 items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors active:opacity-90 ${
+                isLight ? 'bg-[#EFF4E7]/90 hover:bg-[#E8F0E0]' : 'bg-white/[0.06] hover:bg-white/[0.09]'
+              }`}
+              aria-label={`${formatListingsInProfileCount(listingCount, t)} ${t('businessProfile.public.inProfile')}`}
             >
               <CategoryIcon
                 categoryId={plaqueCategory}
-                size={26}
+                size={22}
                 className="shrink-0 opacity-90"
               />
-              <span className="min-w-0 flex-1 leading-[1.15]">
-                <span className={`block text-[13px] font-semibold ${ac.pageHeading}`}>
-                  {formatListingsInProfileCount(listingCount, t)}
-                </span>
-                <span className={`block text-[12px] ${ac.mutedText}`}>
-                  {t('businessProfile.public.inProfile')}
+              <span className="min-w-0 flex-1">
+                <span className={`block truncate text-[13px] font-semibold leading-snug ${ac.pageHeading}`}>
+                  {formatListingsInProfileCount(listingCount, t)}{' '}
+                  <span className={`font-medium ${ac.mutedText}`}>
+                    {t('businessProfile.public.inProfile')}
+                  </span>
                 </span>
               </span>
               <ChevronRight

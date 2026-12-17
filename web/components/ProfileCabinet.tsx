@@ -151,6 +151,10 @@ export function ProfileCabinet(props: Props) {
     if (!businessProfile) return uk ? 'Створити' : 'Создать';
     const s = businessProfile.subscriptionStatus || 'draft';
     if (s === 'draft') return uk ? 'Чернетка' : 'Черновик';
+    // Deactivated / paused: subscription may stay active, but profile is hidden
+    if (businessProfile.isPublished === false) {
+      return uk ? 'Неактивний' : 'Неактивен';
+    }
     if (s === 'expired') return uk ? 'Неактивний' : 'Неактивен';
     if (s === 'active') return uk ? 'Активний' : 'Активен';
     return s;

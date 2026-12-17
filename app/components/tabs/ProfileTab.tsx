@@ -817,6 +817,10 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
     : null;
   const businessSwitcherStatusLabel = (() => {
     if (!businessProfile) return t('businessProfile.switcher.statusCreate');
+    // Pause / deactivate hides profile but may keep subscriptionStatus=active
+    if (businessProfile.isPublished === false) {
+      return t('businessProfile.switcher.statusInactive');
+    }
     if (businessCabinetState === 'active') return null;
     if (businessCabinetState === 'suspended') return t('businessProfile.switcher.statusSuspended');
     if (businessCabinetState === 'draft') return t('businessProfile.switcher.statusDraft');

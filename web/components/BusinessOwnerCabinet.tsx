@@ -188,11 +188,18 @@ export function BusinessOwnerCabinet({
                 </span>
               </div>
             ) : null}
-            <div className="flex items-center gap-1 text-sm text-[var(--tg-muted)]">
-              <Users size={14} />
-              <span>
-                {businessStats.followersCount} {uk ? 'підписників' : 'подписчиков'}
-              </span>
+            <div className="flex flex-col gap-0.5 text-sm text-[var(--tg-muted)]">
+              <div className="flex items-center gap-1">
+                <Users size={14} className="shrink-0" />
+                <span>
+                  {businessStats.followersCount} {uk ? 'підписників' : 'подписчиков'}
+                </span>
+              </div>
+              <p className="pl-5 text-[11px] leading-snug opacity-90">
+                {uk
+                  ? 'Отримують сповіщення в Telegram про нові оголошення'
+                  : 'Получают уведомления в Telegram о новых объявлениях'}
+              </p>
             </div>
           </div>
         </div>
@@ -230,20 +237,26 @@ export function BusinessOwnerCabinet({
         </p>
         <p
           className={`mt-1 text-xs font-medium ${
-            proEnded ? 'text-red-600' : 'text-[var(--tg-olive)]'
+            businessProfile.isPublished === false || proEnded
+              ? 'text-red-600'
+              : 'text-[var(--tg-olive)]'
           }`}
         >
-          {proEnded && renewalDate
+          {businessProfile.isPublished === false
             ? uk
-              ? `Pro закінчився ${renewalDate}`
-              : `Pro закончился ${renewalDate}`
-            : isPro && renewalDate
+              ? 'Неактивний · профіль приховано'
+              : 'Неактивен · профиль скрыт'
+            : proEnded && renewalDate
               ? uk
-                ? `Активний до ${renewalDate}`
-                : `Активен до ${renewalDate}`
-              : uk
-                ? 'Активний'
-                : 'Активен'}
+                ? `Pro закінчився ${renewalDate}`
+                : `Pro закончился ${renewalDate}`
+              : isPro && renewalDate
+                ? uk
+                  ? `Активний до ${renewalDate}`
+                  : `Активен до ${renewalDate}`
+                : uk
+                  ? 'Активний'
+                  : 'Активен'}
         </p>
 
         {isPro ? (
