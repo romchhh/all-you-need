@@ -1,31 +1,13 @@
 import { prisma, ensureListingApiRawColumns } from '@/lib/prisma';
 import { sendTelegramMessage, sendTelegramPhoto } from '@/lib/telegram/telegramNotifications';
+import { firstListingNotifyPhotoUrl } from '@/lib/telegram/listingNotifyMedia';
 import { getUserLanguage } from '@/utils/userHelpers';
-import { buildListingImageUrl } from '@/lib/listings/imageUrl';
 import { getListingMiniAppLink, getUserProfileMiniAppLink } from '@/utils/botLinks';
 import { getCurrencySymbol } from '@/utils/currency';
 import { listingCityKeyFromLocation } from '@/lib/city/cityNormalization';
 import { nowSQLite } from '@/utils/dateHelpers';
 import { isBusinessProfilePubliclyVisible } from '@/lib/businessCabinetState';
-
-function parseImageList(raw: string | null | undefined): string[] {
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-
-function absoluteListingPhoto(path: string): string {
-  const built = buildListingImageUrl(path);
-  if (!built) return '';
-  if (built.startsWith('http://') || built.startsWith('https://')) return built;
-  const base = (process.env.WEBAPP_URL || process.env.NEXT_PUBLIC_BASE_URL || '').replace(/\/$/, '');
-  if (!base) return '';
-  return `${base}${built.startsWith('/') ? built : `/${built}`}`;
-}
+import { sqlBooleanIsTrue } from '@/lib/dbSql';
 
 function escapeHtmlTelegram(text: string): string {
   return text
@@ -56,27 +38,12 @@ function formatPriceLine(params: {
   return `${raw}${symbol}`;
 }
 
-async function firstListingPhotoUrl(listingId: number): Promise<string> {
-  const rows = (await prisma.$queryRawUnsafe(
-    `SELECT images, optimizedImages FROM Listing WHERE id = ?`,
-    listingId,
-  )) as Array<{ images: string | null; optimizedImages: string | null }>;
-  const row = rows[0];
-  if (!row) return '';
-  const candidates = [...parseImageList(row.optimizedImages), ...parseImageList(row.images)];
-  for (const path of candidates) {
-    const url = absoluteListingPhoto(path);
-    if (url) return url;
-  }
-  return '';
-}
-
 /** Атомарно «займає» право на разове сповіщення підписникам (редагування / презалив не повторюють). */
 async function claimBusinessFollowNotify(listingId: number): Promise<boolean> {
   await ensureListingApiRawColumns();
   const stamp = nowSQLite();
   const result = await prisma.$executeRawUnsafe(
-    `UPDATE Listing
+    `UPDATE "Listing"
      SET "businessFollowersNotifiedAt" = ?
      WHERE id = ? AND "businessFollowersNotifiedAt" IS NULL`,
     stamp,
@@ -89,7 +56,7 @@ async function claimBusinessFollowNotify(listingId: number): Promise<boolean> {
 async function releaseBusinessFollowNotify(listingId: number): Promise<void> {
   try {
     await prisma.$executeRawUnsafe(
-      `UPDATE Listing SET "businessFollowersNotifiedAt" = NULL WHERE id = ?`,
+      `UPDATE "Listing" SET "businessFollowersNotifiedAt" = NULL WHERE id = ?`,
       listingId,
     );
   } catch (err) {
@@ -161,13 +128,14 @@ export async function notifyBusinessFollowersOfNewListing(params: {
     return { notified: 0, skipped: 'no_seller_telegram' };
   }
 
+  // PG: isActive is boolean — never COALESCE(bool, 1) (42804).
   const followers = (await prisma.$queryRawUnsafe(
     `SELECT bf."followerUserId" as "followerUserId", CAST(u."telegramId" AS TEXT) as "telegramId"
      FROM "BusinessFollow" bf
      INNER JOIN "User" u ON u.id = bf."followerUserId"
      WHERE bf."businessProfileId" = ?
        AND bf."followerUserId" != ?
-       AND COALESCE(u."isActive", 1) = 1
+       AND ${sqlBooleanIsTrue('u."isActive"')}
        AND u."telegramId" IS NOT NULL`,
     profile.id,
     params.userId,
@@ -182,7 +150,7 @@ export async function notifyBusinessFollowersOfNewListing(params: {
     return { notified: 0, skipped: 'already_notified', followers: followers.length };
   }
 
-  const photoUrl = await firstListingPhotoUrl(params.listingId);
+  const photoUrl = await firstListingNotifyPhotoUrl(params.listingId);
   const safeTitle = escapeHtmlTelegram(params.title);
   const safeBiz = escapeHtmlTelegram(profile.businessName || 'Business');
   const cityRaw =

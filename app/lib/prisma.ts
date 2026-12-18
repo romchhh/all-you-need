@@ -339,53 +339,102 @@ export async function ensureListingApiRawColumns(): Promise<void> {
     )) as Array<{ name: string }>;
     const names = new Set(tableInfo.map((c) => c.name));
 
+    const pg = isPostgres();
+
     const addColumn = async (col: string, ddl: string) => {
       if (names.has(col)) return;
       try {
         await prisma.$executeRawUnsafe(ddl);
         names.add(col);
       } catch (error: any) {
+        const msg = String(error?.message || error || '');
         if (
-          error.message?.includes('duplicate column name') ||
-          error.message?.includes('duplicate column') ||
-          error.message?.includes('already exists')
+          msg.includes('duplicate column name') ||
+          msg.includes('duplicate column') ||
+          msg.includes('already exists')
         ) {
           names.add(col);
-        } else if (process.env.NODE_ENV === 'development') {
-          console.log(`Note: Could not add Listing.${col}:`, error.message);
+        } else {
+          // Always log — silent PG DATETIME failures previously hid missing notify columns.
+          console.warn(`[ensureListingApiRawColumns] Could not add Listing.${col}:`, msg);
         }
       }
     };
 
-    await addColumn('expiresAt', 'ALTER TABLE Listing ADD COLUMN expiresAt DATETIME');
-    await addColumn(
-      'moderationStatus',
-      `ALTER TABLE Listing ADD COLUMN moderationStatus TEXT DEFAULT 'approved'`
-    );
-    await addColumn('rejectionReason', 'ALTER TABLE Listing ADD COLUMN rejectionReason TEXT');
-    await addColumn('optimizedImages', 'ALTER TABLE Listing ADD COLUMN optimizedImages TEXT');
-    await addColumn(
-      'favoriteBoost',
-      'ALTER TABLE Listing ADD COLUMN favoriteBoost INTEGER NOT NULL DEFAULT 0'
-    );
-    await addColumn(
-      'autoRenew',
-      'ALTER TABLE Listing ADD COLUMN autoRenew INTEGER NOT NULL DEFAULT 0'
-    );
-    await addColumn('previousPrice', 'ALTER TABLE Listing ADD COLUMN previousPrice TEXT');
-    await addColumn('priceChangedAt', 'ALTER TABLE Listing ADD COLUMN priceChangedAt DATETIME');
-    await addColumn(
-      'profileType',
-      `ALTER TABLE Listing ADD COLUMN profileType TEXT NOT NULL DEFAULT 'personal'`
-    );
-    await addColumn(
-      'createdVia',
-      `ALTER TABLE Listing ADD COLUMN createdVia TEXT NOT NULL DEFAULT 'mini_app'`
-    );
-    await addColumn(
-      'businessFollowersNotifiedAt',
-      'ALTER TABLE Listing ADD COLUMN businessFollowersNotifiedAt DATETIME'
-    );
+    // PG rejects DATETIME; use TIMESTAMP + IF NOT EXISTS. SQLite keeps DATETIME.
+    if (pg) {
+      await addColumn('expiresAt', `ALTER TABLE "Listing" ADD COLUMN IF NOT EXISTS "expiresAt" TIMESTAMP`);
+      await addColumn(
+        'moderationStatus',
+        `ALTER TABLE "Listing" ADD COLUMN IF NOT EXISTS "moderationStatus" TEXT DEFAULT 'approved'`
+      );
+      await addColumn(
+        'rejectionReason',
+        `ALTER TABLE "Listing" ADD COLUMN IF NOT EXISTS "rejectionReason" TEXT`
+      );
+      await addColumn(
+        'optimizedImages',
+        `ALTER TABLE "Listing" ADD COLUMN IF NOT EXISTS "optimizedImages" TEXT`
+      );
+      await addColumn(
+        'favoriteBoost',
+        `ALTER TABLE "Listing" ADD COLUMN IF NOT EXISTS "favoriteBoost" INTEGER NOT NULL DEFAULT 0`
+      );
+      await addColumn(
+        'autoRenew',
+        `ALTER TABLE "Listing" ADD COLUMN IF NOT EXISTS "autoRenew" INTEGER NOT NULL DEFAULT 0`
+      );
+      await addColumn(
+        'previousPrice',
+        `ALTER TABLE "Listing" ADD COLUMN IF NOT EXISTS "previousPrice" TEXT`
+      );
+      await addColumn(
+        'priceChangedAt',
+        `ALTER TABLE "Listing" ADD COLUMN IF NOT EXISTS "priceChangedAt" TIMESTAMP`
+      );
+      await addColumn(
+        'profileType',
+        `ALTER TABLE "Listing" ADD COLUMN IF NOT EXISTS "profileType" TEXT NOT NULL DEFAULT 'personal'`
+      );
+      await addColumn(
+        'createdVia',
+        `ALTER TABLE "Listing" ADD COLUMN IF NOT EXISTS "createdVia" TEXT NOT NULL DEFAULT 'mini_app'`
+      );
+      await addColumn(
+        'businessFollowersNotifiedAt',
+        `ALTER TABLE "Listing" ADD COLUMN IF NOT EXISTS "businessFollowersNotifiedAt" TIMESTAMP`
+      );
+    } else {
+      await addColumn('expiresAt', 'ALTER TABLE Listing ADD COLUMN expiresAt DATETIME');
+      await addColumn(
+        'moderationStatus',
+        `ALTER TABLE Listing ADD COLUMN moderationStatus TEXT DEFAULT 'approved'`
+      );
+      await addColumn('rejectionReason', 'ALTER TABLE Listing ADD COLUMN rejectionReason TEXT');
+      await addColumn('optimizedImages', 'ALTER TABLE Listing ADD COLUMN optimizedImages TEXT');
+      await addColumn(
+        'favoriteBoost',
+        'ALTER TABLE Listing ADD COLUMN favoriteBoost INTEGER NOT NULL DEFAULT 0'
+      );
+      await addColumn(
+        'autoRenew',
+        'ALTER TABLE Listing ADD COLUMN autoRenew INTEGER NOT NULL DEFAULT 0'
+      );
+      await addColumn('previousPrice', 'ALTER TABLE Listing ADD COLUMN previousPrice TEXT');
+      await addColumn('priceChangedAt', 'ALTER TABLE Listing ADD COLUMN priceChangedAt DATETIME');
+      await addColumn(
+        'profileType',
+        `ALTER TABLE Listing ADD COLUMN profileType TEXT NOT NULL DEFAULT 'personal'`
+      );
+      await addColumn(
+        'createdVia',
+        `ALTER TABLE Listing ADD COLUMN createdVia TEXT NOT NULL DEFAULT 'mini_app'`
+      );
+      await addColumn(
+        'businessFollowersNotifiedAt',
+        'ALTER TABLE Listing ADD COLUMN businessFollowersNotifiedAt DATETIME'
+      );
+    }
 
     if (names.has('optimizedImages')) {
       optimizedImagesColumnExists = true;

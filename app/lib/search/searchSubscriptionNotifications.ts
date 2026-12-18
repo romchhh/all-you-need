@@ -2,43 +2,10 @@ import { prisma } from '@/lib/prisma';
 import { ensureSearchSubscriptionTable } from '@/lib/prisma';
 import { listingMatchesSearchQuery } from '@/lib/listings/searchVariants';
 import { sendTelegramMessage, sendTelegramPhoto } from '@/lib/telegram/telegramNotifications';
+import { firstListingNotifyPhotoUrl } from '@/lib/telegram/listingNotifyMedia';
 import { getUserLanguage } from '@/utils/userHelpers';
-import { buildListingImageUrl } from '@/lib/listings/imageUrl';
 import { getListingMiniAppLink } from '@/utils/botLinks';
-
-function parseImageList(raw: string | null | undefined): string[] {
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-
-function absoluteListingPhoto(path: string): string {
-  const built = buildListingImageUrl(path);
-  if (!built) return '';
-  if (built.startsWith('http://') || built.startsWith('https://')) return built;
-  const base = (process.env.WEBAPP_URL || process.env.NEXT_PUBLIC_BASE_URL || '').replace(/\/$/, '');
-  if (!base) return '';
-  return `${base}${built.startsWith('/') ? built : `/${built}`}`;
-}
-
-async function firstListingPhotoUrl(listingId: number): Promise<string> {
-  const rows = (await prisma.$queryRawUnsafe(
-    `SELECT images, optimizedImages FROM Listing WHERE id = ?`,
-    listingId
-  )) as Array<{ images: string | null; optimizedImages: string | null }>;
-  const row = rows[0];
-  if (!row) return '';
-  const candidates = [...parseImageList(row.optimizedImages), ...parseImageList(row.images)];
-  for (const path of candidates) {
-    const url = absoluteListingPhoto(path);
-    if (url) return url;
-  }
-  return '';
-}
+import { sqlBooleanIsTrue } from '@/lib/dbSql';
 
 function escapeHtmlTelegram(text: string): string {
   return text
@@ -65,7 +32,7 @@ export async function notifySearchSubscribersOfNewMarketplaceListing(params: {
      JOIN User u ON ss.userId = u.id
      WHERE ss.entityMode = 'listings'
        AND ss.userId != ?
-       AND u.isActive = 1`,
+       AND ${sqlBooleanIsTrue('u.isActive')}`,
     params.userId
   )) as Array<{
     userId: number;
@@ -90,7 +57,7 @@ export async function notifySearchSubscribersOfNewMarketplaceListing(params: {
     return;
   }
 
-  const photoUrl = await firstListingPhotoUrl(params.listingId);
+  const photoUrl = await firstListingNotifyPhotoUrl(params.listingId);
   const safeTitle = escapeHtmlTelegram(params.title);
   const openUrl = getListingMiniAppLink(params.listingId);
 

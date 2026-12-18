@@ -4,6 +4,7 @@ import { listingCityKeyFromLocation } from '@/lib/city/cityNormalization';
 import { sendTelegramMessage } from '@/lib/telegram/telegramNotifications';
 import { getUserLanguage } from '@/utils/userHelpers';
 import { getListingMiniAppLink } from '@/utils/botLinks';
+import { sqlBooleanIsTrue } from '@/lib/dbSql';
 
 function escapeHtmlTelegram(text: string): string {
   return text
@@ -38,7 +39,7 @@ export async function notifyCitySubscribersOfNewMarketplaceListing(params: {
     `SELECT CAST(u.telegramId AS TEXT) as telegramId
      FROM CitySubscription cs
      JOIN User u ON cs.userId = u.id
-     WHERE cs.cityKey = ? AND cs.userId != ? AND u.isActive = 1`,
+     WHERE cs.cityKey = ? AND cs.userId != ? AND ${sqlBooleanIsTrue('u.isActive')}`,
     cityKey,
     params.userId
   )) as Array<{ telegramId: number }>;
