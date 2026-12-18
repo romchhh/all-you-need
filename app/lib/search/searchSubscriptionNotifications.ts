@@ -14,8 +14,15 @@ function escapeHtmlTelegram(text: string): string {
     .replace(/>/g, '&gt;');
 }
 
+function normalizeTelegramChatId(raw: unknown): string {
+  if (raw == null) return '';
+  if (typeof raw === 'bigint') return raw.toString();
+  return String(raw).trim();
+}
+
 /**
- * Сповіщає підписників пошукового запиту (entityMode=listings) про нове активне оголошення.
+ * Сповіщає підписників пошукового запиту про нове активне оголошення.
+ * entityMode=listings — усі оголошення; businesses — лише business-оголошення.
  */
 export async function notifySearchSubscribersOfNewMarketplaceListing(params: {
   listingId: number;
@@ -23,14 +30,19 @@ export async function notifySearchSubscribersOfNewMarketplaceListing(params: {
   title: string;
   description: string;
   location: string;
+  profileType?: string | null;
 }): Promise<void> {
   await ensureSearchSubscriptionTable();
 
+  const profileType = String(params.profileType || 'personal').toLowerCase();
+  const isBusinessListing = profileType === 'business';
+
   const subs = (await prisma.$queryRawUnsafe(
-    `SELECT ss.userId, ss.queryKey, ss.queryText, CAST(u.telegramId AS TEXT) AS telegramId
+    `SELECT ss.userId, ss.queryKey, ss.queryText, ss.entityMode,
+            CAST(u.telegramId AS TEXT) AS telegramId
      FROM SearchSubscription ss
      JOIN User u ON ss.userId = u.id
-     WHERE ss.entityMode = 'listings'
+     WHERE ss.entityMode IN ('listings', 'businesses')
        AND ss.userId != ?
        AND ${sqlBooleanIsTrue('u.isActive')}`,
     params.userId
@@ -38,7 +50,8 @@ export async function notifySearchSubscribersOfNewMarketplaceListing(params: {
     userId: number;
     queryKey: string;
     queryText: string;
-    telegramId: number | bigint | string;
+    entityMode: string;
+    telegramId: string;
   }>;
 
   const listing = {
@@ -47,7 +60,11 @@ export async function notifySearchSubscribersOfNewMarketplaceListing(params: {
     location: params.location,
   };
 
-  const matched = subs.filter((s) => listingMatchesSearchQuery(listing, s.queryText));
+  const matched = subs.filter((s) => {
+    const mode = String(s.entityMode || 'listings').toLowerCase();
+    if (mode === 'businesses' && !isBusinessListing) return false;
+    return listingMatchesSearchQuery(listing, s.queryText);
+  });
 
   console.log(
     `[SearchSubscription] listing=${params.listingId} candidates=${subs.length} matched=${matched.length}`
@@ -62,14 +79,8 @@ export async function notifySearchSubscribersOfNewMarketplaceListing(params: {
   const openUrl = getListingMiniAppLink(params.listingId);
 
   for (const sub of matched) {
-    const rawTid = sub.telegramId;
-    const tid =
-      typeof rawTid === 'bigint'
-        ? Number(rawTid)
-        : typeof rawTid === 'string'
-          ? parseInt(rawTid, 10)
-          : Number(rawTid);
-    if (!tid || !Number.isFinite(tid)) continue;
+    const tid = normalizeTelegramChatId(sub.telegramId);
+    if (!tid) continue;
 
     const lang = await getUserLanguage(tid);
     const safeQuery = escapeHtmlTelegram(sub.queryText);
@@ -121,7 +132,8 @@ export async function notifySearchSubscribersForListingId(listingId: number): Pr
   await ensureSearchSubscriptionTable();
 
   const rows = (await prisma.$queryRawUnsafe(
-    `SELECT l.id, l.userId, l.title, l.description, l.location, l.status
+    `SELECT l.id, l.userId, l.title, l.description, l.location, l.status,
+            COALESCE(l.profileType, 'personal') as profileType
      FROM Listing l
      WHERE l.id = ?`,
     listingId
@@ -132,6 +144,7 @@ export async function notifySearchSubscribersForListingId(listingId: number): Pr
     description: string;
     location: string;
     status: string;
+    profileType: string;
   }>;
 
   const listing = rows[0];
@@ -142,21 +155,26 @@ export async function notifySearchSubscribersForListingId(listingId: number): Pr
     return { ok: false, reason: 'not_active' };
   }
 
-  const subs = (await prisma.$queryRawUnsafe(
-    `SELECT ss.queryText FROM SearchSubscription ss WHERE ss.entityMode = 'listings' AND ss.userId != ?`,
-    listing.userId
-  )) as Array<{ queryText: string }>;
+  const isBusinessListing = String(listing.profileType || 'personal').toLowerCase() === 'business';
 
-  const matchCount = subs.filter((s) =>
-    listingMatchesSearchQuery(
+  const subs = (await prisma.$queryRawUnsafe(
+    `SELECT ss.queryText, ss.entityMode FROM SearchSubscription ss
+     WHERE ss.entityMode IN ('listings', 'businesses') AND ss.userId != ?`,
+    listing.userId
+  )) as Array<{ queryText: string; entityMode: string }>;
+
+  const matchCount = subs.filter((s) => {
+    const mode = String(s.entityMode || 'listings').toLowerCase();
+    if (mode === 'businesses' && !isBusinessListing) return false;
+    return listingMatchesSearchQuery(
       {
         title: listing.title,
         description: listing.description,
         location: listing.location,
       },
       s.queryText
-    )
-  ).length;
+    );
+  }).length;
 
   await notifySearchSubscribersOfNewMarketplaceListing({
     listingId: listing.id,
@@ -164,6 +182,7 @@ export async function notifySearchSubscribersForListingId(listingId: number): Pr
     title: listing.title,
     description: listing.description,
     location: listing.location || '',
+    profileType: listing.profileType,
   });
 
   return { ok: true, matched: matchCount };

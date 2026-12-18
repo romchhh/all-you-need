@@ -402,6 +402,13 @@ export async function downgradeProToFreeBusiness(
   endedAt?: Date | null
 ): Promise<void> {
   const now = new Date();
+  // Preserve intentional pause: never force-republish on PRO → free.
+  const existing = await prisma.businessProfile.findUnique({
+    where: { id: businessProfileId },
+    select: { isPublished: true },
+  });
+  const keepPublished = isPublishedFlag(existing?.isPublished);
+
   await prisma.businessProfile.update({
     where: { id: businessProfileId },
     data: {
@@ -409,7 +416,7 @@ export async function downgradeProToFreeBusiness(
       subscriptionStatus: 'active',
       subscriptionEndsAt: endedAt ?? null,
       subscriptionAutoRenew: true,
-      isPublished: true,
+      isPublished: keepPublished,
       highlightCreditsRemaining: 0,
       topCreditsRemaining: 0,
       updatedAt: now,

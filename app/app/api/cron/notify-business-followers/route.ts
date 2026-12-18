@@ -3,12 +3,23 @@ import { notifyBusinessFollowersForListingId } from '@/lib/business/businessFoll
 
 export const dynamic = 'force-dynamic';
 
-export async function POST(request: NextRequest) {
-  const cronSecret =
+function resolveCronSecret(): string | null {
+  const secret =
     process.env.CRON_SECRET ||
     process.env.BOT_API_KEY ||
     process.env.INTERNAL_API_SECRET ||
-    'your-secret-key';
+    '';
+  const trimmed = secret.trim();
+  return trimmed || null;
+}
+
+export async function POST(request: NextRequest) {
+  const cronSecret = resolveCronSecret();
+  if (!cronSecret) {
+    console.error('[cron/notify-business-followers] CRON_SECRET/BOT_API_KEY not configured');
+    return NextResponse.json({ error: 'Server misconfigured' }, { status: 500 });
+  }
+
   const authHeader = request.headers.get('authorization');
   if (authHeader !== `Bearer ${cronSecret}`) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });

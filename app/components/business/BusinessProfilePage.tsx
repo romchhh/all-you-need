@@ -258,7 +258,10 @@ export function BusinessProfilePage({
 
       setProfile({
         ...data.profile,
-        activeListingsCount: listingsFromProfile.length,
+        activeListingsCount:
+          typeof data.profile?.activeListingsCount === 'number'
+            ? data.profile.activeListingsCount
+            : listingsFromProfile.length,
         portfolioImages: Array.isArray(data.profile?.portfolioImages) ? data.profile.portfolioImages : [],
         portfolioItems: Array.isArray(data.profile?.portfolioItems)
           ? data.profile.portfolioItems

@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma';
-import { buildListingImageUrl } from '@/lib/listings/imageUrl';
+import { buildListingImageUrl, isSyntheticListingImage } from '@/lib/listings/imageUrl';
 
 function parseImageList(raw: string | null | undefined): string[] {
   if (!raw) return [];
@@ -19,6 +19,7 @@ export function absoluteListingNotifyPhotoUrl(path: string): string {
   const raw = String(path || '').trim();
   if (!raw) return '';
   if (/^https?:\/\//i.test(raw)) return raw;
+  if (isSyntheticListingImage(raw)) return '';
 
   const base = (process.env.WEBAPP_URL || process.env.NEXT_PUBLIC_BASE_URL || '').replace(/\/$/, '');
   if (!base) return '';
@@ -50,9 +51,10 @@ export async function firstListingNotifyPhotoUrl(listingId: number): Promise<str
   const row = rows[0];
   if (!row) return '';
 
-  const candidates = [...parseImageList(row.images), ...parseImageList(row.optimizedImages)].sort(
-    (a, b) => rankPhotoPath(a) - rankPhotoPath(b),
-  );
+  const candidates = [...parseImageList(row.images), ...parseImageList(row.optimizedImages)]
+    .filter((path) => !isSyntheticListingImage(path))
+    .sort((a, b) => rankPhotoPath(a) - rankPhotoPath(b));
+
   for (const path of candidates) {
     const url = absoluteListingNotifyPhotoUrl(path);
     if (url) return url;

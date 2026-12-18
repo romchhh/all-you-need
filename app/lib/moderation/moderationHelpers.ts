@@ -237,6 +237,7 @@ export async function approveListing(listing: ListingWithUser): Promise<void> {
         title: listing.title,
         description: listing.description || '',
         location: listing.location || '',
+        profileType: listing.profileType,
       })
     )
     .catch((err) => {
@@ -518,6 +519,13 @@ export async function rejectListing(
     nowStr,
     listing.id
   );
+
+  // Allow business-follow notify again after edit + re-approve.
+  void import('@/lib/business/businessFollowNotifications')
+    .then(({ releaseBusinessFollowNotify }) => releaseBusinessFollowNotify(listing.id))
+    .catch((err) => {
+      console.error('[rejectListing] release business-follow claim:', err);
+    });
 
   if (listing.telegramId) {
     await sendListingRejectedNotification(

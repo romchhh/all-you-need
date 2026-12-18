@@ -52,9 +52,10 @@ async function claimBusinessFollowNotify(listingId: number): Promise<boolean> {
   return Number(result) > 0;
 }
 
-/** Якщо жодна відправка не вдалася — знімаємо claim, щоб cron міг повторити. */
-async function releaseBusinessFollowNotify(listingId: number): Promise<void> {
+/** Знімаємо claim — для retry після повного/часткового фейлу або reject. */
+export async function releaseBusinessFollowNotify(listingId: number): Promise<void> {
   try {
+    await ensureListingApiRawColumns();
     await prisma.$executeRawUnsafe(
       `UPDATE "Listing" SET "businessFollowersNotifiedAt" = NULL WHERE id = ?`,
       listingId,
@@ -76,7 +77,6 @@ async function sendFollowerNotice(
   if (photoUrl) {
     const photoOk = await sendTelegramPhoto(telegramId, photoUrl, message, options);
     if (photoOk) return true;
-    // Bad CDN / Telegram photo reject — still deliver text + buttons.
   }
   return sendTelegramMessage(telegramId, message, options);
 }
@@ -84,6 +84,7 @@ async function sendFollowerNotice(
 /**
  * Сповіщає підписників Business-профілю про нове активне оголошення (profileType=business).
  * Лише один раз на оголошення — не при редагуванні / презаливі.
+ * Якщо ніхто / не всі отримали — claim знімається, щоб cron міг повторити.
  */
 export async function notifyBusinessFollowersOfNewListing(params: {
   listingId: number;
@@ -182,7 +183,6 @@ export async function notifyBusinessFollowersOfNewListing(params: {
         }),
       );
 
-      // Формат під ТЗ Vayson: заголовок + назва + ціна + місто + пояснення + 2 кнопки.
       const message =
         lang === 'ru'
           ? `🔔 <b>Новое объявление от «${safeBiz}»</b>\n\n` +
@@ -231,16 +231,18 @@ export async function notifyBusinessFollowersOfNewListing(params: {
       (failedFollowerIds.length ? ` failed=[${failedFollowerIds.join(',')}]` : ''),
   );
 
-  if (notified === 0) {
+  // Keep claim only when EVERY follower was reached — otherwise cron can retry.
+  // Trade-off: successful recipients may get a duplicate on retry (acceptable vs silent drop).
+  if (notified < followers.length) {
     await releaseBusinessFollowNotify(params.listingId);
-    return { notified: 0, skipped: 'send_failed', followers: followers.length };
+    return {
+      notified,
+      skipped: notified === 0 ? 'send_failed' : 'partial_retryable',
+      followers: followers.length,
+    };
   }
 
-  return {
-    notified,
-    skipped: failedFollowerIds.length > 0 ? 'partial' : 'ok',
-    followers: followers.length,
-  };
+  return { notified, skipped: 'ok', followers: followers.length };
 }
 
 export async function notifyBusinessFollowersForListingId(

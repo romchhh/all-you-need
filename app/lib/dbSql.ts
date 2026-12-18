@@ -173,6 +173,7 @@ const PG_TIMESTAMP_COLUMNS = [
   'promotionEnds',
   'addedDate',
   'checkedAt',
+  'businessFollowersNotifiedAt',
 ];
 
 const PG_TIMESTAMP_COLUMN_SET = new Set(PG_TIMESTAMP_COLUMNS);

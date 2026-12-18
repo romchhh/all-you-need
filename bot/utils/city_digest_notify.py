@@ -155,10 +155,10 @@ async def send_city_digest_notifications(bot: Bot, max_listings_per_city: int = 
                 conn.commit()
                 continue
 
-            # Одержувачі підписки
+            # Одержувачі підписки (telegramId as text — safe for large IDs)
             cur.execute(
                 """
-                SELECT CAST(u.telegramId AS INTEGER), cs.userId
+                SELECT CAST(u.telegramId AS TEXT), cs.userId
                 FROM CitySubscription cs
                 JOIN User u ON cs.userId = u.id
                 WHERE cs.cityKey = ? AND u.isActive = 1
@@ -182,8 +182,10 @@ async def send_city_digest_notifications(bot: Bot, max_listings_per_city: int = 
             for tid_raw, sub_user_id_raw in subs:
                 if tid_raw is None or sub_user_id_raw is None:
                     continue
+                tid = str(tid_raw).strip()
+                if not tid:
+                    continue
                 try:
-                    tid = int(tid_raw)
                     sub_user_id = int(sub_user_id_raw)
                 except (TypeError, ValueError):
                     continue

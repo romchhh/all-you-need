@@ -9,6 +9,11 @@ vi.mock('@/lib/prisma', () => ({
 
 vi.mock('@/lib/telegram/telegramNotifications', () => ({
   sendTelegramMessage: vi.fn().mockResolvedValue(true),
+  sendTelegramPhoto: vi.fn().mockResolvedValue(false),
+}));
+
+vi.mock('@/lib/telegram/listingNotifyMedia', () => ({
+  firstListingNotifyPhotoUrl: vi.fn().mockResolvedValue(''),
 }));
 
 vi.mock('@/utils/userHelpers', () => ({
@@ -51,7 +56,7 @@ describe('notifySearchSubscribersOfNewMarketplaceListing', () => {
 
     expect(sendTelegramMessage).toHaveBeenCalledTimes(1);
     expect(sendTelegramMessage).toHaveBeenCalledWith(
-      111,
+      '111',
       expect.stringContaining('iPhone'),
       expect.any(Object)
     );
@@ -112,14 +117,16 @@ describe('notifySearchSubscribersForListingId', () => {
           description: 'Меблі',
           location: 'Berlin',
           status: 'active',
+          profileType: 'personal',
         },
       ])
-      .mockResolvedValueOnce([{ queryText: 'sofa' }])
+      .mockResolvedValueOnce([{ queryText: 'sofa', entityMode: 'listings' }])
       .mockResolvedValueOnce([
         {
           userId: 2,
           queryKey: 'sofa',
           queryText: 'sofa',
+          entityMode: 'listings',
           telegramId: '333',
         },
       ]);
@@ -129,5 +136,45 @@ describe('notifySearchSubscribersForListingId', () => {
     expect(result.ok).toBe(true);
     expect(result.matched).toBe(1);
     expect(sendTelegramMessage).toHaveBeenCalledTimes(1);
+    expect(sendTelegramMessage).toHaveBeenCalledWith(
+      '333',
+      expect.stringContaining('Sofa'),
+      expect.any(Object)
+    );
+  });
+
+  it('matches businesses-mode subscriptions only for business listings', async () => {
+    vi.mocked(prisma.$queryRawUnsafe)
+      .mockResolvedValueOnce([
+        {
+          id: 11,
+          userId: 1,
+          title: 'Coffee beans',
+          description: 'Roastery',
+          location: 'Berlin',
+          status: 'active',
+          profileType: 'business',
+        },
+      ])
+      .mockResolvedValueOnce([{ queryText: 'coffee', entityMode: 'businesses' }])
+      .mockResolvedValueOnce([
+        {
+          userId: 2,
+          queryKey: 'coffee',
+          queryText: 'coffee',
+          entityMode: 'businesses',
+          telegramId: '444',
+        },
+      ]);
+
+    const { notifySearchSubscribersForListingId } = await import('./searchSubscriptionNotifications');
+    const result = await notifySearchSubscribersForListingId(11);
+    expect(result.ok).toBe(true);
+    expect(result.matched).toBe(1);
+    expect(sendTelegramMessage).toHaveBeenCalledWith(
+      '444',
+      expect.stringContaining('Coffee'),
+      expect.any(Object)
+    );
   });
 });

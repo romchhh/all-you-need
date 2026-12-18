@@ -71,4 +71,13 @@ describe('POST /api/cron/notify-search-subscribers', () => {
     expect(res.status).toBe(200);
     expect(notifySearchSubscribersForListingId).toHaveBeenCalledWith(7);
   });
+
+  it('returns 500 when no cron secret is configured', async () => {
+    delete process.env.CRON_SECRET;
+    delete process.env.BOT_API_KEY;
+    delete process.env.INTERNAL_API_SECRET;
+    const res = await post({ listingId: 1 }, 'Bearer your-secret-key');
+    expect(res.status).toBe(500);
+    expect(notifySearchSubscribersForListingId).not.toHaveBeenCalled();
+  });
 });

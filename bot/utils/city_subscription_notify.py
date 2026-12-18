@@ -82,11 +82,14 @@ def listing_city_key_from_location(location: str) -> str:
     return normalize_city_input(first)
 
 
-def _user_language(cursor: sqlite3.Cursor, telegram_id: int) -> str:
+def _user_language(cursor: sqlite3.Cursor, telegram_id: int | str) -> str:
     try:
+        tid = str(telegram_id).strip()
+        if not tid:
+            return "uk"
         cursor.execute(
-            "SELECT language FROM User WHERE CAST(telegramId AS INTEGER) = ?",
-            (telegram_id,),
+            "SELECT language FROM User WHERE CAST(telegramId AS TEXT) = ?",
+            (tid,),
         )
         row = cursor.fetchone()
         if row and row[0] in ("uk", "ru"):
@@ -189,20 +192,19 @@ async def notify_city_subscribers_marketplace(bot: Bot, listing_id: int) -> None
 
         cursor.execute(
             """
-            SELECT CAST(u.telegramId AS INTEGER)
+            SELECT CAST(u.telegramId AS TEXT)
             FROM CitySubscription cs
             JOIN User u ON cs.userId = u.id
             WHERE cs.cityKey = ? AND cs.userId != ? AND u.isActive = 1
             """,
             (city_key, author_user_id),
         )
-        recipients: List[int] = []
+        recipients: List[str] = []
         for r in cursor.fetchall():
             if r and r[0] is not None:
-                try:
-                    recipients.append(int(r[0]))
-                except (TypeError, ValueError):
-                    continue
+                tid = str(r[0]).strip()
+                if tid:
+                    recipients.append(tid)
 
         print(
             f"[city_subscription_notify] listing={listing_id} cityKey={city_key} "

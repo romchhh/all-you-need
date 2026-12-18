@@ -20,7 +20,7 @@ async def _notify_business_followers_listing(listing_id: int) -> None:
         or ""
     ).strip()
     if not secret:
-        logger.debug("business-follow notify skipped: no CRON_SECRET/BOT_API_KEY")
+        logger.warning("business-follow notify skipped: no CRON_SECRET/BOT_API_KEY")
         return
 
     url = f"{base}/api/cron/notify-business-followers"
@@ -53,7 +53,7 @@ async def _notify_business_followers_listing(listing_id: int) -> None:
                     except Exception:
                         pass
     except Exception as e:
-        logger.debug("business-follow notify failed listing=%s: %s", listing_id, e)
+        logger.warning("business-follow notify failed listing=%s: %s", listing_id, e)
 
 
 def schedule_business_follow_notify(listing_id: int) -> None:
@@ -62,5 +62,18 @@ def schedule_business_follow_notify(listing_id: int) -> None:
     try:
         loop = asyncio.get_running_loop()
     except RuntimeError:
+        # Sync caller (no running loop) — still deliver, don't silently drop.
+        logger.warning(
+            "business-follow notify: no running loop, asyncio.run listing=%s",
+            listing_id,
+        )
+        try:
+            asyncio.run(_notify_business_followers_listing(listing_id))
+        except Exception as e:
+            logger.warning(
+                "business-follow notify schedule failed listing=%s: %s",
+                listing_id,
+                e,
+            )
         return
     loop.create_task(_notify_business_followers_listing(listing_id))

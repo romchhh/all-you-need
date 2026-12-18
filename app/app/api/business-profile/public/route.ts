@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Business profile not found' }, { status: 404 });
     }
 
-    const { profile, user } = data;
+    const { profile, user, activeListingsCount } = data;
     let listings: Awaited<ReturnType<typeof fetchPublicBusinessVitrineListings>> = [];
     try {
       // mode=all: прямий SELECT по userId (не IN з bigint-пасткою).
@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
     } catch (listingErr) {
       logApiError('business-profile/public listings', listingErr);
     }
-    const activeListingsCount = listings.length;
+    // Real COUNT from helper — not listings.length (vitrine capped at 200).
     const vitrineListingIds = listings.map((listing) => listing.id);
 
     let isFollowing = false;

@@ -13,6 +13,12 @@ function escapeHtmlTelegram(text: string): string {
     .replace(/>/g, '&gt;');
 }
 
+function normalizeTelegramChatId(raw: unknown): string {
+  if (raw == null) return '';
+  if (typeof raw === 'bigint') return raw.toString();
+  return String(raw).trim();
+}
+
 /**
  * Сповіщає підписників міста (крім автора) про нове активне оголошення в маркетплейсі.
  * Викликати без await після схвалення модерацією, щоб не блокувати відповідь адмінці.
@@ -42,7 +48,7 @@ export async function notifyCitySubscribersOfNewMarketplaceListing(params: {
      WHERE cs.cityKey = ? AND cs.userId != ? AND ${sqlBooleanIsTrue('u.isActive')}`,
     cityKey,
     params.userId
-  )) as Array<{ telegramId: number }>;
+  )) as Array<{ telegramId: string }>;
 
   console.log(
     `[CitySubscription] listing=${params.listingId} cityKey=${cityKey} subscribers=${rows.length}`
@@ -56,14 +62,8 @@ export async function notifyCitySubscribersOfNewMarketplaceListing(params: {
   const safeCity = escapeHtmlTelegram(cityKey);
 
   for (const row of rows) {
-    const rawTid = row.telegramId as number | bigint | string;
-    const tid =
-      typeof rawTid === 'bigint'
-        ? Number(rawTid)
-        : typeof rawTid === 'string'
-          ? parseInt(rawTid, 10)
-          : Number(rawTid);
-    if (!tid || !Number.isFinite(tid)) continue;
+    const tid = normalizeTelegramChatId(row.telegramId);
+    if (!tid) continue;
 
     const lang = await getUserLanguage(tid);
     const openUrl = getListingMiniAppLink(params.listingId);
