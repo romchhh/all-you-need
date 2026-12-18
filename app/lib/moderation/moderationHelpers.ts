@@ -250,6 +250,7 @@ export async function approveListing(listing: ListingWithUser): Promise<void> {
         userId: listing.userId,
         title: listing.title,
         profileType: listing.profileType,
+        status: 'active',
         price: listing.price,
         currency: listing.currency,
         isFree: listing.isFree,

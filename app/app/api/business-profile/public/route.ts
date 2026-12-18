@@ -4,6 +4,7 @@ import {
   expireBusinessProfileIfNeeded,
   getPublicBusinessProfileByTelegramId,
   isBusinessProfileActive,
+  isBusinessProfilePubliclyVisible,
   formatBusinessMemberSince,
 } from '@/lib/businessProfileHelpers';
 import { prisma } from '@/lib/prisma';
@@ -196,8 +197,7 @@ export async function POST(request: NextRequest) {
 
     await expireBusinessProfileIfNeeded(businessUser.id);
     const profile = await prisma.businessProfile.findUnique({ where: { userId: businessUser.id } });
-
-    if (!profile || !isBusinessProfileActive(profile)) {
+    if (!profile) {
       return NextResponse.json({ error: 'Business profile not active' }, { status: 404 });
     }
 
@@ -210,6 +210,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    // Unfollow always allowed (even if business paused / unpublished).
     if (action === 'unfollow') {
       if (!existing) {
         return NextResponse.json({
@@ -230,6 +231,11 @@ export async function POST(request: NextRequest) {
         isFollowing: false,
         followersCount: updated.followersCount,
       });
+    }
+
+    // Follow only when cabinet is usable and profile is publicly visible.
+    if (!isBusinessProfileActive(profile) || !isBusinessProfilePubliclyVisible(profile)) {
+      return NextResponse.json({ error: 'Business profile not active' }, { status: 404 });
     }
 
     if (existing) {

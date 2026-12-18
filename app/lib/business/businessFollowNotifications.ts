@@ -97,6 +97,23 @@ async function releaseBusinessFollowNotify(listingId: number): Promise<void> {
   }
 }
 
+async function sendFollowerNotice(
+  telegramId: string,
+  photoUrl: string,
+  message: string,
+  options: {
+    disable_web_page_preview: true;
+    reply_markup: { inline_keyboard: Array<Array<{ text: string; url: string }>> };
+  },
+): Promise<boolean> {
+  if (photoUrl) {
+    const photoOk = await sendTelegramPhoto(telegramId, photoUrl, message, options);
+    if (photoOk) return true;
+    // Bad CDN / Telegram photo reject — still deliver text + buttons.
+  }
+  return sendTelegramMessage(telegramId, message, options);
+}
+
 /**
  * Сповіщає підписників Business-профілю про нове активне оголошення (profileType=business).
  * Лише один раз на оголошення — не при редагуванні / презаливі.
@@ -106,14 +123,19 @@ export async function notifyBusinessFollowersOfNewListing(params: {
   userId: number;
   title: string;
   profileType?: string | null;
+  status?: string | null;
   price?: string | null;
   currency?: string | null;
   isFree?: boolean | number | null;
   location?: string | null;
-}): Promise<{ notified: number; skipped: string }> {
+}): Promise<{ notified: number; skipped: string; followers?: number }> {
   const profileType = String(params.profileType || 'personal').toLowerCase();
   if (profileType !== 'business') {
     return { notified: 0, skipped: 'not_business_listing' };
+  }
+
+  if (params.status != null && String(params.status) !== 'active') {
+    return { notified: 0, skipped: 'listing_not_active' };
   }
 
   const profile = await prisma.businessProfile.findUnique({
@@ -152,12 +174,12 @@ export async function notifyBusinessFollowersOfNewListing(params: {
   )) as Array<{ followerUserId: number; telegramId: string }>;
 
   if (followers.length === 0) {
-    return { notified: 0, skipped: 'no_followers' };
+    return { notified: 0, skipped: 'no_followers', followers: 0 };
   }
 
   const claimed = await claimBusinessFollowNotify(params.listingId);
   if (!claimed) {
-    return { notified: 0, skipped: 'already_notified' };
+    return { notified: 0, skipped: 'already_notified', followers: followers.length };
   }
 
   const photoUrl = await firstListingPhotoUrl(params.listingId);
@@ -172,9 +194,14 @@ export async function notifyBusinessFollowersOfNewListing(params: {
   const openBusinessUrl = getUserProfileMiniAppLink(sellerTelegramId);
 
   let notified = 0;
+  const failedFollowerIds: number[] = [];
+
   for (const follower of followers) {
     const tid = String(follower.telegramId || '').trim();
-    if (!tid) continue;
+    if (!tid) {
+      failedFollowerIds.push(follower.followerUserId);
+      continue;
+    }
 
     try {
       const lang = (await getUserLanguage(tid)) === 'ru' ? 'ru' : 'uk';
@@ -187,18 +214,19 @@ export async function notifyBusinessFollowersOfNewListing(params: {
         }),
       );
 
+      // Формат під ТЗ Vayson: заголовок + назва + ціна + місто + пояснення + 2 кнопки.
       const message =
         lang === 'ru'
-          ? `🔔 <b>Новое объявление от ${safeBiz}</b>\n\n` +
-            `${safeTitle}\n\n` +
+          ? `🔔 <b>Новое объявление от «${safeBiz}»</b>\n\n` +
+            `«${safeTitle}»\n\n` +
             `💶 ${priceLabel}\n` +
             `📍 ${safeCity}\n\n` +
-            `Вы получили это уведомление, поскольку подписаны на данный бизнес.`
-          : `🔔 <b>Нове оголошення від ${safeBiz}</b>\n\n` +
-            `${safeTitle}\n\n` +
+            `Вы подписаны на этот Business-профиль.`
+          : `🔔 <b>Нове оголошення від «${safeBiz}»</b>\n\n` +
+            `«${safeTitle}»\n\n` +
             `💶 ${priceLabel}\n` +
             `📍 ${safeCity}\n\n` +
-            `Ви отримали це сповіщення, бо підписані на цей бізнес.`;
+            `Ви підписані на цей Business-профіль.`;
 
       const options = {
         disable_web_page_preview: true as const,
@@ -220,32 +248,36 @@ export async function notifyBusinessFollowersOfNewListing(params: {
         },
       };
 
-      const ok = photoUrl
-        ? await sendTelegramPhoto(tid, photoUrl, message, options)
-        : await sendTelegramMessage(tid, message, options);
-
+      const ok = await sendFollowerNotice(tid, photoUrl, message, options);
       if (ok) notified += 1;
+      else failedFollowerIds.push(follower.followerUserId);
       await new Promise((r) => setTimeout(r, 40));
     } catch (err) {
+      failedFollowerIds.push(follower.followerUserId);
       console.error('[BusinessFollow notify] follower failed', follower.followerUserId, err);
     }
   }
 
   console.log(
-    `[BusinessFollow] listing=${params.listingId} business=${profile.id} followers=${followers.length} notified=${notified}`,
+    `[BusinessFollow] listing=${params.listingId} business=${profile.id} followers=${followers.length} notified=${notified}` +
+      (failedFollowerIds.length ? ` failed=[${failedFollowerIds.join(',')}]` : ''),
   );
 
   if (notified === 0) {
     await releaseBusinessFollowNotify(params.listingId);
-    return { notified: 0, skipped: 'send_failed' };
+    return { notified: 0, skipped: 'send_failed', followers: followers.length };
   }
 
-  return { notified, skipped: 'ok' };
+  return {
+    notified,
+    skipped: failedFollowerIds.length > 0 ? 'partial' : 'ok',
+    followers: followers.length,
+  };
 }
 
 export async function notifyBusinessFollowersForListingId(
   listingId: number,
-): Promise<{ notified: number; skipped: string }> {
+): Promise<{ notified: number; skipped: string; followers?: number }> {
   const rows = (await prisma.$queryRawUnsafe(
     `SELECT id, "userId", title, price, currency, "isFree", location,
             COALESCE("profileType", 'personal') as "profileType", status
@@ -274,6 +306,7 @@ export async function notifyBusinessFollowersForListingId(
     userId: listing.userId,
     title: listing.title,
     profileType: listing.profileType,
+    status: listing.status,
     price: listing.price,
     currency: listing.currency,
     isFree: listing.isFree,

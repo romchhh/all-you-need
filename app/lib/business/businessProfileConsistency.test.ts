@@ -59,3 +59,25 @@ describe('isPublishedFlag', () => {
     expect(isPublishedFlag('false')).toBe(false);
   });
 });
+
+describe('paused / inactive business stays hidden', () => {
+  it('hides active+unpublished pause from public and notify gates', () => {
+    expect(
+      isBusinessProfilePubliclyVisible({
+        subscriptionStatus: 'active',
+        isPublished: false,
+        plan: 'business',
+      })
+    ).toBe(false);
+  });
+
+  it('hides hard-deactivated expired+unpublished profiles', () => {
+    expect(
+      isBusinessProfilePubliclyVisible({
+        subscriptionStatus: 'expired',
+        isPublished: false,
+        plan: 'business',
+      })
+    ).toBe(false);
+  });
+});

@@ -19,9 +19,12 @@ import {
   parseBusinessDirections,
   serializeBusinessDirections,
 } from '@/lib/businessSphereConstants';
-import { sqlNow } from '@/lib/dbSql';
-import { isBusinessProfileActive as isBusinessProfileActiveCore } from '@/lib/businessCabinetState';
-import { isBusinessProfilePubliclyVisible } from '@/lib/businessCabinetState';
+import { sqlBooleanIsTrue, sqlNow } from '@/lib/dbSql';
+import {
+  isBusinessProfileActive as isBusinessProfileActiveCore,
+  isBusinessProfilePubliclyVisible,
+  isPublishedFlag,
+} from '@/lib/businessCabinetState';
 
 export { parseLinkedListingIds } from '@/lib/businessProfileSettings';
 export type { BusinessCabinetState } from '@/lib/businessCabinetState';
@@ -500,7 +503,7 @@ export async function expireDueBusinessSubscriptions(limit = 200): Promise<numbe
 
 /**
  * Free Business: полагодити legacy expired після PRO.
- * Не форсить isPublished=true якщо кабінет уже active — це навмисна пауза власника.
+ * Не чіпаємо unpublished (пауза / hard deactivate) і не форсимо isPublished=true.
  */
 export async function repairFreeBusinessProfileIfNeeded(userId: number): Promise<void> {
   const profile = await prisma.businessProfile.findUnique({ where: { userId } });
@@ -517,15 +520,16 @@ export async function repairFreeBusinessProfileIfNeeded(userId: number): Promise
     return;
   }
 
-  // Active + unpublished = пауза через deactivate — не чіпаємо.
+  // Пауза (active + unpublished) або hard deactivate (expired + unpublished) — не чіпаємо.
+  if (!isPublishedFlag(profile.isPublished)) return;
   if (profile.subscriptionStatus === 'active') return;
 
+  // Published, але застряг у expired/draft — лише відновлюємо статус кабінету, без зміни паузи.
   await prisma.businessProfile.update({
     where: { id: profile.id },
     data: {
       plan: 'business',
       subscriptionStatus: 'active',
-      isPublished: true,
       highlightCreditsRemaining: 0,
       topCreditsRemaining: 0,
       updatedAt: new Date(),
@@ -539,6 +543,7 @@ export async function repairStaleFreeBusinessProfilesForSearch(limit = 80): Prom
   const rows = (await prisma.$queryRawUnsafe(
     `SELECT userId FROM BusinessProfile
      WHERE TRIM(COALESCE(businessName, '')) != ''
+       AND ${sqlBooleanIsTrue('isPublished')}
        AND (
          subscriptionStatus != 'active'
          OR (
