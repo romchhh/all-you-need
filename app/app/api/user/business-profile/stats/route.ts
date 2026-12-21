@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { findUserByTelegramId, parseTelegramId } from '@/utils/userHelpers';
+import { findUserByTelegramId } from '@/utils/userHelpers';
 import { EMPTY_BUSINESS_PROFILE_STATS } from '@/lib/businessProfileConstants';
 import {
   expireBusinessProfileIfNeeded,
@@ -27,12 +27,25 @@ export async function GET(request: NextRequest) {
     if (!profile) {
       return NextResponse.json({ error: 'Business profile not found' }, { status: 404 });
     }
-    if (!isBusinessProfileActive(profile)) {
+
+    // Always return listing tab counts for the owner cabinet — even for draft/inactive
+    // subscription. Zeroing here made «На перевірці» show 0 while listings still loaded.
+    const stats = await getBusinessProfileStatsForUserId(user.id);
+    if (!stats) {
       return NextResponse.json(EMPTY_BUSINESS_PROFILE_STATS);
     }
-
-    const stats = await getBusinessProfileStatsForUserId(user.id);
-    return NextResponse.json(stats ?? EMPTY_BUSINESS_PROFILE_STATS);
+    if (!isBusinessProfileActive(profile)) {
+      return NextResponse.json({
+        ...EMPTY_BUSINESS_PROFILE_STATS,
+        activeListings: stats.activeListings,
+        totalListings: stats.totalListings,
+        pendingListings: stats.pendingListings,
+        inactiveListings: stats.inactiveListings,
+        favoritesTotal: stats.favoritesTotal,
+        followersCount: stats.followersCount,
+      });
+    }
+    return NextResponse.json(stats);
   } catch (error) {
     console.error('[BusinessProfile stats GET]', error);
     return NextResponse.json(EMPTY_BUSINESS_PROFILE_STATS);

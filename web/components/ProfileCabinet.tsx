@@ -181,7 +181,11 @@ export function ProfileCabinet(props: Props) {
     ...businessAnalytics,
     activeListings: businessStatsCounts.active,
     totalListings: businessStatsCounts.total,
-    pendingListings: businessStatsCounts.pending,
+    // Prefer analytics pending (includes moderationStatus=pending), not narrow listing-stats count.
+    pendingListings:
+      typeof businessAnalytics.pendingListings === 'number'
+        ? businessAnalytics.pendingListings
+        : businessStatsCounts.pending,
     inactiveListings: businessStatsCounts.inactive ?? 0,
   };
 

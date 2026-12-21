@@ -57,18 +57,20 @@ async def handle_moderation_approve(callback: types.CallbackQuery):
         except Exception as answer_err:
             print(f"callback.answer after approve failed listing={listing_id}: {answer_err}")
 
-        try:
-            if source == 'telegram':
+        # Marketplace approve via API already notifies the seller (approveListing).
+        if source == 'telegram':
+            try:
                 listing_data = get_telegram_listing_by_id(listing_id)
-            else:
-                listing_data = db.get_listing_by_id(listing_id)
-
-            if listing_data:
-                telegram_id = listing_data.get('sellerTelegramId')
-                if telegram_id:
-                    await send_approval_notification(telegram_id, listing_data, source, listing_id)
-        except Exception as notify_err:
-            print(f"Помилка сповіщення після схвалення оголошення {listing_id}: {notify_err}")
+                if listing_data:
+                    telegram_id = listing_data.get('sellerTelegramId')
+                    if telegram_id:
+                        await send_approval_notification(
+                            telegram_id, listing_data, source, listing_id
+                        )
+            except Exception as notify_err:
+                print(
+                    f"Помилка сповіщення після схвалення оголошення {listing_id}: {notify_err}"
+                )
 
         status_text = (
             f"✅ <b>Оголошення #{listing_id} схвалено</b>\n\n"

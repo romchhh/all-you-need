@@ -596,126 +596,121 @@ class ModerationManager:
                 
                 return success
             else:
-                # Для маркетплейсу - оновлюємо через API або напряму в БД
+                # Marketplace: same path as reject — Next.js approveListing (promos, notify, cache).
+                webapp_url = (
+                    os.getenv('WEBAPP_URL')
+                    or os.getenv('NEXT_PUBLIC_BASE_URL')
+                    or 'http://localhost:3000'
+                )
+                api_url = f"{webapp_url.rstrip('/')}/api/admin/moderation"
+                try:
+                    print(f"[approve_listing] Calling API for marketplace listing {listing_id}")
+                    async with aiohttp.ClientSession() as session:
+                        payload = {
+                            "listingId": listing_id,
+                            "action": "approve",
+                            "source": "marketplace",
+                        }
+                        headers = {}
+                        bot_api_key = (
+                            os.getenv('BOT_API_KEY')
+                            or os.getenv('TELEGRAM_BOT_API_KEY')
+                            or os.getenv('INTERNAL_API_SECRET')
+                        )
+                        if bot_api_key:
+                            headers['Authorization'] = f'Bearer {bot_api_key}'
+
+                        async with session.post(
+                            api_url,
+                            json=payload,
+                            headers=headers,
+                            timeout=aiohttp.ClientTimeout(total=60),
+                        ) as response:
+                            response_text = await response.text()
+                            print(
+                                f"[approve_listing] API status={response.status} "
+                                f"body={response_text[:400]}"
+                            )
+                            if response.status == 200:
+                                return True
+                            print(
+                                f"[approve_listing] API failed for {listing_id}, "
+                                f"falling back to direct SQL"
+                            )
+                except Exception as api_err:
+                    print(f"[approve_listing] API error for {listing_id}: {api_err}")
+
+                # Fallback: direct DB update (same as before) if API unreachable
                 conn = get_db_connection()
                 cursor = conn.cursor()
-                
-                admin_id = None
-                if admin_telegram_id:
-                    admin_id = self._get_admin_id_by_telegram_id(admin_telegram_id)
-                
-                cursor.execute(
-                    "SELECT publishedAt, expiresAt, status, moderationStatus FROM Listing WHERE id = ?",
-                    (listing_id,),
-                )
-                row = cursor.fetchone()
-                existing_published = row[0] if row else None
-                listing_snapshot = {
-                    'publishedAt': existing_published,
-                    'expiresAt': row[1] if row else None,
-                    'status': row[2] if row else None,
-                    'moderationStatus': row[3] if row else None,
-                }
-                reset_publication = self._should_reset_publication_date(listing_snapshot)
-                
-                # При перепублікації завжди оновлюємо expiresAt на нові 30 днів
-                published_at = _now_sqlite_utc() if reset_publication else (
-                    existing_published if existing_published else _now_sqlite_utc()
-                )
-                expires_at_dt = datetime.now(timezone.utc) + timedelta(days=30)
-                expires_at = expires_at_dt.strftime('%Y-%m-%d %H:%M:%S')
-                moderated_at = _now_sqlite_utc()
-                updated_at = _now_sqlite_utc()
+                try:
+                    admin_id = None
+                    if admin_telegram_id:
+                        admin_id = self._get_admin_id_by_telegram_id(admin_telegram_id)
 
-                cursor.execute("""
-                    UPDATE Listing
-                    SET moderationStatus = 'approved',
-                        status = 'active',
-                        publishedAt = ?,
-                        moderatedAt = ?,
-                        moderatedBy = ?,
-                        expiresAt = ?,
-                        updatedAt = ?
-                    WHERE id = ?
-                """, (published_at, moderated_at, admin_id, expires_at, updated_at, listing_id))
-                
-                success = cursor.rowcount > 0
-                conn.commit()
-                
-                # Перевіряємо реферальну винагороду після одобрення Listing (маркетплейс)
-                if success:
-                    try:
-                        # Отримуємо telegramId користувача
-                        cursor.execute("""
-                            SELECT CAST(telegramId AS TEXT) as telegramId
-                            FROM User
-                            WHERE id = (SELECT userId FROM Listing WHERE id = ?)
-                        """, (listing_id,))
-                        user_result = cursor.fetchone()
-                        if user_result and user_result[0]:
-                            seller_telegram_id = str(user_result[0]).strip()
-                            webapp_url = os.getenv('WEBAPP_URL') or os.getenv('NEXT_PUBLIC_BASE_URL') or 'http://localhost:3000'
-                            api_url = f"{webapp_url}/api/referral/check"
-                            
-                            async with aiohttp.ClientSession() as session:
-                                async with session.post(
-                                    api_url,
-                                    json={'telegramId': str(seller_telegram_id)},
-                                    timeout=aiohttp.ClientTimeout(total=10)
-                                ) as response:
-                                    if response.status == 200:
-                                        result = await response.json()
-                                        if result.get('rewardPaid'):
-                                            print(f"[approve_listing] Referral reward paid for user {seller_telegram_id}")
-                                    else:
-                                        print(f"[approve_listing] Failed to check referral reward: {response.status}")
-                    except Exception as ref_error:
-                        print(f"[approve_listing] Error checking referral reward: {ref_error}")
+                    cursor.execute(
+                        "SELECT publishedAt, expiresAt, status, moderationStatus FROM Listing WHERE id = ?",
+                        (listing_id,),
+                    )
+                    row = cursor.fetchone()
+                    if not row:
+                        return False
+                    existing_published = row[0]
+                    listing_snapshot = {
+                        'publishedAt': existing_published,
+                        'expiresAt': row[1],
+                        'status': row[2],
+                        'moderationStatus': row[3],
+                    }
+                    reset_publication = self._should_reset_publication_date(listing_snapshot)
+                    published_at = _now_sqlite_utc() if reset_publication else (
+                        existing_published if existing_published else _now_sqlite_utc()
+                    )
+                    expires_at = (
+                        datetime.now(timezone.utc) + timedelta(days=30)
+                    ).strftime('%Y-%m-%d %H:%M:%S')
+                    moderated_at = _now_sqlite_utc()
+                    updated_at = _now_sqlite_utc()
 
-                    # Сповіщення підписників міста — пакетами (дайджест), як при approve парсера
-                    try:
-                        from utils.city_digest_notify import enqueue_city_digest_listing
+                    cursor.execute(
+                        """
+                        UPDATE Listing
+                        SET moderationStatus = 'approved',
+                            status = 'active',
+                            publishedAt = ?,
+                            moderatedAt = ?,
+                            moderatedBy = ?,
+                            expiresAt = ?,
+                            updatedAt = ?
+                        WHERE id = ?
+                        """,
+                        (published_at, moderated_at, admin_id, expires_at, updated_at, listing_id),
+                    )
+                    success = cursor.rowcount > 0
+                    conn.commit()
+                    if success:
+                        try:
+                            from utils.city_digest_notify import enqueue_city_digest_listing
+                            from parser.notify.search_subscription import (
+                                schedule_search_subscription_notify,
+                            )
+                            from parser.notify.business_follow import (
+                                schedule_business_follow_notify,
+                            )
+                            from utils.marketplace_channel_publish import (
+                                publish_marketplace_listing_to_channels,
+                            )
 
-                        enqueue_city_digest_listing(listing_id)
-                    except Exception as notify_err:
-                        print(f"[approve_listing] City digest enqueue error: {notify_err}")
+                            enqueue_city_digest_listing(listing_id)
+                            schedule_search_subscription_notify(listing_id)
+                            schedule_business_follow_notify(listing_id)
+                            await publish_marketplace_listing_to_channels(self.bot, listing_id)
+                        except Exception as side_err:
+                            print(f"[approve_listing] fallback side-effects: {side_err}")
+                    return success
+                finally:
+                    conn.close()
 
-                    try:
-                        from parser.notify.search_subscription import (
-                            schedule_search_subscription_notify,
-                        )
-                        from parser.notify.business_follow import (
-                            schedule_business_follow_notify,
-                        )
-
-                        schedule_search_subscription_notify(listing_id)
-                        schedule_business_follow_notify(listing_id)
-                    except Exception as search_notify_err:
-                        print(
-                            f"[approve_listing] Search subscription notify error: {search_notify_err}"
-                        )
-
-                    # Дубль у Telegram-канали: послуги → SERVICES, нерухомість/робота/подія → TRADE
-                    try:
-                        from utils.marketplace_channel_publish import (
-                            publish_marketplace_listing_to_channels,
-                        )
-
-                        channel_result = await publish_marketplace_listing_to_channels(
-                            self.bot, listing_id
-                        )
-                        print(
-                            f"[approve_listing] Marketplace listing {listing_id} → channel "
-                            f"mode={channel_result.get('mode')} chats={channel_result.get('chat_ids')}"
-                        )
-                    except Exception as channel_err:
-                        print(
-                            f"[approve_listing] Channel duplicate error for {listing_id}: {channel_err}"
-                        )
-
-                conn.close()
-                return success
-                
         except Exception as e:
             print(f"Помилка схвалення оголошення: {e}")
             return False
