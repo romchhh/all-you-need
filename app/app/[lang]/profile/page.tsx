@@ -78,7 +78,14 @@ const ProfilePage = () => {
   }, [profile?.telegramId]);
 
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
-  const [selectedSeller, setSelectedSeller] = useState<{ telegramId: string; name: string; avatar: string; username?: string; phone?: string } | null>(null);
+  const [selectedSeller, setSelectedSeller] = useState<{
+    telegramId: string;
+    name: string;
+    avatar: string;
+    username?: string;
+    phone?: string;
+    listingProfileType?: 'personal' | 'business';
+  } | null>(null);
   const [favorites, setFavorites] = useState<Set<number>>(new Set());
   const [isCreateListingModalOpen, setIsCreateListingModalOpen] = useState(false);
   const [, setIsEditModalOpen] = useState(false);
@@ -413,7 +420,7 @@ const ProfilePage = () => {
           }}
           onToggleFavorite={toggleFavorite}
           onSelectListing={setSelectedListing}
-          onViewSellerProfile={(telegramId, name, avatar, username, phone) => {
+          onViewSellerProfile={(telegramId, name, avatar, username, phone, listingProfileType) => {
             // Зберігаємо посилання на картку товару перед відкриттям профілю
             previousListingRef.current = selectedListing;
             setSelectedSeller({ 
@@ -421,7 +428,10 @@ const ProfilePage = () => {
               name, 
               avatar,
               username: username || undefined,
-              phone: phone || undefined
+              phone: phone || undefined,
+              listingProfileType:
+                listingProfileType ||
+                (selectedListing?.profileType === 'business' ? 'business' : 'personal'),
             });
             setSelectedListing(null);
           }}
@@ -445,6 +455,7 @@ const ProfilePage = () => {
           sellerAvatar={selectedSeller.avatar}
           sellerUsername={selectedSeller.username}
           sellerPhone={selectedSeller.phone}
+          listingProfileType={selectedSeller.listingProfileType}
           onClose={() => {
             previousListingRef.current = null; // Очищаємо збережену картку
             setSelectedSeller(null);

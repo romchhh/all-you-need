@@ -170,7 +170,14 @@ export function useBazaarPage() {
   const debouncedSearchQuery = useDebounce(searchQuery, 800);
   const deferredSearchQuery = useDeferredValue(debouncedSearchQuery);
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
-  const [selectedSeller, setSelectedSeller] = useState<{ telegramId: string; name: string; avatar: string; username?: string; phone?: string } | null>(null);
+  const [selectedSeller, setSelectedSeller] = useState<{
+    telegramId: string;
+    name: string;
+    avatar: string;
+    username?: string;
+    phone?: string;
+    listingProfileType?: 'personal' | 'business';
+  } | null>(null);
   const [favorites, setFavorites] = useState<Set<number>>(new Set());
   const [isCreateListingModalOpen, setIsCreateListingModalOpen] = useState(false);
   const [isCategoriesModalOpen, setIsCategoriesModalOpen] = useState(false);
@@ -701,19 +708,7 @@ export function useBazaarPage() {
       ) {
         const cached = readBazaarListingsCache();
         if (cached?.listings?.length && cached.filterKey === filterKey) {
-          const cacheAge = Date.now() - (cached.timestamp || 0);
-          if (cacheAge < 10 * 60 * 1000) {
-            startTransition(() => {
-              setListings(cached.listings || []);
-              setTotalListings(cached.total || 0);
-              setHasMore((cached.listings?.length ?? 0) < (cached.total ?? 0));
-              setListingsOffset(cached.offset ?? PAGE_SIZE);
-            });
-            setInitialLoading(false);
-            setIsListingsRefreshing(false);
-            schedulePrefetchListingsImages(cached.listings || []);
-            return;
-          }
+          // Always show cache immediately, but never skip network — avoids stale inactive ads.
           startTransition(() => {
             setListings(cached.listings || []);
             setTotalListings(cached.total || 0);
@@ -1298,19 +1293,23 @@ export function useBazaarPage() {
       name: string,
       avatar: string,
       username?: string,
-      phone?: string
+      phone?: string,
+      listingProfileType?: 'personal' | 'business',
     ) => {
       showPageLoader({ minMs: 400 });
       setSelectedListing((current) => {
         previousListingRef.current = current;
+        setSelectedSeller({
+          telegramId,
+          name,
+          avatar,
+          username: username || undefined,
+          phone: phone || undefined,
+          listingProfileType:
+            listingProfileType ||
+            (current?.profileType === 'business' ? 'business' : 'personal'),
+        });
         return null;
-      });
-      setSelectedSeller({
-        telegramId,
-        name,
-        avatar,
-        username: username || undefined,
-        phone: phone || undefined,
       });
     },
     [showPageLoader]

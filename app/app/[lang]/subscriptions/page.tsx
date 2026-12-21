@@ -54,6 +54,7 @@ export default function SubscriptionsPage() {
     avatar: string;
     username?: string;
     phone?: string;
+    listingProfileType?: 'personal' | 'business';
   } | null>(null);
   const previousListingRef = useRef<Listing | null>(null);
   const overlayOpenRef = useRef(false);
@@ -168,7 +169,7 @@ export default function SubscriptionsPage() {
           onBack={closeListingOverlay}
           onToggleFavorite={toggleFavorite}
           onSelectListing={handleSelectListing}
-          onViewSellerProfile={(telegramId, name, avatar, username, phone) => {
+          onViewSellerProfile={(telegramId, name, avatar, username, phone, listingProfileType) => {
             previousListingRef.current = selectedListing;
             setSelectedSeller({
               telegramId,
@@ -176,6 +177,9 @@ export default function SubscriptionsPage() {
               avatar,
               username: username || undefined,
               phone: phone || undefined,
+              listingProfileType:
+                listingProfileType ||
+                (selectedListing?.profileType === 'business' ? 'business' : 'personal'),
             });
             setSelectedListing(null);
           }}
@@ -201,6 +205,7 @@ export default function SubscriptionsPage() {
           sellerAvatar={selectedSeller.avatar}
           sellerUsername={selectedSeller.username}
           sellerPhone={selectedSeller.phone}
+          listingProfileType={selectedSeller.listingProfileType}
           onClose={closeOverlay}
           onBackToPreviousListing={() => {
             if (previousListingRef.current) {

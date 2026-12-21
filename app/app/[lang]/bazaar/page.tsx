@@ -169,6 +169,7 @@ const BazaarPage = () => {
               sellerAvatar={selectedSeller.avatar}
               sellerUsername={selectedSeller.username}
               sellerPhone={selectedSeller.phone}
+              listingProfileType={selectedSeller.listingProfileType}
               onClose={handleCloseSeller}
               onBackToPreviousListing={handleBackToPreviousListing}
               onSelectListing={handleSelectListingFromSeller}

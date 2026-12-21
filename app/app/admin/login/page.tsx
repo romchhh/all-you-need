@@ -43,49 +43,45 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#1E201D] px-4 py-10">
+    <div className="flex min-h-screen items-center justify-center bg-[#F7F6F3] px-4 py-10">
       <form
         onSubmit={handleSubmit}
-        className="admin-login-card w-full rounded-2xl bg-[#EFF4E7] p-6 shadow-[0_20px_60px_rgba(0,0,0,0.35)] sm:p-7"
+        className="admin-login-card w-full rounded-lg border border-[#EAEAEA] bg-white p-6 sm:p-7"
         style={{ maxWidth: 380 }}
       >
-        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#313B2A]/70">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#787774]">
           TradeGround
         </p>
-        <h1 className="mt-1.5 text-[22px] font-bold tracking-tight text-[#1E201D]">
-          Вхід в адмінку
-        </h1>
-        <p className="mt-1.5 text-[12px] leading-snug text-[#313B2A]/75">
-          Сайт · Mini App · Бот · Парсер
-        </p>
+        <h1 className="mt-1.5 text-xl font-semibold tracking-tight text-[#1A1A1A]">Вхід</h1>
+        <p className="mt-1 text-xs text-[#787774]">Адмін-панель</p>
 
         {error ? (
-          <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-[12px] text-red-700">
+          <div className="mt-4 rounded-md border border-[#FDEBEC] bg-[#FDEBEC] px-3 py-2.5 text-xs text-[#9F2F2D]">
             {error}
           </div>
         ) : null}
 
         <label className="mt-5 block">
-          <span className="mb-1 block text-[11px] font-semibold text-[#313B2A]">Логін</span>
+          <span className="mb-1 block text-[11px] font-medium text-[#787774]">Логін</span>
           <input
             id="username"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             required
-            className="w-full rounded-xl border border-[#1E201D]/12 bg-white px-3.5 py-2.5 text-[14px] text-[#1E201D] outline-none focus:border-[#313B2A]"
+            className="w-full rounded-md border border-[#EAEAEA] bg-white px-3 py-2.5 text-sm text-[#1A1A1A] outline-none focus:border-[#1A1A1A]"
             autoComplete="username"
             autoFocus
           />
         </label>
         <label className="mt-3 block">
-          <span className="mb-1 block text-[11px] font-semibold text-[#313B2A]">Пароль</span>
+          <span className="mb-1 block text-[11px] font-medium text-[#787774]">Пароль</span>
           <input
             id="password"
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
-            className="w-full rounded-xl border border-[#1E201D]/12 bg-white px-3.5 py-2.5 text-[14px] text-[#1E201D] outline-none focus:border-[#313B2A]"
+            className="w-full rounded-md border border-[#EAEAEA] bg-white px-3 py-2.5 text-sm text-[#1A1A1A] outline-none focus:border-[#1A1A1A]"
             autoComplete="current-password"
           />
         </label>
@@ -93,7 +89,7 @@ export default function AdminLoginPage() {
         <button
           type="submit"
           disabled={loading}
-          className="mt-5 flex h-11 w-full items-center justify-center rounded-xl bg-[#C8E06A] text-[13px] font-semibold text-[#1E201D] transition-opacity hover:opacity-90 disabled:opacity-50"
+          className="mt-5 w-full rounded-md bg-[#1A1A1A] px-3 py-2.5 text-sm font-medium text-white transition-transform active:scale-[0.98] disabled:opacity-60"
         >
           {loading ? 'Вхід…' : 'Увійти'}
         </button>

@@ -134,11 +134,10 @@ export async function GET(request: NextRequest) {
       const queryParams: any[] = [normalizeTelegramIdForDb(userId)];
       
       if (!isOwnProfile) {
-        whereClause += " AND l.status != 'sold' AND l.status != 'hidden' AND l.status != 'deactivated' AND l.status != 'rejected' AND l.status != 'expired'";
-      }
-      // Додаємо фільтр за статусом, якщо він вказаний
-      if (status && status !== 'all') {
-        // Підтримка обох варіантів для сумісності; деактивовані = вручну деактивовані + закінчені за терміном (expired)
+        // Public seller profiles: only live ads (no pending/moderation leaks).
+        whereClause += ` AND l.status = 'active' AND (l.expiresAt IS NULL OR ${sqlDatetimeCompare('l.expiresAt')})`;
+      } else if (status && status !== 'all') {
+        // Owner cabinet filters
         if (status === 'deactivated') {
           whereClause += " AND (l.status = 'deactivated' OR l.status = 'hidden' OR l.status = 'expired')";
         } else if (status === 'inactive') {
@@ -147,7 +146,6 @@ export async function GET(request: NextRequest) {
         } else if (status === 'hidden') {
           whereClause += " AND (l.status = 'deactivated' OR l.status = 'hidden' OR l.status = 'expired')";
         } else if (status === 'pending_moderation') {
-          // Align with admin moderation queue + business cabinet badge.
           whereClause +=
             " AND (l.status = 'pending_moderation' OR l.status = 'pending' OR l.moderationStatus = 'pending')";
         } else {

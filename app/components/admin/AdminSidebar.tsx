@@ -54,7 +54,7 @@ const SECTIONS: NavSection[] = [
     ],
   },
   {
-    title: 'Гроші та система',
+    title: 'Система',
     items: [
       { href: '/admin/finances', label: 'Фінанси', match: 'prefix' },
       { href: '/admin/testing', label: 'Тестування', match: 'prefix' },
@@ -129,18 +129,17 @@ export default function AdminSidebar() {
 
   const nav = (
     <>
-      <div className="border-b border-white/10 px-5 py-5">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#C8E06A]">
+      <div className="border-b border-[#EAEAEA] px-5 py-5">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#787774]">
           TradeGround
         </p>
-        <h1 className="mt-1 text-[17px] font-bold tracking-tight">Адмінка</h1>
-        <p className="mt-1 text-[11px] text-white/50">Сайт · Mini App · Бот · Парсер</p>
+        <h1 className="mt-1 text-[15px] font-semibold tracking-tight text-[#1A1A1A]">Адмінка</h1>
       </div>
 
       <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
         {SECTIONS.map((section) => (
           <div key={section.title}>
-            <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/40">
+            <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#787774]">
               {section.title}
             </p>
             <div className="space-y-0.5">
@@ -152,17 +151,17 @@ export default function AdminSidebar() {
                     key={item.href}
                     href={item.href}
                     onClick={() => setOpen(false)}
-                    className={`flex items-center justify-between rounded-xl px-3 py-2.5 text-[13px] font-medium transition-colors ${
+                    className={`flex items-center justify-between rounded-md px-2.5 py-2 text-[13px] font-medium transition-colors ${
                       active
-                        ? 'bg-[#C8E06A] text-[#1E201D]'
-                        : 'text-white/75 hover:bg-white/5 hover:text-white'
+                        ? 'bg-[#1A1A1A] text-white'
+                        : 'text-[#2F3437] hover:bg-[#F0EFEC]'
                     }`}
                   >
-                    <span>{item.label}</span>
+                    <span className="truncate">{item.label}</span>
                     {badge != null && badge > 0 ? (
                       <span
-                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                          active ? 'bg-[#1E201D]/15 text-[#1E201D]' : 'bg-red-500 text-white'
+                        className={`ml-2 shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
+                          active ? 'bg-white/20 text-white' : 'bg-[#FDEBEC] text-[#9F2F2D]'
                         }`}
                       >
                         {badge > 99 ? '99+' : badge}
@@ -176,11 +175,11 @@ export default function AdminSidebar() {
         ))}
       </nav>
 
-      <div className="border-t border-white/10 p-3">
+      <div className="border-t border-[#EAEAEA] p-3">
         <button
           type="button"
           onClick={() => void logout()}
-          className="flex w-full items-center justify-center rounded-xl bg-white/5 px-3 py-2.5 text-[13px] font-semibold text-white/80 hover:bg-white/10 hover:text-white"
+          className="flex w-full items-center justify-center rounded-md border border-[#EAEAEA] bg-white px-3 py-2 text-[13px] font-medium text-[#2F3437] hover:bg-[#F7F6F3]"
         >
           Вийти
         </button>
@@ -190,14 +189,13 @@ export default function AdminSidebar() {
 
   return (
     <>
-      {/* Mobile menu button */}
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="fixed left-3 top-3 z-50 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#1E201D] text-[#EFF4E7] shadow-lg lg:hidden"
+        className="fixed left-3 top-3 z-50 inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#EAEAEA] bg-white text-[#1A1A1A] lg:hidden"
         aria-label="Меню"
       >
-        <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           {open ? (
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
           ) : (
@@ -206,14 +204,14 @@ export default function AdminSidebar() {
         </svg>
       </button>
 
-      {/* Desktop sidebar — always visible */}
-      <aside className="admin-sidebar fixed left-0 top-0 z-40 hidden h-full w-[260px] flex-col bg-[#1E201D] text-[#EFF4E7] lg:flex">
+      {/* Desktop: sticky column in flex shell — no fixed + ml overflow */}
+      <aside className="admin-sidebar sticky top-0 z-20 hidden h-screen w-56 shrink-0 flex-col border-r border-[#EAEAEA] bg-white lg:flex">
         {nav}
       </aside>
 
       {/* Mobile drawer */}
       <aside
-        className={`admin-sidebar fixed left-0 top-0 z-40 flex h-full w-[280px] flex-col bg-[#1E201D] text-[#EFF4E7] shadow-2xl transition-transform duration-300 lg:hidden ${
+        className={`admin-sidebar fixed left-0 top-0 z-40 flex h-full w-[min(280px,86vw)] flex-col border-r border-[#EAEAEA] bg-white transition-transform duration-200 lg:hidden ${
           open ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -221,7 +219,7 @@ export default function AdminSidebar() {
       </aside>
 
       {open ? (
-        <div className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={() => setOpen(false)} />
+        <div className="fixed inset-0 z-30 bg-black/30 lg:hidden" onClick={() => setOpen(false)} />
       ) : null}
     </>
   );

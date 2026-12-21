@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { normalizePgBoolean, sqlListingAutoRenewEnabled, sqlNow } from '@/lib/dbSql';
+import {
+  normalizePgBoolean,
+  sqlDatetimeLte,
+  sqlListingAutoRenewEnabled,
+  sqlNow,
+} from '@/lib/dbSql';
 import { sendListingExpiredNotification, sendListingAutoRenewedNotification } from '@/lib/telegram/telegramNotifications';
 import { executeInClause } from '@/utils/dbHelpers';
 import { ensureListingApiRawColumns } from '@/lib/prisma';
@@ -25,7 +30,7 @@ export async function POST(request: NextRequest) {
        FROM Listing l
        WHERE l.status = 'active'
          AND l.expiresAt IS NOT NULL
-         AND datetime(l.expiresAt) <= datetime(?)
+         AND ${sqlDatetimeLte('l.expiresAt', '?')}
          AND ${sqlListingAutoRenewEnabled('l')}`,
       now
     )) as Array<{ id: number; title: string; userId: number; expiresAt: string }>;
@@ -71,8 +76,8 @@ export async function POST(request: NextRequest) {
        FROM Listing l
        JOIN User u ON u.id = l.userId
        WHERE l.status = 'active'
-         AND datetime(l.expiresAt) <= datetime(?)
-         AND l.expiresAt IS NOT NULL`,
+         AND l.expiresAt IS NOT NULL
+         AND ${sqlDatetimeLte('l.expiresAt', '?')}`,
       now
     )) as Array<{
       id: number;
@@ -168,8 +173,8 @@ export async function GET(request: NextRequest) {
     const expiredListings = (await prisma.$queryRawUnsafe(
       `SELECT id, title, expiresAt FROM Listing
        WHERE status = 'active'
-         AND datetime(expiresAt) <= datetime(?)
-         AND expiresAt IS NOT NULL`,
+         AND expiresAt IS NOT NULL
+         AND ${sqlDatetimeLte('expiresAt', '?')}`,
       now
     )) as Array<{ id: number; title: string; expiresAt: string }>;
 

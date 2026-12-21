@@ -44,8 +44,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   if (isAuthenticated === null) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#EFF4E7] text-[#1E201D]">
-        Завантаження…
+      <div className="flex min-h-screen items-center justify-center bg-[#F7F6F3] text-[#1A1A1A]">
+        <p className="text-sm text-[#787774]">Завантаження…</p>
       </div>
     );
   }
@@ -53,12 +53,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   if (!isAuthenticated) return null;
 
   return (
-    <div className="min-h-screen bg-[#EFF4E7] text-[#1E201D]">
+    <div className="admin-shell bg-[#F7F6F3] text-[#1A1A1A]">
       <Suspense fallback={null}>
         <AdminSidebar />
       </Suspense>
-      <main className="min-h-screen w-full max-w-full overflow-x-hidden p-4 pt-14 sm:p-5 lg:ml-[260px] lg:p-7 lg:pt-7">
-        <div className="mx-auto w-full max-w-[1120px]">{children}</div>
+      <main className="admin-main pt-14 lg:pt-0">
+        <div className="mx-auto w-full max-w-6xl px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
+          {children}
+        </div>
       </main>
     </div>
   );

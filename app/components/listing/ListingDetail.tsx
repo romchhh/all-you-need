@@ -113,7 +113,14 @@ interface ListingDetailProps {
   onClose: () => void;
   onToggleFavorite: (id: number) => void;
   onSelectListing?: (listing: Listing) => void;
-  onViewSellerProfile?: (telegramId: string, name: string, avatar: string, username?: string, phone?: string) => void;
+  onViewSellerProfile?: (
+    telegramId: string,
+    name: string,
+    avatar: string,
+    username?: string,
+    phone?: string,
+    listingProfileType?: 'personal' | 'business',
+  ) => void;
   favorites: Set<number>;
   tg: TelegramWebApp | null;
   onBack?: () => void;
@@ -1317,7 +1324,8 @@ export const ListingDetail = ({
                 listing.businessSeller!.businessName,
                 listing.businessSeller!.logo || listing.seller.avatar,
                 listing.businessSeller!.sellerUsername || undefined,
-                listing.businessSeller!.phone || listing.seller.phone || undefined
+                listing.businessSeller!.phone || listing.seller.phone || undefined,
+                'business',
               )
             }
           />
@@ -1414,7 +1422,8 @@ export const ListingDetail = ({
                   listing.seller.name, 
                   listing.seller.avatar,
                   sellerUsername || undefined,
-                  sellerPhone || undefined
+                  sellerPhone || undefined,
+                  listing.profileType === 'business' ? 'business' : 'personal',
                 );
                 tg?.HapticFeedback.impactOccurred('light');
               }}

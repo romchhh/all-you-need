@@ -317,6 +317,7 @@ export function listingCityExtractExpr(column = 'location'): string {
 /** Prisma PG tables (PascalCase, quoted in DDL). Longest first so UserSession ≠ User. */
 const PRISMA_PG_TABLES = [
   'BusinessSubscriptionPurchase',
+  'BusinessReviewInvite',
   'ListingPackagePurchase',
   'SystemMonitorLog',
   'TelegramListing',
@@ -331,6 +332,7 @@ const PRISMA_PG_TABLES = [
   'BusinessFollow',
   'AnalyticsEvent',
   'SystemSettings',
+  'AuthIdentity',
   'ViewHistory',
   'UserSession',
   'Transaction',
@@ -362,8 +364,12 @@ const PRISMA_PG_COLUMNS = [
   'sellerTelegramId',
   'viewerTelegramId',
   'followerUserId',
+  'viewerUserId',
+  'businessUserId',
+  'providerUserId',
   'linkedListingIds',
   'followersCount',
+  'rawProfile',
   'optimizedImages',
   'promotionType',
   'promotionEnds',

@@ -16,12 +16,16 @@ const BusinessProfilePage = dynamic(
   { ssr: false }
 );
 
+export type ListingProfileType = 'personal' | 'business';
+
 interface SellerProfileRouterProps {
   sellerTelegramId: string;
   sellerName: string;
   sellerAvatar: string;
   sellerUsername?: string | null;
   sellerPhone?: string | null;
+  /** When opening from a listing — respect that listing's profileType. */
+  listingProfileType?: ListingProfileType | null;
   onClose: () => void;
   onSelectListing: (listing: Listing) => void;
   onToggleFavorite: (id: number) => void;
@@ -31,11 +35,25 @@ interface SellerProfileRouterProps {
 }
 
 export function SellerProfileRouter(props: SellerProfileRouterProps) {
-  const { sellerTelegramId } = props;
+  const { sellerTelegramId, listingProfileType } = props;
   const { show: showPageLoader, hide: hidePageLoader } = usePageTransition();
-  const [mode, setMode] = useState<'loading' | 'business' | 'personal'>('loading');
+  const [mode, setMode] = useState<'loading' | 'business' | 'personal'>(() => {
+    if (listingProfileType === 'personal') return 'personal';
+    if (listingProfileType === 'business') return 'business';
+    return 'loading';
+  });
 
   useEffect(() => {
+    // Listing context wins: personal ad must not jump to business vitrine.
+    if (listingProfileType === 'personal') {
+      setMode('personal');
+      return;
+    }
+    if (listingProfileType === 'business') {
+      setMode('business');
+      return;
+    }
+
     let cancelled = false;
     setMode('loading');
     fetch(`/api/business-profile/resolve?telegramId=${encodeURIComponent(sellerTelegramId)}`)
@@ -50,7 +68,7 @@ export function SellerProfileRouter(props: SellerProfileRouterProps) {
     return () => {
       cancelled = true;
     };
-  }, [sellerTelegramId]);
+  }, [sellerTelegramId, listingProfileType]);
 
   useEffect(() => {
     if (mode === 'loading') {

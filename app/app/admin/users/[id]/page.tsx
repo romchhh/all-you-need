@@ -98,12 +98,31 @@ export default function AdminUserDetailPage() {
   const fetchUser = async () => {
     try {
       setLoading(true);
+      setError('');
       const response = await fetch(`/api/admin/users/${id}`);
+      const data = await response.json().catch(() => ({}));
       if (response.ok) {
-        const data = await response.json();
-        setUser(data);
+        setUser({
+          ...data,
+          balance: Number(data.balance) || 0,
+          rating: Number(data.rating) || 0,
+          reviewsCount: Number(data.reviewsCount) || 0,
+          stats: {
+            listingsCount: Number(data.stats?.listingsCount) || 0,
+            activeListingsCount: Number(data.stats?.activeListingsCount) || 0,
+            pendingListingsCount: Number(data.stats?.pendingListingsCount) || 0,
+            soldListingsCount: Number(data.stats?.soldListingsCount) || 0,
+            totalViews: Number(data.stats?.totalViews) || 0,
+            favoritesCount: Number(data.stats?.favoritesCount) || 0,
+          },
+          recentListings: Array.isArray(data.recentListings) ? data.recentListings : [],
+          fullName: data.fullName || data.firstName || data.username || 'Користувач',
+        });
       } else {
-        setError('Помилка завантаження користувача');
+        setError(
+          [data.error, data.details].filter(Boolean).join(': ') ||
+            'Помилка завантаження користувача',
+        );
       }
     } catch (err) {
       setError('Помилка підключення до сервера');
@@ -155,7 +174,10 @@ export default function AdminUserDetailPage() {
         router.push('/admin/users');
       } else {
         const data = await response.json().catch(() => ({}));
-        alert(data.error || 'Помилка видалення користувача');
+        alert(
+          [data.error, data.details].filter(Boolean).join('\n') ||
+            'Помилка видалення користувача',
+        );
       }
     } catch (err) {
       alert('Помилка підключення до сервера');
@@ -265,7 +287,7 @@ export default function AdminUserDetailPage() {
     value: number | string;
     subtitle?: string;
   }) => (
-    <div className="bg-white rounded-lg shadow-md p-4 sm:p-6 hover:shadow-lg transition-shadow">
+    <div className="rounded-lg border border-[#EAEAEA] bg-white p-4 sm:p-6">
       <p className="text-xs sm:text-sm font-medium text-gray-900 truncate">{title}</p>
       <p className="text-2xl sm:text-3xl font-bold text-gray-900 mt-1 sm:mt-2">{value}</p>
       {subtitle && (
@@ -280,7 +302,7 @@ export default function AdminUserDetailPage() {
         <div className="flex-1 min-w-0">
           <button
             onClick={() => router.back()}
-            className="text-indigo-600 hover:text-indigo-900 mb-3 sm:mb-4 text-sm sm:text-base transition-colors"
+            className="mb-3 text-sm font-medium text-[#1A1A1A] underline-offset-2 hover:underline sm:mb-4"
           >
             ← Назад
           </button>
@@ -344,12 +366,12 @@ export default function AdminUserDetailPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <StatCard
           title="Рейтинг"
-          value={user.rating.toFixed(1)}
-          subtitle={`${user.reviewsCount} відгуків`}
+          value={Number(user.rating || 0).toFixed(1)}
+          subtitle={`${Number(user.reviewsCount || 0)} відгуків`}
         />
         <StatCard
           title="Баланс"
-          value={`${user.balance.toFixed(2)} EUR`}
+          value={`${Number(user.balance || 0).toFixed(2)} EUR`}
         />
         <StatCard
           title="Статус"
@@ -362,7 +384,7 @@ export default function AdminUserDetailPage() {
       </div>
 
       {/* Нарахування на баланс */}
-      <div className="bg-white rounded-lg shadow-md p-4 sm:p-6">
+      <div className="rounded-lg border border-[#EAEAEA] bg-white p-4 sm:p-6">
         <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-3 sm:mb-4">
           Нарахувати на баланс
         </h2>
@@ -407,7 +429,7 @@ export default function AdminUserDetailPage() {
       </div>
 
       {/* Контактна інформація */}
-      <div className="bg-white rounded-lg shadow-md p-4 sm:p-6">
+      <div className="rounded-lg border border-[#EAEAEA] bg-white p-4 sm:p-6">
         <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-3 sm:mb-4">
           Контактна інформація
         </h2>
@@ -481,63 +503,63 @@ export default function AdminUserDetailPage() {
           До 100 оголошень. Реклама нараховується без списання з балансу (запис у PromotionPurchase, метод admin).
         </p>
         {!user.recentListings?.length ? (
-          <div className="bg-white rounded-lg shadow-md p-6 text-gray-600 text-sm">
+          <div className="rounded-lg border border-[#EAEAEA] bg-white p-6 text-sm text-[#787774]">
             Немає оголошень
           </div>
         ) : (
-          <div className="bg-white rounded-lg shadow-md overflow-hidden">
-            <div className="overflow-x-auto overscroll-x-contain" style={{ WebkitOverflowScrolling: 'touch' }}>
-              <table className="w-full min-w-[1100px]">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th className="px-3 py-3 text-left text-xs font-medium text-gray-900 uppercase whitespace-nowrap sticky left-0 bg-gray-50 z-10 min-w-[180px]">
+          <div className="rounded-lg border border-[#EAEAEA] bg-white overflow-hidden">
+            <div className="admin-table-wrap">
+              <table>
+                <thead>
+                  <tr className="border-b border-[#EAEAEA] text-left text-[11px] uppercase tracking-[0.06em] text-[#787774]">
+                    <th className="px-3 py-2.5 font-medium whitespace-nowrap">
                       Назва
                     </th>
-                    <th className="px-3 py-3 text-left text-xs font-medium text-gray-900 uppercase whitespace-nowrap min-w-[90px]">
+                    <th className="px-3 py-2.5 font-medium whitespace-nowrap">
                       Статус
                     </th>
-                    <th className="px-3 py-3 text-left text-xs font-medium text-gray-900 uppercase whitespace-nowrap min-w-[200px]">
+                    <th className="px-3 py-2.5 font-medium whitespace-nowrap">
                       Реклама зараз
                     </th>
-                    <th className="px-3 py-3 text-left text-xs font-medium text-gray-900 uppercase whitespace-nowrap min-w-[220px]">
+                    <th className="px-3 py-2.5 font-medium whitespace-nowrap">
                       Нарахувати
                     </th>
-                    <th className="px-3 py-3 text-left text-xs font-medium text-gray-900 uppercase whitespace-nowrap min-w-[80px]">
+                    <th className="px-3 py-2.5 font-medium whitespace-nowrap">
                       Перегляди
                     </th>
-                    <th className="px-3 py-3 text-left text-xs font-medium text-gray-900 uppercase whitespace-nowrap min-w-[100px] sticky right-0 bg-gray-50 z-10">
+                    <th className="px-3 py-2.5 font-medium whitespace-nowrap">
                       Дії
                     </th>
                   </tr>
                 </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
+                <tbody>
                   {user.recentListings.map((listing) => {
                     const d = grantDraft(listing.id);
                     return (
-                      <tr key={listing.id} className="hover:bg-gray-50">
-                        <td className="px-3 py-3 text-sm text-gray-900 sticky left-0 bg-white z-10 min-w-[180px]">
+                      <tr key={listing.id} className="border-b border-[#F0EFEC] last:border-0">
+                        <td className="px-3 py-2.5 text-sm text-[#1A1A1A]">
                           <div className="max-w-[200px] truncate" title={listing.title}>
                             {listing.title}
                           </div>
-                          <div className="text-xs text-gray-500 mt-0.5">#{listing.id}</div>
+                          <div className="mt-0.5 text-xs text-[#787774]">#{listing.id}</div>
                         </td>
-                        <td className="px-3 py-3 whitespace-nowrap min-w-[90px]">
+                        <td className="px-3 py-2.5 whitespace-nowrap">
                           <span
-                            className={`px-2 py-1 text-xs rounded-full whitespace-nowrap ${
+                            className={`inline-block rounded px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${
                               listing.status === 'active'
-                                ? 'bg-green-100 text-green-800'
+                                ? 'bg-[#EDF3EC] text-[#346538]'
                                 : listing.status === 'pending' || listing.status === 'pending_moderation'
-                                  ? 'bg-yellow-100 text-yellow-800'
-                                  : 'bg-gray-100 text-gray-800'
+                                  ? 'bg-[#FBF3DB] text-[#956400]'
+                                  : 'bg-[#F0EFEC] text-[#787774]'
                             }`}
                           >
                             {listing.status}
                           </span>
                         </td>
-                        <td className="px-3 py-3 text-xs text-gray-800 min-w-[200px] max-w-[280px]">
+                        <td className="px-3 py-2.5 text-xs text-[#2F3437] max-w-[280px]">
                           {formatListingPromo(listing)}
                         </td>
-                        <td className="px-3 py-3 min-w-[220px]">
+                        <td className="px-3 py-2.5">
                           <div className="flex flex-wrap items-center gap-2">
                             <select
                               value={d.type}
@@ -547,7 +569,7 @@ export default function AdminUserDetailPage() {
                                   [listing.id]: { ...d, type: e.target.value },
                                 }))
                               }
-                              className="text-xs border border-gray-300 rounded px-2 py-1.5 text-gray-900 bg-white max-w-[140px]"
+                              className="max-w-[140px] rounded border border-[#EAEAEA] bg-white px-2 py-1.5 text-xs text-[#1A1A1A]"
                               disabled={grantingId === listing.id}
                             >
                               {PROMO_OPTIONS.map((o) => (
@@ -570,16 +592,16 @@ export default function AdminUserDetailPage() {
                                   },
                                 }))
                               }
-                              className="w-14 text-xs border border-gray-300 rounded px-2 py-1.5 text-gray-900"
+                              className="w-14 rounded border border-[#EAEAEA] px-2 py-1.5 text-xs text-[#1A1A1A]"
                               disabled={grantingId === listing.id}
                               title="Днів"
                             />
-                            <span className="text-xs text-gray-500">дн.</span>
+                            <span className="text-xs text-[#787774]">дн.</span>
                             <button
                               type="button"
                               onClick={() => handleGrantPromotion(listing.id)}
                               disabled={grantingId === listing.id}
-                              className="text-xs px-2 py-1.5 bg-emerald-600 text-white rounded hover:bg-emerald-700 disabled:opacity-50"
+                              className="rounded bg-[#1A1A1A] px-2 py-1.5 text-xs font-medium text-white disabled:opacity-50"
                             >
                               {grantingId === listing.id ? '…' : 'OK'}
                             </button>
@@ -587,23 +609,25 @@ export default function AdminUserDetailPage() {
                           {grantFlash?.listingId === listing.id && (
                             <p
                               className={`mt-1 text-xs ${
-                                grantFlash.kind === 'ok' ? 'text-green-700' : 'text-red-600'
+                                grantFlash.kind === 'ok' ? 'text-[#346538]' : 'text-[#9F2F2D]'
                               }`}
                             >
                               {grantFlash.text}
                             </p>
                           )}
                         </td>
-                        <td className="px-3 py-3 text-sm text-gray-900 whitespace-nowrap">{listing.views}</td>
-                        <td className="px-3 py-3 text-sm font-medium min-w-[100px] sticky right-0 bg-white z-10">
+                        <td className="px-3 py-2.5 text-sm tabular-nums text-[#1A1A1A] whitespace-nowrap">
+                          {listing.views}
+                        </td>
+                        <td className="px-3 py-2.5 text-sm">
                           <button
                             type="button"
                             onClick={() => router.push(`/admin/listings/${listing.id}`)}
-                            className="text-indigo-600 hover:text-indigo-900 transition-colors whitespace-nowrap text-xs"
+                            className="text-xs font-medium text-[#1A1A1A] underline-offset-2 hover:underline whitespace-nowrap"
                           >
-                            В адмінці
+                            Відкрити
                           </button>
-                          <div className="text-[10px] text-gray-500 mt-1">
+                          <div className="mt-1 text-[10px] text-[#787774]">
                             {new Date(listing.createdAt).toLocaleDateString('uk-UA')}
                           </div>
                         </td>
@@ -621,7 +645,7 @@ export default function AdminUserDetailPage() {
       <div>
         <button
           onClick={() => router.push(`/admin/listings?userId=${user.id}`)}
-          className="w-full sm:w-auto px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 transition-colors text-sm sm:text-base"
+          className="w-full rounded-md bg-[#1A1A1A] px-4 py-2 text-sm font-medium text-white sm:w-auto"
         >
           Переглянути всі оголошення користувача
         </button>

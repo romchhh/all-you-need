@@ -44,6 +44,7 @@ export default function SearchPage() {
     avatar: string;
     username?: string;
     phone?: string;
+    listingProfileType?: 'personal' | 'business';
   } | null>(null);
   const previousListingRef = useRef<Listing | null>(null);
   const overlayOpenRef = useRef(false);
@@ -371,7 +372,7 @@ export default function SearchPage() {
           onBack={closeListingOverlay}
           onToggleFavorite={toggleFavorite}
           onSelectListing={handleSelectListing}
-          onViewSellerProfile={(telegramId, name, avatar, username, phone) => {
+          onViewSellerProfile={(telegramId, name, avatar, username, phone, listingProfileType) => {
             previousListingRef.current = selectedListing;
             setSelectedSeller({
               telegramId,
@@ -379,6 +380,9 @@ export default function SearchPage() {
               avatar,
               username: username || undefined,
               phone: phone || undefined,
+              listingProfileType:
+                listingProfileType ||
+                (selectedListing?.profileType === 'business' ? 'business' : 'personal'),
             });
             setSelectedListing(null);
           }}
@@ -410,6 +414,7 @@ export default function SearchPage() {
           sellerAvatar={selectedSeller.avatar}
           sellerUsername={selectedSeller.username}
           sellerPhone={selectedSeller.phone}
+          listingProfileType={selectedSeller.listingProfileType}
           onClose={closeOverlay}
           onBackToPreviousListing={() => {
             if (previousListingRef.current) {

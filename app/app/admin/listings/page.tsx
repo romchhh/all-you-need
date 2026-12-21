@@ -43,6 +43,22 @@ function normalizeListingsTab(raw: string | null): ListingsTab {
   return 'website';
 }
 
+function sourceLabel(listing: Listing): string {
+  if (listing.source === 'telegram' || listing.createdVia === 'telegram_bot') return 'Telegram бот';
+  if (listing.source === 'website' || listing.createdVia === 'web') return 'Сайт';
+  return 'Mini App';
+}
+
+function statusTone(status: string): string {
+  if (status === 'active' || status === 'approved') return 'bg-[#EDF3EC] text-[#346538]';
+  if (status === 'pending' || status === 'pending_moderation') return 'bg-[#FBF3DB] text-[#956400]';
+  if (status === 'sold') return 'bg-[#E1F3FE] text-[#1F6C9F]';
+  return 'bg-[#F0EFEC] text-[#787774]';
+}
+
+const fieldClass =
+  'w-full rounded-md border border-[#EAEAEA] bg-white px-3 py-2 text-sm text-[#1A1A1A] outline-none focus:border-[#1A1A1A]';
+
 export default function AdminListingsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -54,10 +70,9 @@ export default function AdminListingsPage() {
   const limit = 50;
 
   const [activeTab, setActiveTab] = useState<ListingsTab>(() =>
-    normalizeListingsTab(searchParams?.get('source') || null)
+    normalizeListingsTab(searchParams?.get('source') || null),
   );
-  
-  // Filters
+
   const [statusFilter, setStatusFilter] = useState('all');
   const [dateFromFilter, setDateFromFilter] = useState('');
   const [dateToFilter, setDateToFilter] = useState('');
@@ -87,7 +102,7 @@ export default function AdminListingsPage() {
       } else {
         setError('Помилка завантаження оголошень');
       }
-    } catch (err) {
+    } catch {
       setError('Помилка підключення до сервера');
     } finally {
       setLoading(false);
@@ -95,36 +110,25 @@ export default function AdminListingsPage() {
   };
 
   useEffect(() => {
-    fetchListings();
+    void fetchListings();
   }, [page, statusFilter, dateFromFilter, dateToFilter, categoryFilter, searchFilter, activeTab]);
 
   const handleDelete = async (id: number) => {
-    if (!confirm('Ви впевнені, що хочете видалити це оголошення?')) {
-      return;
-    }
-
+    if (!confirm('Ви впевнені, що хочете видалити це оголошення?')) return;
     try {
-      const response = await fetch(`/api/admin/listings?id=${id}`, {
-        method: 'DELETE',
-      });
-
-      if (response.ok) {
-        fetchListings();
-      } else {
-        alert('Помилка видалення оголошення');
-      }
-    } catch (err) {
+      const response = await fetch(`/api/admin/listings?id=${id}`, { method: 'DELETE' });
+      if (response.ok) void fetchListings();
+      else alert('Помилка видалення оголошення');
+    } catch {
       alert('Помилка підключення до сервера');
     }
   };
 
-  const handleView = (id: number) => {
-    router.push(`/admin/listings/${id}`);
-  };
+  const handleView = (id: number) => router.push(`/admin/listings/${id}`);
 
   const handleApplyFilters = () => {
     setPage(1);
-    fetchListings();
+    void fetchListings();
   };
 
   const handleResetFilters = () => {
@@ -161,125 +165,99 @@ export default function AdminListingsPage() {
   };
 
   const handleSelectListing = (id: number) => {
-    const newSelected = new Set(selectedIds);
-    if (newSelected.has(id)) {
-      newSelected.delete(id);
-    } else {
-      newSelected.add(id);
-    }
-    setSelectedIds(newSelected);
-    setShowBulkActions(newSelected.size > 0);
+    const next = new Set(selectedIds);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setSelectedIds(next);
+    setShowBulkActions(next.size > 0);
   };
 
   const handleBulkDelete = async () => {
     if (selectedIds.size === 0) return;
-
-    if (!confirm(`Ви впевнені, що хочете видалити ${selectedIds.size} оголошень?`)) {
-      return;
-    }
-
+    if (!confirm(`Ви впевнені, що хочете видалити ${selectedIds.size} оголошень?`)) return;
     try {
-      const deletePromises = Array.from(selectedIds).map((id) =>
-        fetch(`/api/admin/listings?id=${id}`, { method: 'DELETE' })
+      await Promise.all(
+        Array.from(selectedIds).map((id) =>
+          fetch(`/api/admin/listings?id=${id}`, { method: 'DELETE' }),
+        ),
       );
-
-      await Promise.all(deletePromises);
       setSelectedIds(new Set());
       setShowBulkActions(false);
-      fetchListings();
-    } catch (err) {
+      void fetchListings();
+    } catch {
       alert('Помилка видалення оголошень');
     }
   };
 
   const handleBulkStatusChange = async (newStatus: string) => {
     if (selectedIds.size === 0) return;
-
-    if (!confirm(`Змінити статус ${selectedIds.size} оголошень на "${newStatus}"?`)) {
-      return;
-    }
-
+    if (!confirm(`Змінити статус ${selectedIds.size} оголошень на "${newStatus}"?`)) return;
     try {
-      const updatePromises = Array.from(selectedIds).map((id) =>
-        fetch(`/api/admin/listings/${id}/update-status`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ status: newStatus }),
-        })
+      await Promise.all(
+        Array.from(selectedIds).map((id) =>
+          fetch(`/api/admin/listings/${id}/update-status`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: newStatus }),
+          }),
+        ),
       );
-
-      await Promise.all(updatePromises);
       setSelectedIds(new Set());
       setShowBulkActions(false);
-      fetchListings();
-    } catch (err) {
+      void fetchListings();
+    } catch {
       alert('Помилка зміни статусу оголошень');
     }
   };
 
   if (loading && listings.length === 0) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-gray-900">Завантаження...</div>
+      <div className="flex min-h-[40vh] items-center justify-center text-sm text-[#787774]">
+        Завантаження…
       </div>
     );
   }
 
+  const tabs: { id: ListingsTab; label: string }[] = [
+    { id: 'website', label: 'Сайт' },
+    { id: 'mini_app', label: 'Mini App' },
+    { id: 'telegram', label: 'Telegram бот' },
+  ];
+
   return (
-    <div className="space-y-4 sm:space-y-6">
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">
-          Оголошення
-        </h1>
-        <p className="text-sm sm:text-base text-gray-900 mt-1 sm:mt-2">
-          Управління всіма оголошеннями
-        </p>
+    <div className="space-y-6">
+      <header>
+        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#787774]">Каталог</p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#1A1A1A]">Оголошення</h1>
+        <p className="mt-1 text-sm text-[#787774]">Усього: {total.toLocaleString()}</p>
+      </header>
+
+      <div className="flex flex-wrap gap-1 rounded-lg border border-[#EAEAEA] bg-white p-1">
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => handleTabChange(tab.id)}
+            className={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+              activeTab === tab.id
+                ? 'bg-[#1A1A1A] text-white'
+                : 'text-[#2F3437] hover:bg-[#F0EFEC]'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
-      {/* Tabs: сайт / Mini App / Telegram бот */}
-      <div className="bg-white rounded-lg shadow-md">
-        <div className="border-b border-gray-200">
-          <nav className="flex flex-wrap -mb-px" aria-label="Tabs">
-            {(
-              [
-                { id: 'website' as const, label: 'Сайт' },
-                { id: 'mini_app' as const, label: 'Telegram Mini App' },
-                { id: 'telegram' as const, label: 'Telegram бот' },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => handleTabChange(tab.id)}
-                className={`
-                  flex-1 min-w-[140px] px-4 py-3 text-center text-sm font-medium border-b-2 transition-colors
-                  ${
-                    activeTab === tab.id
-                      ? 'border-indigo-500 text-indigo-600'
-                      : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                  }
-                `}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </nav>
-        </div>
-      </div>
-
-      {/* Filters */}
-      <div className="bg-white rounded-lg shadow-md p-4 sm:p-6">
-        <h2 className="text-base sm:text-lg font-semibold text-gray-900 mb-3 sm:mb-4">
-          Фільтри
-        </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-          <div>
-            <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1">
-              Статус
-            </label>
+      <div className="rounded-lg border border-[#EAEAEA] bg-white p-4">
+        <p className="mb-3 text-sm font-semibold text-[#1A1A1A]">Фільтри</p>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <label className="block">
+            <span className="mb-1 block text-[11px] font-medium text-[#787774]">Статус</span>
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md bg-white text-gray-900 text-sm sm:text-base"
+              className={fieldClass}
             >
               <option value="all">Всі</option>
               <option value="pending_moderation">На модерації</option>
@@ -290,365 +268,256 @@ export default function AdminListingsPage() {
               <option value="deactivated">Зняті</option>
               <option value="expired">Прострочені</option>
             </select>
-          </div>
-
-          <div>
-            <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1">
-              Дата від
-            </label>
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-[11px] font-medium text-[#787774]">Дата від</span>
             <input
               type="date"
               value={dateFromFilter}
               onChange={(e) => setDateFromFilter(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md bg-white text-gray-900 text-sm sm:text-base"
+              className={fieldClass}
             />
-          </div>
-
-          <div>
-            <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1">
-              Дата до
-            </label>
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-[11px] font-medium text-[#787774]">Дата до</span>
             <input
               type="date"
               value={dateToFilter}
               onChange={(e) => setDateToFilter(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md bg-white text-gray-900 text-sm sm:text-base"
+              className={fieldClass}
             />
-          </div>
-
-          <div>
-            <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1">
-              Категорія
-            </label>
-            <select
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md bg-white text-gray-900 text-sm sm:text-base"
-            >
-              <option value="all">Всі</option>
-              {/* Категорії можна додати динамічно */}
-            </select>
-          </div>
-
-          <div className="sm:col-span-2">
-            <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1">
-              Пошук
-            </label>
+          </label>
+          <label className="block sm:col-span-2 lg:col-span-3">
+            <span className="mb-1 block text-[11px] font-medium text-[#787774]">Пошук</span>
             <input
               type="text"
               value={searchFilter}
               onChange={(e) => setSearchFilter(e.target.value)}
-              placeholder="Пошук по назві, опису, локації..."
-              className="w-full px-3 py-2 border border-gray-300 rounded-md bg-white text-gray-900 text-sm sm:text-base"
+              placeholder="Назва, опис, локація…"
+              className={fieldClass}
             />
-          </div>
+          </label>
         </div>
-
-        <div className="flex flex-wrap gap-2 mt-3 sm:mt-4">
+        <div className="mt-3 flex flex-wrap gap-2">
           <button
+            type="button"
             onClick={handleApplyFilters}
-            className="px-3 sm:px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 transition-colors text-sm sm:text-base"
+            className="rounded-md bg-[#1A1A1A] px-3 py-2 text-sm font-medium text-white"
           >
             Застосувати
           </button>
           <button
+            type="button"
             onClick={handleResetFilters}
-            className="px-3 sm:px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 transition-colors text-sm sm:text-base"
+            className="rounded-md border border-[#EAEAEA] bg-white px-3 py-2 text-sm font-medium text-[#2F3437] hover:bg-[#F7F6F3]"
           >
             Скинути
           </button>
         </div>
       </div>
 
-      {error && (
-        <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded text-sm sm:text-base">
+      {error ? (
+        <div className="rounded-lg border border-[#FDEBEC] bg-[#FDEBEC] px-4 py-3 text-sm text-[#9F2F2D]">
           {error}
         </div>
-      )}
+      ) : null}
 
-      {/* Bulk Actions */}
-      {showBulkActions && selectedIds.size > 0 && (
-        <div className="bg-indigo-50 border border-indigo-200 rounded-lg p-3 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
-          <div className="text-indigo-900 font-medium text-sm sm:text-base">
-            Вибрано: {selectedIds.size} оголошень
-          </div>
-          <div className="flex flex-wrap gap-2 w-full sm:w-auto">
+      {showBulkActions && selectedIds.size > 0 ? (
+        <div className="flex flex-col gap-3 rounded-lg border border-[#EAEAEA] bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-[#1A1A1A]">Вибрано: {selectedIds.size}</p>
+          <div className="flex flex-wrap gap-2">
             <select
-              onChange={(e) => handleBulkStatusChange(e.target.value)}
-              className="px-3 py-1.5 border border-indigo-300 rounded-md bg-white text-gray-900 text-xs sm:text-sm flex-1 sm:flex-none"
+              onChange={(e) => void handleBulkStatusChange(e.target.value)}
+              className={fieldClass + ' sm:w-auto'}
               defaultValue=""
             >
-              <option value="" disabled>Змінити статус...</option>
+              <option value="" disabled>
+                Змінити статус…
+              </option>
               <option value="approved">Схвалити</option>
               <option value="active">Активувати</option>
               <option value="hidden">Приховати</option>
             </select>
             <button
-              onClick={handleBulkDelete}
-              className="px-3 sm:px-4 py-1.5 bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors text-xs sm:text-sm"
+              type="button"
+              onClick={() => void handleBulkDelete()}
+              className="rounded-md bg-[#9F2F2D] px-3 py-2 text-sm font-medium text-white"
             >
-              Видалити вибрані
+              Видалити
             </button>
             <button
+              type="button"
               onClick={() => {
                 setSelectedIds(new Set());
                 setShowBulkActions(false);
               }}
-              className="px-3 sm:px-4 py-1.5 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 transition-colors text-xs sm:text-sm"
+              className="rounded-md border border-[#EAEAEA] px-3 py-2 text-sm font-medium text-[#2F3437]"
             >
               Скасувати
             </button>
           </div>
         </div>
-      )}
+      ) : null}
 
-      {/* Listings Table - Desktop */}
-      <div className="bg-white rounded-lg shadow-md hidden lg:block w-full">
-        <div className="overflow-x-auto overscroll-x-contain w-full" style={{ WebkitOverflowScrolling: 'touch', scrollbarWidth: 'thin' }}>
-          <table className="w-full min-w-[1200px]">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-3 py-3 text-left text-xs font-medium text-gray-900 uppercase tracking-wider whitespace-nowrap sticky left-0 bg-gray-50 z-20 border-r border-gray-200">
-                  <input
-                    type="checkbox"
-                    checked={selectedIds.size === listings.length && listings.length > 0}
-                    onChange={handleSelectAll}
-                    className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
-                  />
-                </th>
-                <th className="px-3 py-3 text-left text-xs font-medium text-gray-900 uppercase tracking-wider whitespace-nowrap min-w-[80px]">
-                  ID
-                </th>
-                <th className="px-3 py-3 text-left text-xs font-medium text-gray-900 uppercase tracking-wider whitespace-nowrap min-w-[180px]">
-                  Назва
-                </th>
-                <th className="px-3 py-3 text-left text-xs font-medium text-gray-900 uppercase tracking-wider whitespace-nowrap min-w-[140px]">
-                  Користувач
-                </th>
-                <th className="px-3 py-3 text-left text-xs font-medium text-gray-900 uppercase tracking-wider whitespace-nowrap min-w-[100px]">
-                  Статус
-                </th>
-                <th className="px-3 py-3 text-left text-xs font-medium text-gray-900 uppercase tracking-wider whitespace-nowrap min-w-[120px]">
-                  Джерело
-                </th>
-                <th className="px-3 py-3 text-left text-xs font-medium text-gray-900 uppercase tracking-wider whitespace-nowrap min-w-[100px]">
-                  Перегляди
-                </th>
-                <th className="px-3 py-3 text-left text-xs font-medium text-gray-900 uppercase tracking-wider whitespace-nowrap min-w-[120px]">
-                  Дата створення
-                </th>
-                <th className="px-3 py-3 text-left text-xs font-medium text-gray-900 uppercase tracking-wider whitespace-nowrap min-w-[240px] sticky right-0 bg-gray-50 z-20 border-l border-gray-200">
-                  Дії
-                </th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {listings.map((listing) => (
-                <tr key={listing.id} className="hover:bg-gray-50">
-                  <td className="px-3 py-4 whitespace-nowrap sticky left-0 bg-white z-10 border-r border-gray-200">
-                    <input
-                      type="checkbox"
-                      checked={selectedIds.has(listing.id)}
-                      onChange={() => handleSelectListing(listing.id)}
-                      className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
-                    />
-                  </td>
-                  <td className="px-3 py-4 whitespace-nowrap text-sm text-gray-900 font-medium min-w-[80px]">
-                    {listing.id}
-                  </td>
-                  <td className="px-3 py-4 text-sm text-gray-900 min-w-[180px]">
-                    <div className="max-w-[180px] truncate" title={listing.title}>{listing.title}</div>
-                  </td>
-                  <td className="px-3 py-4 whitespace-nowrap text-sm text-gray-900 min-w-[140px]">
-                    {listing.seller.firstName || listing.seller.username || 'Користувач'}
-                  </td>
-                  <td className="px-3 py-4 whitespace-nowrap min-w-[100px]">
-                    <span
-                      className={`
-                        px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full whitespace-nowrap
-                        ${
-                          listing.status === 'active'
-                            ? 'bg-green-100 text-green-800'
-                            : listing.status === 'pending'
-                            ? 'bg-yellow-100 text-yellow-800'
-                            : listing.status === 'sold'
-                            ? 'bg-blue-100 text-blue-800'
-                            : 'bg-gray-100 text-gray-800'
-                        }
-                      `}
-                    >
-                      {listing.status}
-                    </span>
-                  </td>
-                  <td className="px-3 py-4 whitespace-nowrap min-w-[120px]">
-                    <span className="text-sm text-gray-900">
-                      {listing.source === 'telegram' || listing.createdVia === 'telegram_bot'
-                        ? '📱 Telegram бот'
-                        : listing.source === 'website' || listing.createdVia === 'web'
-                          ? '💻 Сайт'
-                          : '📲 Mini App'}
-                    </span>
-                  </td>
-                  <td className="px-3 py-4 whitespace-nowrap text-sm text-gray-900 min-w-[100px]">
-                    {listing.views}
-                  </td>
-                  <td className="px-3 py-4 whitespace-nowrap text-sm text-gray-900 min-w-[120px]">
-                    {new Date(listing.createdAt).toLocaleDateString('uk-UA')}
-                  </td>
-                  <td className="px-3 py-4 whitespace-nowrap text-sm font-medium min-w-[240px] sticky right-0 bg-white z-10 border-l border-gray-200">
-                    <div className="flex flex-wrap gap-1.5">
-                      <button
-                        onClick={() => handleView(listing.id)}
-                        className="text-indigo-600 hover:text-indigo-900 transition-colors whitespace-nowrap text-xs"
-                      >
-                        Переглянути
-                      </button>
-                      <button
-                        onClick={() => router.push(`/admin/users/${listing.userId}`)}
-                        className="text-blue-600 hover:text-blue-900 transition-colors whitespace-nowrap text-xs"
-                      >
-                        Користувач
-                      </button>
-                      <button
-                        onClick={() => handleDelete(listing.id)}
-                        className="text-red-600 hover:text-red-900 transition-colors whitespace-nowrap text-xs"
-                      >
-                        Видалити
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Listings Cards - Mobile */}
-      <div className="lg:hidden space-y-3">
-        {listings.map((listing) => (
-          <div key={listing.id} className="bg-white rounded-lg shadow-md p-4 space-y-3">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3 flex-1 min-w-0">
+      <div className="admin-table-wrap hidden rounded-lg border border-[#EAEAEA] bg-white lg:block">
+        <table>
+          <thead>
+            <tr className="border-b border-[#EAEAEA] text-left text-[11px] uppercase tracking-[0.06em] text-[#787774]">
+              <th className="px-3 py-2.5 font-medium">
                 <input
                   type="checkbox"
-                  checked={selectedIds.has(listing.id)}
-                  onChange={() => handleSelectListing(listing.id)}
-                  className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 mt-1 flex-shrink-0"
+                  checked={selectedIds.size === listings.length && listings.length > 0}
+                  onChange={handleSelectAll}
                 />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1 flex-wrap">
-                    <span className="text-xs font-medium text-gray-900">ID: {listing.id}</span>
-                    <span
-                      className={`
-                        px-2 py-0.5 text-xs font-semibold rounded-full whitespace-nowrap
-                        ${
-                          listing.status === 'active'
-                            ? 'bg-green-100 text-green-800'
-                            : listing.status === 'pending'
-                            ? 'bg-yellow-100 text-yellow-800'
-                            : listing.status === 'sold'
-                            ? 'bg-blue-100 text-blue-800'
-                            : 'bg-gray-100 text-gray-800'
-                        }
-                      `}
+              </th>
+              <th className="px-3 py-2.5 font-medium">ID</th>
+              <th className="px-3 py-2.5 font-medium">Назва</th>
+              <th className="px-3 py-2.5 font-medium">Користувач</th>
+              <th className="px-3 py-2.5 font-medium">Статус</th>
+              <th className="px-3 py-2.5 font-medium">Джерело</th>
+              <th className="px-3 py-2.5 font-medium">Перегляди</th>
+              <th className="px-3 py-2.5 font-medium">Дата</th>
+              <th className="px-3 py-2.5 font-medium" />
+            </tr>
+          </thead>
+          <tbody>
+            {listings.map((listing) => (
+              <tr key={listing.id} className="border-b border-[#F0EFEC] last:border-0">
+                <td className="px-3 py-2.5">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.has(listing.id)}
+                    onChange={() => handleSelectListing(listing.id)}
+                  />
+                </td>
+                <td className="px-3 py-2.5 text-sm tabular-nums text-[#787774]">{listing.id}</td>
+                <td className="max-w-[200px] truncate px-3 py-2.5 text-sm text-[#1A1A1A]" title={listing.title}>
+                  {listing.title}
+                </td>
+                <td className="max-w-[140px] truncate px-3 py-2.5 text-sm text-[#787774]">
+                  {listing.seller.firstName || listing.seller.username || 'Користувач'}
+                </td>
+                <td className="px-3 py-2.5">
+                  <span
+                    className={`inline-block rounded px-2 py-0.5 text-[11px] font-medium ${statusTone(listing.status)}`}
+                  >
+                    {listing.status}
+                  </span>
+                </td>
+                <td className="px-3 py-2.5 text-sm text-[#787774]">{sourceLabel(listing)}</td>
+                <td className="px-3 py-2.5 text-sm tabular-nums text-[#1A1A1A]">{listing.views}</td>
+                <td className="px-3 py-2.5 text-sm tabular-nums text-[#787774]">
+                  {new Date(listing.createdAt).toLocaleDateString('uk-UA')}
+                </td>
+                <td className="px-3 py-2.5 text-right">
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleView(listing.id)}
+                      className="text-xs font-medium text-[#1A1A1A] underline-offset-2 hover:underline"
                     >
-                      {listing.status}
-                    </span>
-                    <span className="text-xs text-gray-900">
-                      {listing.source === 'telegram' || listing.createdVia === 'telegram_bot'
-                        ? '📱 Telegram бот'
-                        : listing.source === 'website' || listing.createdVia === 'web'
-                          ? '💻 Сайт'
-                          : '📲 Mini App'}
-                    </span>
+                      Відкрити
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => router.push(`/admin/users/${listing.userId}`)}
+                      className="text-xs font-medium text-[#787774] underline-offset-2 hover:underline"
+                    >
+                      Юзер
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDelete(listing.id)}
+                      className="text-xs font-medium text-[#9F2F2D] underline-offset-2 hover:underline"
+                    >
+                      Видалити
+                    </button>
                   </div>
-                  <h3 className="text-sm font-semibold text-gray-900 truncate mb-1">{listing.title}</h3>
-                  <p className="text-xs text-gray-900">Користувач: {listing.seller.firstName || listing.seller.username || 'Користувач'}</p>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="space-y-2 lg:hidden">
+        {listings.map((listing) => (
+          <div key={listing.id} className="rounded-lg border border-[#EAEAEA] bg-white p-3">
+            <div className="flex items-start gap-3">
+              <input
+                type="checkbox"
+                checked={selectedIds.has(listing.id)}
+                onChange={() => handleSelectListing(listing.id)}
+                className="mt-1"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs tabular-nums text-[#787774]">#{listing.id}</span>
+                  <span
+                    className={`rounded px-2 py-0.5 text-[11px] font-medium ${statusTone(listing.status)}`}
+                  >
+                    {listing.status}
+                  </span>
+                </div>
+                <p className="mt-1 text-sm font-medium text-[#1A1A1A]">{listing.title}</p>
+                <p className="mt-1 text-xs text-[#787774]">
+                  {listing.seller.firstName || listing.seller.username || 'Користувач'} ·{' '}
+                  {sourceLabel(listing)} · {listing.views} перегл.
+                </p>
+                <div className="mt-3 grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleView(listing.id)}
+                    className="rounded-md bg-[#1A1A1A] px-2 py-2 text-xs font-medium text-white"
+                  >
+                    Відкрити
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => router.push(`/admin/users/${listing.userId}`)}
+                    className="rounded-md border border-[#EAEAEA] px-2 py-2 text-xs font-medium text-[#2F3437]"
+                  >
+                    Юзер
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleDelete(listing.id)}
+                    className="rounded-md border border-[#FDEBEC] bg-[#FDEBEC] px-2 py-2 text-xs font-medium text-[#9F2F2D]"
+                  >
+                    Видалити
+                  </button>
                 </div>
               </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2 text-xs text-gray-900">
-              <div>
-                <span className="font-medium">Перегляди:</span> {listing.views}
-              </div>
-              <div>
-                <span className="font-medium">Дата:</span> {new Date(listing.createdAt).toLocaleDateString('uk-UA')}
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2 pt-2 border-t border-gray-200">
-              <button
-                onClick={() => handleView(listing.id)}
-                className="flex-1 px-3 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 transition-colors text-xs font-medium"
-              >
-                Переглянути
-              </button>
-              <button
-                onClick={() => router.push(`/admin/users/${listing.userId}`)}
-                className="flex-1 px-3 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors text-xs font-medium"
-              >
-                Користувач
-              </button>
-              <button
-                onClick={() => handleDelete(listing.id)}
-                className="flex-1 px-3 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors text-xs font-medium"
-              >
-                Видалити
-              </button>
             </div>
           </div>
         ))}
       </div>
 
-      {/* Pagination - Desktop */}
-      {total > limit && (
-        <div className="hidden lg:flex bg-gray-50 px-4 py-3 flex-row items-center justify-between border-t border-gray-200 rounded-lg mt-3">
-          <div className="text-sm text-gray-900">
-            Показано {((page - 1) * limit) + 1} - {Math.min(page * limit, total)} з {total}
-          </div>
+      {total > limit ? (
+        <div className="flex flex-col gap-3 rounded-lg border border-[#EAEAEA] bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-[#787774]">
+            {(page - 1) * limit + 1}–{Math.min(page * limit, total)} з {total}
+          </p>
           <div className="flex gap-2">
             <button
+              type="button"
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={page === 1}
-              className="px-3 py-1.5 border border-gray-300 rounded-md bg-white text-gray-900 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 transition-colors text-sm"
+              className="flex-1 rounded-md border border-[#EAEAEA] px-3 py-2 text-sm font-medium text-[#2F3437] disabled:opacity-40 sm:flex-none"
             >
               Назад
             </button>
             <button
+              type="button"
               onClick={() => setPage((p) => p + 1)}
               disabled={page * limit >= total}
-              className="px-3 py-1.5 border border-gray-300 rounded-md bg-white text-gray-900 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 transition-colors text-sm"
+              className="flex-1 rounded-md border border-[#EAEAEA] px-3 py-2 text-sm font-medium text-[#2F3437] disabled:opacity-40 sm:flex-none"
             >
               Вперед
             </button>
           </div>
         </div>
-      )}
-
-      {/* Pagination - Mobile */}
-      {total > limit && (
-        <div className="lg:hidden bg-gray-50 px-4 py-3 flex flex-col items-center justify-between gap-3 border-t border-gray-200 rounded-lg mt-3">
-          <div className="text-sm text-gray-900">
-            Показано {((page - 1) * limit) + 1} - {Math.min(page * limit, total)} з {total}
-          </div>
-          <div className="flex gap-2 w-full">
-            <button
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              disabled={page === 1}
-              className="flex-1 px-4 py-2 border border-gray-300 rounded-md bg-white text-gray-900 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 transition-colors text-sm font-medium"
-            >
-              Назад
-            </button>
-            <button
-              onClick={() => setPage((p) => p + 1)}
-              disabled={page * limit >= total}
-              className="flex-1 px-4 py-2 border border-gray-300 rounded-md bg-white text-gray-900 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 transition-colors text-sm font-medium"
-            >
-              Вперед
-            </button>
-          </div>
-        </div>
-      )}
+      ) : null}
     </div>
   );
 }

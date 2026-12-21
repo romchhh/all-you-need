@@ -185,9 +185,9 @@ iframe {
   height: auto;
 }
 
-/* Додаткові обмеження для модальних вікон */
-[class*="fixed"]:not([class*="gallery"]):not(button):not([class*="ImageGallery"]),
-[class*="absolute"]:not([class*="gallery"]):not(button):not([class*="ImageGallery"]) {
+/* Mini App only — never stretch admin fixed/absolute (sidebar was forced full-width). */
+body:not(.admin-panel) [class*="fixed"]:not([class*="gallery"]):not(button):not([class*="ImageGallery"]),
+body:not(.admin-panel) [class*="absolute"]:not([class*="gallery"]):not(button):not([class*="ImageGallery"]) {
   max-width: 100vw;
   left: 0;
   right: 0;
@@ -209,7 +209,43 @@ body:not(.admin-panel) .max-w-sm {
   max-width: 100%;
 }
 
-/* Адмінка: нормальні Tailwind max-width і без «розтягування» fixed/absolute */
+/* Адмінка: shell не ламається глобальним * { max-width:100% } / overflow clip */
+body.admin-panel {
+  overflow-x: hidden;
+  background: #f7f6f3;
+  color: #1a1a1a;
+  max-width: none;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+body.admin-panel #__next,
+body.admin-panel [data-nextjs-scroll-focus-boundary],
+body.admin-panel main,
+body.admin-panel .admin-shell,
+body.admin-panel .admin-main {
+  max-width: none;
+  width: auto;
+  overflow-x: visible;
+}
+
+body.admin-panel .admin-shell {
+  display: flex;
+  min-height: 100vh;
+  min-height: 100dvh;
+  width: 100%;
+}
+
+body.admin-panel .admin-main {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+body.admin-panel .admin-sidebar {
+  max-width: none;
+}
+
 body.admin-panel .max-w-md {
   max-width: 28rem;
 }
@@ -225,11 +261,65 @@ body.admin-panel .max-w-xl {
 body.admin-panel .max-w-2xl {
   max-width: 42rem;
 }
-/* Не чіпаємо сайдбар / toast / модалки адмінки — лише знімаємо глобальний max-width */
-body.admin-panel .admin-sidebar,
-body.admin-panel [class*='fixed'],
-body.admin-panel [class*='absolute'] {
+body.admin-panel .max-w-4xl {
+  max-width: 56rem;
+}
+body.admin-panel .max-w-5xl {
+  max-width: 64rem;
+}
+body.admin-panel .max-w-6xl {
+  max-width: 72rem;
+}
+
+/* Tables: scroll inside card instead of blowing the page */
+body.admin-panel table {
   max-width: none;
+  table-layout: auto;
+}
+
+body.admin-panel .admin-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+body.admin-panel .admin-table-wrap table {
+  table-layout: auto;
+  width: 100%;
+  min-width: 640px;
+  max-width: none;
+}
+
+/* Soften leftover heavy UI on older admin pages */
+body.admin-panel .shadow-md,
+body.admin-panel .shadow-lg,
+body.admin-panel .shadow-xl,
+body.admin-panel .shadow-2xl {
+  box-shadow: none !important;
+}
+
+body.admin-panel .bg-indigo-600,
+body.admin-panel .bg-blue-500,
+body.admin-panel .bg-blue-600 {
+  background-color: #1a1a1a !important;
+}
+
+body.admin-panel .hover\:bg-indigo-700:hover,
+body.admin-panel .hover\:bg-blue-600:hover,
+body.admin-panel .hover\:bg-blue-700:hover {
+  background-color: #333333 !important;
+}
+
+body.admin-panel .text-indigo-600,
+body.admin-panel .text-indigo-700,
+body.admin-panel .text-blue-600 {
+  color: #1a1a1a !important;
+}
+
+body.admin-panel .border-indigo-500 {
+  border-color: #1a1a1a !important;
 }
 
 /* Запобігаємо горизонтальному скролу для таблиць */

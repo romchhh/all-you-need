@@ -23,6 +23,7 @@ import { getResolvedImageUrl } from '@/utils/imageUtils';
 import { getBotBaseUrl, getBotStartLink } from '@/utils/botLinks';
 import { getProfileShareLink } from '@/utils/botLinks';
 import { getFavoritesFromStorage } from '@/utils/favorites';
+import { invalidateCache } from '@/utils/cache';
 import { resolvePaymentTelegramId } from '@/utils/paymentTelegramId';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -957,6 +958,8 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
                           showToast(t('editListing.listingMarkedSold'), 'success');
                           tg?.HapticFeedback.notificationOccurred('success');
                           setConfirmModal({ ...confirmModal, isOpen: false });
+                          invalidateCache('bazaarListingsState');
+                          invalidateCache('listings:');
                           await fetchListingsWithFilters(0, true);
                           void refetchStats();
                           router.refresh();
@@ -1904,6 +1907,8 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
             }
             
             // Оновлюємо список з урахуванням поточних фільтрів
+            invalidateCache('bazaarListingsState');
+            invalidateCache('listings:');
             await fetchListingsWithFilters(0, true);
             void refetchStats();
             
@@ -1925,6 +1930,8 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
             if (response.ok) {
               showToast(t('editListing.listingDeleted'), 'success');
               // Оновлюємо список з урахуванням поточних фільтрів
+              invalidateCache('bazaarListingsState');
+              invalidateCache('listings:');
               await fetchListingsWithFilters(0, true);
               void refetchStats();
               

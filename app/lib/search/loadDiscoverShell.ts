@@ -1,4 +1,5 @@
 import { prisma, executeWithRetry } from '@/lib/prisma';
+import { sqlDatetimeCompare } from '@/lib/dbSql';
 import { getListingDisplayDate, parseDbDate } from '@/utils/parseDbDate';
 import { formatPostedTimeUk } from '@/utils/formatPostedTimeUk';
 import { LISTING_FAVORITES_COUNT_SQL } from '@/lib/listingFavoritesCountSql';
@@ -9,6 +10,8 @@ import {
 } from '@/lib/business/businessSearchHelpers';
 import { attachBusinessSearchListingPreviews } from '@/lib/business/businessSearchListings';
 import { logApiError } from '@/lib/server/logApiError';
+
+const ACTIVE_LISTING_WHERE = `l.status = 'active' AND (l.expiresAt IS NULL OR ${sqlDatetimeCompare('l.expiresAt')})`;
 
 const LISTING_SELECT = `
   l.id,
@@ -24,6 +27,7 @@ const LISTING_SELECT = `
   l.location,
   l.views,
   l.status,
+  COALESCE(l.profileType, 'personal') as profileType,
   l.images,
   l.createdAt,
   l.publishedAt,
@@ -75,6 +79,7 @@ function formatListingRow(listing: Record<string, unknown>) {
     posted: display ? formatPostedTimeUk(display) : '',
     isFree: listing.isFree === 1 || listing.isFree === true,
     status: (listing.status as string) || 'active',
+    profileType: listing.profileType === 'business' ? 'business' : 'personal',
     favoritesCount: Number(listing.favoritesCount ?? 0),
   };
 }
@@ -99,7 +104,7 @@ export async function loadSearchDiscoverShell(options: {
           `SELECT ${LISTING_SELECT}
            FROM Listing l
            JOIN User u ON l.userId = u.id
-           WHERE l.status = 'active'
+           WHERE ${ACTIVE_LISTING_WHERE}
            ORDER BY l.views DESC, l.createdAt DESC
            LIMIT ?`,
           popularLimit
@@ -118,7 +123,7 @@ export async function loadSearchDiscoverShell(options: {
              JOIN Listing l ON l.id = vh.listingId
              JOIN User u ON l.userId = u.id
              WHERE vh.viewerTelegramId = ?
-               AND l.status = 'active'
+               AND ${ACTIVE_LISTING_WHERE}
              ORDER BY vh.viewedAt DESC
              LIMIT ?`,
             viewerId,

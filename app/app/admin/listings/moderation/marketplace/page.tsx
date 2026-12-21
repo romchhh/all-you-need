@@ -140,27 +140,27 @@ function MarketplaceModerationInner() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[40vh] items-center justify-center text-[#313B2A]">
+      <div className="flex min-h-[40vh] items-center justify-center text-sm text-[#787774]">
         Завантаження…
       </div>
     );
   }
 
   const viaLabel =
-    via === 'web' ? 'Сайт (web)' : via === 'mini_app' ? 'Mini App' : 'Усі джерела МП';
+    via === 'web' ? 'Сайт' : via === 'mini_app' ? 'Mini App' : 'Усі джерела МП';
 
   return (
-    <div>
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <div className="space-y-6">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#313B2A]/55">
+          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#787774]">
             Модерація · Marketplace
           </p>
-          <h1 className="mt-1 text-[26px] font-bold tracking-tight text-[#1E201D]">{viaLabel}</h1>
-          <p className="mt-1 text-[13px] text-[#313B2A]/70">
-            У черзі: <span className="font-semibold text-[#1E201D]">{listings.length}</span>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#1A1A1A]">{viaLabel}</h1>
+          <p className="mt-1 text-sm text-[#787774]">
+            У черзі: <span className="font-semibold tabular-nums text-[#1A1A1A]">{listings.length}</span>
           </p>
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-3 flex flex-wrap gap-1 rounded-lg border border-[#EAEAEA] bg-white p-1">
             {[
               { key: '', label: 'Усі' },
               { key: 'web', label: 'Сайт' },
@@ -173,10 +173,10 @@ function MarketplaceModerationInner() {
                     ? `/admin/listings/moderation/marketplace?via=${tab.key}`
                     : '/admin/listings/moderation/marketplace'
                 }
-                className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition-colors ${
+                className={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${
                   via === tab.key
-                    ? 'bg-[#1E201D] text-[#EFF4E7]'
-                    : 'bg-white text-[#313B2A] ring-1 ring-[#1E201D]/10 hover:bg-[#E8F0D4]/50'
+                    ? 'bg-[#1A1A1A] text-white'
+                    : 'text-[#2F3437] hover:bg-[#F0EFEC]'
                 }`}
               >
                 {tab.label}
@@ -187,29 +187,29 @@ function MarketplaceModerationInner() {
         <div className="flex flex-wrap gap-2">
           <Link
             href="/admin/listings/moderation"
-            className="rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-[#313B2A] ring-1 ring-[#1E201D]/10"
+            className="rounded-md border border-[#EAEAEA] bg-white px-3 py-2 text-sm font-medium text-[#2F3437]"
           >
-            ← Черга
+            Черга
           </Link>
           <Link
             href="/admin/listings/moderation/telegram"
-            className="rounded-full bg-[#1E201D] px-4 py-2 text-[13px] font-semibold text-[#EFF4E7]"
+            className="rounded-md bg-[#1A1A1A] px-3 py-2 text-sm font-medium text-white"
           >
             Канал / бот
           </Link>
         </div>
-      </div>
+      </header>
 
       {listings.length === 0 ? (
-        <div className="rounded-[24px] border border-dashed border-[#1E201D]/15 bg-white px-6 py-14 text-center">
-          <h2 className="text-xl font-semibold text-[#1E201D]">Немає оголошень на модерації</h2>
-          <p className="mt-2 text-[13px] text-[#313B2A]/70">
+        <div className="rounded-lg border border-dashed border-[#EAEAEA] bg-white px-6 py-14 text-center">
+          <h2 className="text-base font-semibold text-[#1A1A1A]">Немає оголошень на модерації</h2>
+          <p className="mt-1 text-sm text-[#787774]">
             Усі оголошення
             {via === 'web' ? ' з сайту' : via === 'mini_app' ? ' з Mini App' : ''} перевірено
           </p>
         </div>
       ) : (
-        <div className="grid gap-4">
+        <div className="space-y-3">
           {listings.map((listing) => {
             const userLabel = [
               listing.user.firstName,
@@ -221,37 +221,29 @@ function MarketplaceModerationInner() {
             return (
               <article
                 key={listing.id}
-                className="overflow-hidden rounded-[22px] border border-[#1E201D]/10 bg-white shadow-[0_8px_24px_rgba(30,32,29,0.04)]"
+                className="rounded-lg border border-[#EAEAEA] bg-white p-4"
               >
-                <div className="flex flex-col gap-4 p-4 sm:flex-row sm:gap-5 sm:p-5">
+                <div className="flex flex-col gap-4 sm:flex-row">
                   <img
                     src={getImageUrl(listing.images)}
                     alt=""
-                    className="h-40 w-full shrink-0 rounded-2xl object-cover sm:h-36 sm:w-36"
+                    className="h-40 w-full shrink-0 rounded-md object-cover sm:h-28 sm:w-28"
                     onError={(e) => {
                       (e.target as HTMLImageElement).src = '/placeholder.png';
                     }}
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-[17px] font-bold text-[#1E201D]">{listing.title}</h3>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                          listing.createdVia === 'web'
-                            ? 'bg-[#E8F0D4] text-[#313B2A]'
-                            : 'bg-[#EFF4E7] text-[#313B2A]'
-                        }`}
-                      >
+                      <h3 className="text-base font-semibold text-[#1A1A1A]">{listing.title}</h3>
+                      <span className="rounded px-2 py-0.5 text-[11px] font-medium bg-[#F0EFEC] text-[#787774]">
                         {listing.createdVia === 'web' ? 'Сайт' : 'Mini App'}
                       </span>
                     </div>
-                    <p className="mt-1 text-[18px] font-bold text-[#313B2A]">
+                    <p className="mt-1 text-sm font-medium tabular-nums text-[#1A1A1A]">
                       {listing.price} {listing.currency || 'EUR'}
                     </p>
-                    <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-[#313B2A]/75">
-                      {listing.description}
-                    </p>
-                    <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-[#313B2A]/70">
+                    <p className="mt-2 line-clamp-2 text-sm text-[#787774]">{listing.description}</p>
+                    <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#787774]">
                       <span>{listing.category}</span>
                       <span>{listing.location || 'Без локації'}</span>
                       <span>{userLabel || listing.user.email || 'Користувач'}</span>
@@ -269,7 +261,7 @@ function MarketplaceModerationInner() {
                         type="button"
                         onClick={() => void handleApprove(listing)}
                         disabled={actionLoading}
-                        className="inline-flex h-10 items-center rounded-xl bg-[#C8E06A] px-4 text-[13px] font-semibold text-[#1E201D] disabled:opacity-50"
+                        className="rounded-md bg-[#1A1A1A] px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
                       >
                         Схвалити
                       </button>
@@ -281,13 +273,13 @@ function MarketplaceModerationInner() {
                           setShowRejectModal(true);
                         }}
                         disabled={actionLoading}
-                        className="inline-flex h-10 items-center rounded-xl bg-[#1E201D] px-4 text-[13px] font-semibold text-white disabled:opacity-50"
+                        className="rounded-md border border-[#EAEAEA] px-3 py-2 text-sm font-medium text-[#2F3437] disabled:opacity-50"
                       >
                         Відхилити
                       </button>
                       <Link
                         href={`/admin/listings/${listing.id}`}
-                        className="inline-flex h-10 items-center rounded-xl bg-white px-4 text-[13px] font-semibold text-[#313B2A] ring-1 ring-[#1E201D]/12"
+                        className="rounded-md border border-[#EAEAEA] px-3 py-2 text-sm font-medium text-[#2F3437]"
                       >
                         Деталі
                       </Link>
@@ -301,24 +293,24 @@ function MarketplaceModerationInner() {
       )}
 
       {showRejectModal && selectedListing ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-[22px] bg-white p-6 shadow-2xl">
-            <h2 className="text-[18px] font-bold text-[#1E201D]">Відхилити оголошення</h2>
-            <p className="mt-2 text-[13px] text-[#313B2A]/75">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-md rounded-lg border border-[#EAEAEA] bg-white p-5">
+            <h2 className="text-base font-semibold text-[#1A1A1A]">Відхилити оголошення</h2>
+            <p className="mt-1 text-sm text-[#787774]">
               Вкажіть причину. За потреби кошти/пакет буде повернуто.
             </p>
             <textarea
               value={rejectionReason}
               onChange={(e) => setRejectionReason(e.target.value)}
               placeholder="Причина відхилення…"
-              className="mt-4 h-28 w-full resize-none rounded-2xl border border-[#1E201D]/15 bg-[#EFF4E7]/40 p-3 text-[14px] text-[#1E201D] outline-none focus:border-[#313B2A]"
+              className="mt-4 h-28 w-full resize-none rounded-md border border-[#EAEAEA] bg-white p-3 text-sm text-[#1A1A1A] outline-none focus:border-[#1A1A1A]"
             />
             <div className="mt-4 flex gap-2">
               <button
                 type="button"
                 onClick={() => void handleRejectConfirm()}
                 disabled={actionLoading || !rejectionReason.trim()}
-                className="flex-1 rounded-xl bg-[#1E201D] py-2.5 text-[13px] font-semibold text-white disabled:opacity-50"
+                className="flex-1 rounded-md bg-[#9F2F2D] py-2.5 text-sm font-medium text-white disabled:opacity-50"
               >
                 {actionLoading ? 'Обробка…' : 'Відхилити'}
               </button>
@@ -329,7 +321,7 @@ function MarketplaceModerationInner() {
                   setSelectedListing(null);
                 }}
                 disabled={actionLoading}
-                className="flex-1 rounded-xl bg-white py-2.5 text-[13px] font-semibold text-[#313B2A] ring-1 ring-[#1E201D]/12"
+                className="flex-1 rounded-md border border-[#EAEAEA] py-2.5 text-sm font-medium text-[#2F3437]"
               >
                 Скасувати
               </button>
@@ -347,7 +339,7 @@ export default function MarketplaceModerationPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-[40vh] items-center justify-center text-[#313B2A]">
+        <div className="flex min-h-[40vh] items-center justify-center text-sm text-[#787774]">
           Завантаження…
         </div>
       }

@@ -84,7 +84,14 @@ const CategoriesPage = () => {
   }, [lang, setLanguage]);
 
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
-  const [selectedSeller, setSelectedSeller] = useState<{ telegramId: string; name: string; avatar: string; username?: string; phone?: string } | null>(null);
+  const [selectedSeller, setSelectedSeller] = useState<{
+    telegramId: string;
+    name: string;
+    avatar: string;
+    username?: string;
+    phone?: string;
+    listingProfileType?: 'personal' | 'business';
+  } | null>(null);
   const previousListingRef = useRef<Listing | null>(null); // Зберігаємо картку товару перед відкриттям профілю продавця
   const [favorites, setFavorites] = useState<Set<number>>(new Set());
   const savedScrollPositionRef = useRef<number>(0);
@@ -821,7 +828,7 @@ const CategoriesPage = () => {
           }}
           onToggleFavorite={toggleFavorite}
           onSelectListing={setSelectedListing}
-          onViewSellerProfile={(telegramId, name, avatar, username, phone) => {
+          onViewSellerProfile={(telegramId, name, avatar, username, phone, listingProfileType) => {
             // Зберігаємо посилання на картку товару перед відкриттям профілю
             previousListingRef.current = selectedListing;
             setSelectedSeller({ 
@@ -829,7 +836,10 @@ const CategoriesPage = () => {
               name, 
               avatar,
               username: username || undefined,
-              phone: phone || undefined
+              phone: phone || undefined,
+              listingProfileType:
+                listingProfileType ||
+                (selectedListing?.profileType === 'business' ? 'business' : 'personal'),
             });
             setSelectedListing(null);
           }}
@@ -854,6 +864,7 @@ const CategoriesPage = () => {
           sellerAvatar={selectedSeller.avatar}
           sellerUsername={selectedSeller.username}
           sellerPhone={selectedSeller.phone}
+          listingProfileType={selectedSeller.listingProfileType}
           onClose={() => {
             // Зберігаємо позицію перед закриттям
             const currentScroll = window.scrollY || document.documentElement.scrollTop;
