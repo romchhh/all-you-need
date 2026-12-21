@@ -1,8 +1,10 @@
 import { prisma, ensureListingApiRawColumns } from '@/lib/prisma';
-import { sendTelegramMessage, sendTelegramPhoto } from '@/lib/telegram/telegramNotifications';
-import { firstListingNotifyPhotoUrl } from '@/lib/telegram/listingNotifyMedia';
+import {
+  sendTelegramMessage,
+  sendTelegramPhotoWithFallbacks,
+} from '@/lib/telegram/telegramNotifications';
+import { listingNotifyPhotoUrlCandidates } from '@/lib/telegram/listingNotifyMedia';
 import { getUserLanguage } from '@/utils/userHelpers';
-import { getListingMiniAppLink, getUserProfileMiniAppLink } from '@/utils/botLinks';
 import { getCurrencySymbol } from '@/utils/currency';
 import { listingCityKeyFromLocation } from '@/lib/city/cityNormalization';
 import { nowSQLite } from '@/utils/dateHelpers';
@@ -38,6 +40,60 @@ function formatPriceLine(params: {
   return `${raw}${symbol}`;
 }
 
+function webappHttpsBase(): string {
+  const base = (
+    process.env.WEBAPP_URL ||
+    process.env.NEXT_PUBLIC_BASE_URL ||
+    process.env.NEXT_PUBLIC_WEBAPP_URL ||
+    ''
+  ).replace(/\/$/, '');
+  return base.startsWith('https://') ? base : '';
+}
+
+/** Mini App HTTPS buttons — same pattern as approve/follower notifs (reliable taps). */
+function buildWebAppButtons(params: {
+  lang: 'ru' | 'uk';
+  listingId: number;
+  sellerTelegramId: string;
+  followerTelegramId: string;
+}): {
+  disable_web_page_preview: true;
+  reply_markup?: {
+    inline_keyboard: Array<Array<{ text: string; web_app: { url: string } }>>;
+  };
+} {
+  const base = webappHttpsBase();
+  if (!base) {
+    return { disable_web_page_preview: true };
+  }
+
+  const listingUrl =
+    `${base}/${params.lang}/bazaar?listing=${params.listingId}` +
+    `&telegramId=${encodeURIComponent(params.followerTelegramId)}`;
+  const businessUrl =
+    `${base}/${params.lang}/profile?telegramId=${encodeURIComponent(params.sellerTelegramId)}`;
+
+  return {
+    disable_web_page_preview: true,
+    reply_markup: {
+      inline_keyboard: [
+        [
+          {
+            text: params.lang === 'ru' ? 'Открыть объявление' : 'Відкрити оголошення',
+            web_app: { url: listingUrl },
+          },
+        ],
+        [
+          {
+            text: params.lang === 'ru' ? 'Перейти к бизнесу' : 'Перейти до бізнесу',
+            web_app: { url: businessUrl },
+          },
+        ],
+      ],
+    },
+  };
+}
+
 /** Атомарно «займає» право на разове сповіщення підписникам (редагування / презалив не повторюють). */
 async function claimBusinessFollowNotify(listingId: number): Promise<boolean> {
   await ensureListingApiRawColumns();
@@ -67,15 +123,12 @@ export async function releaseBusinessFollowNotify(listingId: number): Promise<vo
 
 async function sendFollowerNotice(
   telegramId: string,
-  photoUrl: string,
+  photoUrls: string[],
   message: string,
-  options: {
-    disable_web_page_preview: true;
-    reply_markup: { inline_keyboard: Array<Array<{ text: string; url: string }>> };
-  },
+  options: ReturnType<typeof buildWebAppButtons>,
 ): Promise<boolean> {
-  if (photoUrl) {
-    const photoOk = await sendTelegramPhoto(telegramId, photoUrl, message, options);
+  if (photoUrls.length > 0) {
+    const photoOk = await sendTelegramPhotoWithFallbacks(telegramId, photoUrls, message, options);
     if (photoOk) return true;
   }
   return sendTelegramMessage(telegramId, message, options);
@@ -151,7 +204,7 @@ export async function notifyBusinessFollowersOfNewListing(params: {
     return { notified: 0, skipped: 'already_notified', followers: followers.length };
   }
 
-  const photoUrl = await firstListingNotifyPhotoUrl(params.listingId);
+  const photoUrls = await listingNotifyPhotoUrlCandidates(params.listingId);
   const safeTitle = escapeHtmlTelegram(params.title);
   const safeBiz = escapeHtmlTelegram(profile.businessName || 'Business');
   const cityRaw =
@@ -159,8 +212,6 @@ export async function notifyBusinessFollowersOfNewListing(params: {
     String(params.location || '').trim() ||
     '—';
   const safeCity = escapeHtmlTelegram(cityRaw);
-  const openListingUrl = getListingMiniAppLink(params.listingId);
-  const openBusinessUrl = getUserProfileMiniAppLink(sellerTelegramId);
 
   let notified = 0;
   const failedFollowerIds: number[] = [];
@@ -183,6 +234,7 @@ export async function notifyBusinessFollowersOfNewListing(params: {
         }),
       );
 
+      // Формат під макет Vayson: заголовок + назва + ціна + місто + пояснення + 2 кнопки.
       const message =
         lang === 'ru'
           ? `🔔 <b>Новое объявление от «${safeBiz}»</b>\n\n` +
@@ -196,27 +248,14 @@ export async function notifyBusinessFollowersOfNewListing(params: {
             `📍 ${safeCity}\n\n` +
             `Ви підписані на цей Business-профіль.`;
 
-      const options = {
-        disable_web_page_preview: true as const,
-        reply_markup: {
-          inline_keyboard: [
-            [
-              {
-                text: lang === 'ru' ? 'Открыть объявление' : 'Відкрити оголошення',
-                url: openListingUrl,
-              },
-            ],
-            [
-              {
-                text: lang === 'ru' ? 'Перейти к бизнесу' : 'Перейти до бізнесу',
-                url: openBusinessUrl,
-              },
-            ],
-          ],
-        },
-      };
+      const options = buildWebAppButtons({
+        lang,
+        listingId: params.listingId,
+        sellerTelegramId,
+        followerTelegramId: tid,
+      });
 
-      const ok = await sendFollowerNotice(tid, photoUrl, message, options);
+      const ok = await sendFollowerNotice(tid, photoUrls, message, options);
       if (ok) notified += 1;
       else failedFollowerIds.push(follower.followerUserId);
       await new Promise((r) => setTimeout(r, 40));
@@ -228,11 +267,11 @@ export async function notifyBusinessFollowersOfNewListing(params: {
 
   console.log(
     `[BusinessFollow] listing=${params.listingId} business=${profile.id} followers=${followers.length} notified=${notified}` +
+      ` photos=${photoUrls.length}` +
       (failedFollowerIds.length ? ` failed=[${failedFollowerIds.join(',')}]` : ''),
   );
 
   // Keep claim only when EVERY follower was reached — otherwise cron can retry.
-  // Trade-off: successful recipients may get a duplicate on retry (acceptable vs silent drop).
   if (notified < followers.length) {
     await releaseBusinessFollowNotify(params.listingId);
     return {

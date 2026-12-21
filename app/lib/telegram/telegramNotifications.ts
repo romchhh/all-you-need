@@ -112,20 +112,22 @@ export async function sendTelegramPhoto(
   caption: string,
   options: Partial<TelegramMessageOptions> = {}
 ): Promise<boolean> {
-  try {
-    const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
-    if (!BOT_TOKEN || !photoUrl) return false;
+  const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
+  if (!BOT_TOKEN || !photoUrl) return false;
 
+  const captionSafe = caption.slice(0, 1024);
+  const replyMarkup = options.reply_markup;
+
+  // 1) Telegram fetches the URL itself (fast path).
+  try {
     const payload: Record<string, unknown> = {
       chat_id: chatId,
       photo: photoUrl,
-      caption: caption.slice(0, 1024),
+      caption: captionSafe,
       parse_mode: options.parse_mode || 'HTML',
       disable_notification: options.disable_notification ?? false,
     };
-    if (options.reply_markup) {
-      payload.reply_markup = options.reply_markup;
-    }
+    if (replyMarkup) payload.reply_markup = replyMarkup;
 
     const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto`, {
       method: 'POST',
@@ -133,16 +135,75 @@ export async function sendTelegramPhoto(
       body: JSON.stringify(payload),
     });
 
-    if (!response.ok) {
-      const error = await response.json().catch(() => ({}));
-      console.error('Telegram sendPhoto error:', error);
+    if (response.ok) return true;
+    const error = await response.json().catch(() => ({}));
+    console.error('Telegram sendPhoto URL error:', error);
+  } catch (error) {
+    console.error('Error sending Telegram photo by URL:', error);
+  }
+
+  // 2) Multipart upload — works when Telegram cannot reach our CDN/URL.
+  try {
+    const imgRes = await fetch(photoUrl, {
+      signal: AbortSignal.timeout(15000),
+      headers: { Accept: 'image/*,*/*' },
+    });
+    if (!imgRes.ok) {
+      console.error('Telegram sendPhoto fetch image failed:', imgRes.status, photoUrl);
+      return false;
+    }
+    const buf = Buffer.from(await imgRes.arrayBuffer());
+    if (buf.length < 100 || buf.length > 9_500_000) {
+      console.error('Telegram sendPhoto bad image size:', buf.length, photoUrl);
+      return false;
+    }
+
+    const contentType = (imgRes.headers.get('content-type') || '').toLowerCase();
+    const ext = contentType.includes('png')
+      ? 'png'
+      : contentType.includes('webp')
+        ? 'webp'
+        : 'jpg';
+    const form = new FormData();
+    form.append('chat_id', String(chatId));
+    form.append('caption', captionSafe);
+    form.append('parse_mode', options.parse_mode || 'HTML');
+    if (options.disable_notification) form.append('disable_notification', 'true');
+    if (replyMarkup) form.append('reply_markup', JSON.stringify(replyMarkup));
+    form.append(
+      'photo',
+      new Blob([new Uint8Array(buf)], { type: contentType || 'image/jpeg' }),
+      `photo.${ext}`,
+    );
+
+    const uploadRes = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto`, {
+      method: 'POST',
+      body: form,
+    });
+    if (!uploadRes.ok) {
+      const error = await uploadRes.json().catch(() => ({}));
+      console.error('Telegram sendPhoto upload error:', error);
       return false;
     }
     return true;
   } catch (error) {
-    console.error('Error sending Telegram photo:', error);
+    console.error('Error uploading Telegram photo:', error);
     return false;
   }
+}
+
+/** Try several photo URLs (and multipart fallback per URL) until one succeeds. */
+export async function sendTelegramPhotoWithFallbacks(
+  chatId: number | string,
+  photoUrls: string[],
+  caption: string,
+  options: Partial<TelegramMessageOptions> = {}
+): Promise<boolean> {
+  for (const url of photoUrls) {
+    if (!url) continue;
+    if (await sendTelegramPhoto(chatId, url, caption, options)) return true;
+  }
+  return false;
 }
 
 /** PRO закінчився — профіль лишається на безкоштовному Business. */
