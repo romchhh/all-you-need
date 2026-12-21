@@ -11,11 +11,9 @@ from main import bot
 from utils.moderation_manager import ModerationManager
 from utils.translations import t, get_user_lang
 from database_functions.telegram_listing_db import get_telegram_listing_by_id
-from database_functions.prisma_db import PrismaDB
 
 router = Router()
 moderation_manager = ModerationManager(bot)
-db = PrismaDB()
 
 
 class RejectReason(StatesGroup):
