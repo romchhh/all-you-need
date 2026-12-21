@@ -54,9 +54,13 @@ export async function getWebBusinessStats(userId: number): Promise<BusinessProfi
     const rows = (await prisma.$queryRawUnsafe(
       `SELECT
           COUNT(*) as "totalListings",
-          SUM(CASE WHEN status = 'active' OR status = 'approved' THEN 1 ELSE 0 END) as "activeListings",
-          SUM(CASE WHEN status = 'pending_moderation' THEN 1 ELSE 0 END) as "pendingListings",
-          SUM(CASE WHEN status IN ('deactivated', 'hidden', 'expired', 'sold', 'rejected') THEN 1 ELSE 0 END) as "inactiveListings",
+          COALESCE(SUM(CASE WHEN status = 'active' OR status = 'approved' THEN 1 ELSE 0 END), 0) as "activeListings",
+          COALESCE(SUM(CASE
+            WHEN status = 'pending_moderation'
+              OR status = 'pending'
+              OR "moderationStatus" = 'pending'
+            THEN 1 ELSE 0 END), 0) as "pendingListings",
+          COALESCE(SUM(CASE WHEN status IN ('deactivated', 'hidden', 'expired', 'sold', 'rejected') THEN 1 ELSE 0 END), 0) as "inactiveListings",
           COALESCE((
             SELECT COUNT(*)
             FROM "Favorite" f

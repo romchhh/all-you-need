@@ -207,6 +207,22 @@ export async function resolveBusinessListingIds(
   return normalizeIdList(rows.map((row) => row.id));
 }
 
+/** Pending business listings must stay business even if missing from manual vitrine. */
+async function pendingBusinessListingIds(userId: number): Promise<number[]> {
+  const rows = (await prisma.$queryRawUnsafe(
+    `SELECT id FROM Listing
+     WHERE userId = ?
+       AND COALESCE(profileType, 'personal') = 'business'
+       AND (
+         status = 'pending_moderation'
+         OR status = 'pending'
+         OR moderationStatus = 'pending'
+       )`,
+    userId
+  )) as Array<{ id: unknown }>;
+  return normalizeIdList(rows.map((row) => row.id));
+}
+
 /** Синхронізує profileType оголошень з вибраними в Business-вітрині. */
 export async function syncBusinessListingProfileTypes(userId: number): Promise<void> {
   const profile = await prisma.businessProfile.findUnique({ where: { userId } });
@@ -214,25 +230,29 @@ export async function syncBusinessListingProfileTypes(userId: number): Promise<v
 
   const config = parseListingDisplayConfig(profile.linkedListingIds);
   const ids = await resolveBusinessListingIds(userId, profile.linkedListingIds);
+  // Keep in-moderation business ads in the business cabinet (count + tab).
+  const pendingIds = await pendingBusinessListingIds(userId);
+  const mergedIds = normalizeIdList([...ids, ...pendingIds]);
 
   // Прибираємо «привиди» з manual linkedListingIds (видалені / чужі id),
-  // щоб UI не показував «вибрано N», коли серед видимих оголошень нічого не увімкнено.
+  // але зберігаємо pending business ids — інакше sync знімає їх у personal і tab «На перевірці» = 0.
   if (config.mode === 'manual') {
     const before = normalizeIdList(config.ids);
+    const storedIds = mergedIds;
     const changed =
-      before.length !== ids.length || before.some((id) => !ids.includes(id));
+      before.length !== storedIds.length || before.some((id) => !storedIds.includes(id));
     if (changed) {
       await prisma.businessProfile.update({
         where: { id: profile.id },
         data: {
-          linkedListingIds: serializeListingDisplayConfig('manual', ids),
+          linkedListingIds: serializeListingDisplayConfig('manual', storedIds),
           updatedAt: new Date(),
         },
       });
     }
   }
 
-  await assignListingsToProfile(userId, ids);
+  await assignListingsToProfile(userId, mergedIds);
 }
 
 export type AssignListingsResult = {
@@ -1017,9 +1037,13 @@ async function queryBusinessVitrineListingStats(
       prisma,
       `SELECT
           COUNT(*) as totalListings,
-          SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as activeListings,
-          SUM(CASE WHEN status = 'pending_moderation' THEN 1 ELSE 0 END) as pendingListings,
-          SUM(CASE WHEN status IN ('deactivated', 'hidden', 'expired', 'sold', 'rejected') THEN 1 ELSE 0 END) as inactiveListings,
+          COALESCE(SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END), 0) as activeListings,
+          COALESCE(SUM(CASE
+            WHEN status = 'pending_moderation'
+              OR status = 'pending'
+              OR moderationStatus = 'pending'
+            THEN 1 ELSE 0 END), 0) as pendingListings,
+          COALESCE(SUM(CASE WHEN status IN ('deactivated', 'hidden', 'expired', 'sold', 'rejected') THEN 1 ELSE 0 END), 0) as inactiveListings,
           COALESCE((
             SELECT COUNT(*)
             FROM Favorite f

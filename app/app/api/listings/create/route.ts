@@ -192,12 +192,13 @@ export async function POST(request: NextRequest) {
     try {
       let initialProfileType: 'personal' | 'business' = 'personal';
       if (requestedProfileType === 'business') {
-        const { expireBusinessProfileIfNeeded, isBusinessProfileActive } = await import(
+        const { expireBusinessProfileIfNeeded, isBusinessProfilePubliclyVisible } = await import(
           '@/lib/businessProfileHelpers'
         );
         await expireBusinessProfileIfNeeded(user.id);
         const bp = await prisma.businessProfile.findUnique({ where: { userId: user.id } });
-        if (bp && isBusinessProfileActive(bp)) {
+        // Same gate as linkListingToBusinessIfAllowed — avoid create-as-business then sync demote.
+        if (bp && isBusinessProfilePubliclyVisible(bp)) {
           initialProfileType = 'business';
         }
       }

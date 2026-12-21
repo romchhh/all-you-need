@@ -146,6 +146,10 @@ export async function GET(request: NextRequest) {
             " AND l.status IN ('deactivated', 'hidden', 'expired', 'sold', 'rejected')";
         } else if (status === 'hidden') {
           whereClause += " AND (l.status = 'deactivated' OR l.status = 'hidden' OR l.status = 'expired')";
+        } else if (status === 'pending_moderation') {
+          // Align with admin moderation queue + business cabinet badge.
+          whereClause +=
+            " AND (l.status = 'pending_moderation' OR l.status = 'pending' OR l.moderationStatus = 'pending')";
         } else {
           whereClause += " AND l.status = ?";
           queryParams.push(status);

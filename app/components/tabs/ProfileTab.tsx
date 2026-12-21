@@ -1057,6 +1057,7 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
     setBusinessListingTab(tab);
     setSelectedStatus(statusForBusinessTab(tab));
     beginListingsReload();
+    void fetchBusinessStats();
     tg?.HapticFeedback.impactOccurred('light');
   };
 

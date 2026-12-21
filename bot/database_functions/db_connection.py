@@ -254,6 +254,29 @@ BOOLEAN_PG_COLUMNS = (
     "isPublished",
 )
 
+# SQLite-style 'YYYY-MM-DD HH:MM:SS' strings need an explicit cast on PG.
+PG_TIMESTAMP_ASSIGN_COLUMNS = (
+    "createdAt",
+    "updatedAt",
+    "publishedAt",
+    "moderatedAt",
+    "expiresAt",
+    "viewedAt",
+    "paidAt",
+    "startsAt",
+    "endsAt",
+    "completedAt",
+    "lastActiveAt",
+    "priceChangedAt",
+    "subscriptionEndsAt",
+    "processedAt",
+    "rewardPaidAt",
+    "promotionEnds",
+    "addedDate",
+    "checkedAt",
+    "businessFollowersNotifiedAt",
+)
+
 
 def quote_pg_identifiers(sql: str) -> str:
     s = sql
@@ -455,6 +478,20 @@ def adapt_sql(sql: str) -> str:
     s = re.sub(r"datetime\(([^)]+)\)", r"\1::timestamp", s, flags=re.IGNORECASE)
     # Залишки SQLite datetime() після quoting camelCase колонок
     s = re.sub(r'\bdatetime\s*\(\s*"([^"]+)"\s*\)', r'"\1"', s, flags=re.IGNORECASE)
+    # SET "publishedAt" = ? → ?::timestamp (web Prisma path already does this)
+    for col in PG_TIMESTAMP_ASSIGN_COLUMNS:
+        s = re.sub(
+            rf'"{col}"\s*=\s*\?(?!::)',
+            f'"{col}" = ?::timestamp',
+            s,
+            flags=re.IGNORECASE,
+        )
+        s = re.sub(
+            rf'{_IDENT_LOOKBEHIND}{col}\s*=\s*\?(?!::)',
+            f'"{col}" = ?::timestamp',
+            s,
+            flags=re.IGNORECASE,
+        )
     return s
 
 

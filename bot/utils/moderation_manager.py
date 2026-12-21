@@ -647,13 +647,13 @@ class ModerationManager:
                     try:
                         # Отримуємо telegramId користувача
                         cursor.execute("""
-                            SELECT CAST(telegramId AS INTEGER) as telegramId
+                            SELECT CAST(telegramId AS TEXT) as telegramId
                             FROM User
                             WHERE id = (SELECT userId FROM Listing WHERE id = ?)
                         """, (listing_id,))
                         user_result = cursor.fetchone()
                         if user_result and user_result[0]:
-                            seller_telegram_id = user_result[0]
+                            seller_telegram_id = str(user_result[0]).strip()
                             webapp_url = os.getenv('WEBAPP_URL') or os.getenv('NEXT_PUBLIC_BASE_URL') or 'http://localhost:3000'
                             api_url = f"{webapp_url}/api/referral/check"
                             
