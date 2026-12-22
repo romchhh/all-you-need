@@ -19,7 +19,7 @@ function num(value: unknown, fallback = 0): number {
 function bool(value: unknown): boolean {
   if (typeof value === 'boolean') return value;
   if (typeof value === 'number') return value !== 0;
-  if (typeof value === 'bigint') return value !== 0n;
+  if (typeof value === 'bigint') return value !== BigInt(0);
   if (typeof value === 'string') {
     const v = value.trim().toLowerCase();
     return v === '1' || v === 'true' || v === 't' || v === 'yes';
