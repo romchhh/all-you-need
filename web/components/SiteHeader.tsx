@@ -18,7 +18,9 @@ import { useSwitchLang } from '@/components/LocaleProvider';
 import { MobileBurgerMenu } from '@/components/MobileBurgerMenu';
 import { MobileCategoriesSheet } from '@/components/MobileCategoriesSheet';
 import { MobileTelegramBanner } from '@/components/MobileTelegramBanner';
-import { ALL_GERMANY_CITY_ID, HEADER_CITY_OPTIONS, cityLabel } from '@/lib/cities';
+import { ALL_GERMANY_CITY_ID, cityLabel } from '@/lib/cities';
+import { CITY_COOKIE } from '@/lib/cities';
+import { CityPickerPanel } from '@/components/CityPickerPanel';
 import type { Lang } from '@/lib/i18n';
 import { withLang } from '@/lib/locale-path';
 import type { WebLocale } from '@/locales/ru';
@@ -55,9 +57,8 @@ export function SiteHeader({
       : `${homeBase}?city=${encodeURIComponent(city)}`;
 
   const searchAction = withLang('/search', lang);
-  const favoritesHref = signedIn
-    ? withLang('/favorites', lang)
-    : `${withLang('/login', lang)}?callbackUrl=${encodeURIComponent(withLang('/favorites', lang))}`;
+  const currentQuery = searchParams.get('q') || '';
+  const favoritesHref = withLang('/favorites', lang);
   const profileHref = signedIn
     ? withLang('/profile', lang)
     : `${withLang('/login', lang)}?callbackUrl=${encodeURIComponent(withLang('/profile', lang))}`;
@@ -76,6 +77,8 @@ export function SiteHeader({
 
   function goCity(next: string) {
     setCityOpen(false);
+    document.cookie = `${CITY_COOKIE}=${encodeURIComponent(next)}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
+    window.dispatchEvent(new Event('tg-city-changed'));
     router.push(cityHref(next));
   }
 
@@ -95,11 +98,16 @@ export function SiteHeader({
         setCategoriesOpen(false);
       }
     }
+    function onOpenCategories() {
+      setCategoriesOpen(true);
+    }
     document.addEventListener('mousedown', onPointer);
     document.addEventListener('keydown', onKey);
+    window.addEventListener('tg-open-categories', onOpenCategories);
     return () => {
       document.removeEventListener('mousedown', onPointer);
       document.removeEventListener('keydown', onKey);
+      window.removeEventListener('tg-open-categories', onOpenCategories);
     };
   }, []);
 
@@ -147,18 +155,20 @@ export function SiteHeader({
           <div className="flex items-center gap-0.5">
             <Link
               href={favoritesHref}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full hover:bg-white/10"
               aria-label={t.favorites}
             >
               <Heart size={20} />
             </Link>
             <Link
-              href={profileHref}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full"
-              aria-label={t.profile}
-              title={email || t.profile}
+              href={
+                signedIn
+                  ? withLang('/sell', lang)
+                  : `${withLang('/login', lang)}?callbackUrl=${encodeURIComponent(withLang('/sell', lang))}`
+              }
+              className="ml-0.5 inline-flex h-9 items-center rounded-full bg-[var(--tg-lime)] px-2.5 text-[12px] font-semibold text-[var(--tg-ink)]"
             >
-              <UserIcon size={20} />
+              +
             </Link>
           </div>
         </div>
@@ -173,6 +183,7 @@ export function SiteHeader({
               <input
                 name="q"
                 autoFocus
+                defaultValue={currentQuery}
                 placeholder={t.searchPlaceholder}
                 className="min-w-0 flex-1 bg-transparent text-[14px] text-white outline-none placeholder:text-[var(--tg-search-muted)]"
               />
@@ -181,7 +192,21 @@ export function SiteHeader({
               ) : null}
             </form>
           </div>
-        ) : null}
+        ) : (
+          <div className="border-t border-white/10 px-3 py-2 md:hidden">
+            <button
+              type="button"
+              onClick={() => {
+                setCityOpen((v) => !v);
+                setLangOpen(false);
+              }}
+              className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-[12px] text-white"
+            >
+              <MapPin size={12} className="text-[var(--tg-lime)]" />
+              <span className="truncate">{cityName}</span>
+            </button>
+          </div>
+        )}
 
         {/* Desktop bar */}
         <div className="tg-container relative hidden h-[72px] items-center justify-between gap-2.5 md:flex">
@@ -193,6 +218,7 @@ export function SiteHeader({
               <Search size={15} className="shrink-0 text-[var(--tg-search-muted)]" aria-hidden />
               <input
                 name="q"
+                defaultValue={currentQuery}
                 placeholder={t.searchPlaceholder}
                 className="min-w-0 flex-1 bg-transparent text-[13px] text-white outline-none placeholder:text-[var(--tg-search-muted)]"
               />
@@ -303,19 +329,8 @@ export function SiteHeader({
         </div>
 
         {cityOpen ? (
-          <div className="absolute left-4 right-4 top-[calc(100%+4px)] z-30 max-h-72 overflow-auto rounded-xl border border-white/10 bg-[var(--tg-search)] py-1 shadow-xl md:left-[var(--tg-gutter)] md:right-auto md:top-[76px] md:w-52">
-            {HEADER_CITY_OPTIONS.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                onClick={() => goCity(option.id)}
-                className={`block w-full px-3 py-2 text-left text-[13px] hover:bg-white/5 ${
-                  option.id === city ? 'text-[var(--tg-lime)]' : 'text-white'
-                }`}
-              >
-                {option[lang]}
-              </button>
-            ))}
+          <div className="absolute left-4 right-4 top-[calc(100%+4px)] z-30 rounded-2xl border border-white/10 bg-[var(--tg-search)] p-3 shadow-xl md:left-[var(--tg-gutter)] md:right-auto md:top-[76px] md:w-72">
+            <CityPickerPanel city={city} lang={lang} onSelect={goCity} />
           </div>
         ) : null}
       </div>

@@ -11,6 +11,7 @@ import {
   Star,
   User,
 } from 'lucide-react';
+import { BusinessCover } from '@/components/BusinessCover';
 import { ProductCard } from '@/components/ProductCard';
 import { RevealPhone } from '@/components/RevealPhone';
 import { UserAvatar } from '@/components/UserAvatar';
@@ -22,6 +23,7 @@ import { businessHref, parseBusinessParam, sellerHref } from '@/lib/urls';
 import { formatWorkingHoursForDisplay } from '@/lib/working-hours';
 import { getRequestLang } from '@/lib/request-lang';
 import { withLang } from '@/lib/locale-path';
+import { reviewsCountLabel } from '@/lib/catalog-filters';
 import { prisma } from '@/lib/prisma';
 import { parsePortfolioItems } from '@/lib/business-settings';
 import { toPublicUrl } from '@/lib/media';
@@ -29,6 +31,17 @@ import { listPublicReviews } from '@/lib/reviews';
 import { trackBusinessProfileView } from '@/lib/business-stats';
 import { requireSessionUserId } from '@/lib/session-user';
 import { BusinessReviewsSection } from '@/components/BusinessReviewsSection';
+import { BusinessFollowButton } from '@/components/BusinessFollowButton';
+import { hydrateFavoriteFlags } from '@/lib/hydrate-favorites';
+import { ContactTrackLink } from '@/components/ContactTrackLink';
+import { formatSubcategoryLabel } from '@/lib/listing-labels';
+import { resolveLocaleKeySafe } from '@/lib/urls';
+import {
+  getBusinessDirectionLabel,
+  getBusinessSphereLabel,
+  isValidBusinessSphere,
+  parseBusinessDirections,
+} from '@/lib/business-spheres';
 
 type PageProps = {
   params?: Promise<{ slug: string }> | { slug: string };
@@ -94,7 +107,8 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
   const id = parseBusinessParam(p?.slug || '');
   if (!id) notFound();
 
-  const business = await getBusinessById(id, lang);
+  const viewerIdEarly = await requireSessionUserId();
+  const business = await getBusinessById(id, lang, viewerIdEarly);
   if (!business) notFound();
 
   const canonical = businessHref(business.id, business.name);
@@ -116,10 +130,8 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
     ownerName.trim().toLowerCase() !== business.name.trim().toLowerCase();
   const ownerHref = showOwner ? withLang(sellerHref(owner!.id, ownerName!), lang) : null;
 
-  const listings = await listBusinessVitrine(
-    business.userId,
-    business.linkedListingIds,
-    lang,
+  const listings = await hydrateFavoriteFlags(
+    await listBusinessVitrine(business.userId, business.linkedListingIds, lang),
   );
 
   const portfolio = parsePortfolioItems(business.portfolioImages)
@@ -128,7 +140,7 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
 
   void trackBusinessProfileView(business.id);
 
-  const viewerId = await requireSessionUserId();
+  const viewerId = viewerIdEarly;
   const reviews = await listPublicReviews(business.userId, 30);
   const existingReview =
     viewerId != null
@@ -210,20 +222,22 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
       {/* Cover photo hero */}
       <div className="relative overflow-hidden bg-[var(--tg-header)] text-white">
         <div className="absolute inset-0">
-          {business.coverUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={business.coverUrl}
-              alt=""
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <div className="h-full w-full bg-gradient-to-br from-[var(--tg-olive)] via-[var(--tg-header)] to-[var(--tg-lime)]/35" />
-          )}
+          <BusinessCover
+            src={business.coverUrl}
+            className="h-full w-full object-cover"
+            fallbackClassName="h-full w-full bg-gradient-to-br from-[var(--tg-olive)] via-[var(--tg-header)] to-[var(--tg-lime)]/35"
+          />
           <div className="absolute inset-0 bg-gradient-to-t from-[var(--tg-header)] via-[var(--tg-header)]/70 to-black/25" />
         </div>
 
         <div className="tg-container relative flex min-h-[220px] flex-col justify-end pb-7 pt-6 sm:min-h-[280px] sm:pb-9 sm:pt-8 lg:min-h-[320px]">
+          {isOwnProfile && !(business.isPublished || business.subscriptionStatus === 'active') ? (
+            <p className="mb-3 rounded-2xl bg-amber-50 px-4 py-3 text-[13px] text-amber-900">
+              {uk
+                ? 'Профіль зараз прихований. Його бачите лише ви.'
+                : 'Профиль сейчас скрыт. Его видите только вы.'}
+            </p>
+          ) : null}
           <p className="text-[14px] text-white/65">
             <Link href={withLang('/businesses', lang)} className="hover:text-white">
               {t.allBusinesses}
@@ -249,23 +263,43 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
                     <MapPin size={15} className="text-[var(--tg-lime)]" aria-hidden />
                     {business.city}
                   </span>
-                  <span className="inline-flex items-center gap-1.5 text-white">
-                    <Star
-                      size={15}
-                      className="fill-[var(--tg-star)] text-[var(--tg-star)]"
-                      aria-hidden
-                    />
-                    <span className="font-semibold">{business.rating.toFixed(1)}</span>
-                    <span className="text-white/55">
-                      ({business.reviewsCount} {t.reviews})
+                  {business.reviewsCount > 0 ? (
+                    <span className="inline-flex items-center gap-1.5 text-white">
+                      <Star
+                        size={15}
+                        className="fill-[var(--tg-star)] text-[var(--tg-star)]"
+                        aria-hidden
+                      />
+                      <span className="font-semibold">{business.rating.toFixed(1)}</span>
+                      <span className="text-white/55">
+                        ({business.reviewsCount} {reviewsCountLabel(business.reviewsCount, lang)})
+                      </span>
                     </span>
-                  </span>
+                  ) : (
+                    <span className="text-white/55">
+                      {lang === 'uk' ? 'Поки немає відгуків' : 'Пока нет отзывов'}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
 
+            <div className="flex flex-wrap items-center gap-2">
+              <BusinessFollowButton
+                businessId={business.id}
+                lang={lang}
+                signedIn={viewerId != null}
+                initialCount={business.followersCount}
+                isOwner={isOwnProfile}
+              />
             {business.phone ? (
-              <RevealPhone phone={business.phone} lang={lang} className="shrink-0 text-[15px]" />
+              <RevealPhone
+                phone={business.phone}
+                lang={lang}
+                className="shrink-0 text-[15px]"
+                trackEntityType="business_profile"
+                trackEntityId={business.id}
+              />
             ) : primaryCta ? (
               <a
                 href={primaryCta.href}
@@ -276,6 +310,7 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
                 <span className="text-[var(--tg-ink)]">{primaryCta.label}</span>
               </a>
             ) : null}
+            </div>
           </div>
         </div>
       </div>
@@ -290,6 +325,60 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
             <p className="mt-3 whitespace-pre-wrap text-[16px] leading-relaxed text-[var(--tg-ink)] sm:text-[17px]">
               {description || '—'}
             </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {(() => {
+                const localeKey = resolveLocaleKeySafe(business.category);
+                const categoryLabel = isValidBusinessSphere(business.category)
+                  ? getBusinessSphereLabel(business.category, lang)
+                  : localeKey
+                    ? t.categories[localeKey]
+                    : business.category;
+                const directionLabels = parseBusinessDirections(business.subcategory).map((id) =>
+                  getBusinessDirectionLabel(id, lang),
+                );
+                const subLabel =
+                  directionLabels.length > 0
+                    ? null
+                    : formatSubcategoryLabel(business.subcategory, lang);
+                const areaLabel =
+                  business.serviceArea === 'all_germany'
+                    ? uk
+                      ? 'Вся Німеччина'
+                      : 'Вся Германия'
+                    : business.serviceArea === 'city_radius'
+                      ? uk
+                        ? `Місто + ${business.serviceRadiusKm || 25} км`
+                        : `Город + ${business.serviceRadiusKm || 25} км`
+                      : uk
+                        ? 'Лише місто'
+                        : 'Только город';
+                return (
+                  <>
+                    {categoryLabel ? (
+                      <span className="rounded-full bg-[var(--tg-surface)] px-3 py-1 text-[12px] font-semibold text-[var(--tg-olive)]">
+                        {categoryLabel}
+                      </span>
+                    ) : null}
+                    {directionLabels.map((label) => (
+                      <span
+                        key={label}
+                        className="rounded-full bg-[var(--tg-surface)] px-3 py-1 text-[12px] font-semibold text-[var(--tg-ink)]"
+                      >
+                        {label}
+                      </span>
+                    ))}
+                    {subLabel ? (
+                      <span className="rounded-full bg-[var(--tg-surface)] px-3 py-1 text-[12px] font-semibold text-[var(--tg-ink)]">
+                        {subLabel}
+                      </span>
+                    ) : null}
+                    <span className="rounded-full bg-[var(--tg-lime-soft)] px-3 py-1 text-[12px] font-semibold text-[var(--tg-olive)]">
+                      {areaLabel}
+                    </span>
+                  </>
+                );
+              })()}
+            </div>
 
             {(business.address || workingHoursText || showOwner) && (
               <div className="mt-5 grid gap-3 border-t border-[var(--tg-border)] pt-5 sm:grid-cols-2">
@@ -328,23 +417,31 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
               <ul className="mt-3 divide-y divide-[var(--tg-border)]">
                 {business.phone ? (
                   <li>
-                    <RevealPhone phone={business.phone} lang={lang} variant="row" />
+                    <RevealPhone
+                      phone={business.phone}
+                      lang={lang}
+                      variant="row"
+                      trackEntityType="business_profile"
+                      trackEntityId={business.id}
+                    />
                   </li>
                 ) : null}
                 {contacts.map((row) => {
                   const Icon = row.icon;
                   return (
                     <li key={row.key}>
-                      <a
+                      <ContactTrackLink
                         href={row.href}
-                        {...(row.external ? { target: '_blank', rel: 'noreferrer' } : {})}
+                        entityType="business_profile"
+                        entityId={business.id}
+                        external={row.external}
                         className="flex items-center gap-3 py-3 text-[15px] text-[var(--tg-ink)] hover:text-[var(--tg-olive)]"
                       >
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--tg-surface)] text-[var(--tg-olive)]">
                           <Icon size={16} aria-hidden />
                         </span>
                         <span className="min-w-0 truncate font-medium">{row.label}</span>
-                      </a>
+                      </ContactTrackLink>
                     </li>
                   );
                 })}

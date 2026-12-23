@@ -278,7 +278,7 @@ export function LoginForm({
               placeholder={t.authPassword}
               autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
               required
-              minLength={mode === 'register' ? 8 : 6}
+              minLength={8}
               className="tg-field pr-12"
             />
             <button
@@ -386,7 +386,6 @@ export function LoginForm({
           {t.footerLegal.privacy}
         </Link>
       </p>
-      <p className="mt-2 text-center text-[11px] text-[#c4c4c4]">{lang.toUpperCase()}</p>
     </div>
   );
 }

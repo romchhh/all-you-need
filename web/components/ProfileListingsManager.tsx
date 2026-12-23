@@ -100,6 +100,27 @@ export function ProfileListingsManager({
     }
   }
 
+  async function toggleAutoRenew(id: number, autoRenew: boolean) {
+    setBusyId(id);
+    setError('');
+    try {
+      const res = await fetch(`/api/listings/${id}/auto-renew`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ autoRenew }),
+      });
+      if (!res.ok) {
+        setError(uk ? 'Не вдалося змінити автопродовження' : 'Не удалось изменить автопродление');
+        return;
+      }
+      router.refresh();
+    } catch {
+      setError(uk ? 'Не вдалося змінити автопродовження' : 'Не удалось изменить автопродление');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function reactivate(id: number) {
     setBusyId(id);
     setError('');
@@ -167,7 +188,7 @@ export function ProfileListingsManager({
           return (
             <div key={card.id} className="flex flex-col">
               <div className="relative">
-                <ListingCard card={card} />
+                <ListingCard card={card} hidePublicStatus />
                 <span
                   className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-[10px] font-semibold ${badge.className}`}
                 >
@@ -184,30 +205,58 @@ export function ProfileListingsManager({
                   {editLabel}
                 </Link>
 
-                {isActive || highlightPromoId === card.id ? (
+                {isActive ? (
                   <>
-                    {isActive ? (
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => void setStatus(card.id, 'sold')}
-                          className="rounded-full border border-[var(--tg-border)] px-2 py-1.5 text-[11px] font-medium text-[var(--tg-ink)] disabled:opacity-50"
-                        >
-                          {uk ? 'Продано' : 'Продано'}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => void setStatus(card.id, 'deactivated')}
-                          className="rounded-full border border-[var(--tg-border)] px-2 py-1.5 text-[11px] font-medium text-[var(--tg-muted)] disabled:opacity-50"
-                        >
-                          {uk ? 'Зняти' : 'Снять'}
-                        </button>
-                      </div>
-                    ) : null}
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void setStatus(card.id, 'sold')}
+                        className="rounded-full border border-[var(--tg-border)] px-2 py-1.5 text-[11px] font-medium text-[var(--tg-ink)] disabled:opacity-50"
+                      >
+                        {uk ? 'Продано' : 'Продано'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void setStatus(card.id, 'deactivated')}
+                        className="rounded-full border border-[var(--tg-border)] px-2 py-1.5 text-[11px] font-medium text-[var(--tg-muted)] disabled:opacity-50"
+                      >
+                        {uk ? 'Зняти' : 'Снять'}
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void toggleAutoRenew(card.id, !card.autoRenew)}
+                      className={`rounded-full px-2 py-1.5 text-[11px] font-medium disabled:opacity-50 ${
+                        card.autoRenew
+                          ? 'bg-[var(--tg-lime-soft)] text-[var(--tg-olive)]'
+                          : 'border border-[var(--tg-border)] text-[var(--tg-muted)]'
+                      }`}
+                    >
+                      {card.autoRenew
+                        ? uk
+                          ? 'Автопродовження: увімк.'
+                          : 'Автопродление: вкл.'
+                        : uk
+                          ? 'Автопродовження'
+                          : 'Автопродление'}
+                    </button>
                     <ListingPromoButtons listingId={card.id} lang={lang} />
                   </>
+                ) : highlightPromoId === card.id ? (
+                  <p className="rounded-2xl bg-[var(--tg-surface)] px-2 py-1.5 text-center text-[11px] text-[var(--tg-muted)]">
+                    {uk
+                      ? 'Реклама стане доступною після модерації'
+                      : 'Реклама станет доступна после модерации'}
+                  </p>
+                ) : null}
+                {card.expiresAt && isActive ? (
+                  <p className="text-center text-[10px] text-[var(--tg-muted)]">
+                    {uk ? 'до ' : 'до '}
+                    {new Date(card.expiresAt).toLocaleDateString(uk ? 'uk-UA' : 'ru-RU')}
+                  </p>
                 ) : null}
 
                 {needsReactivate ? (

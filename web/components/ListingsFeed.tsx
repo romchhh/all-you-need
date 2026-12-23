@@ -2,11 +2,13 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowDownLeft } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { HorizontalScroller } from '@/components/HorizontalScroller';
 import { ProductCard } from '@/components/ProductCard';
 import { SegmentedControl } from '@/components/SegmentedControl';
+import { useLang } from '@/components/LocaleProvider';
 import type { WebListingCard } from '@/lib/home';
+import { withLang } from '@/lib/locale-path';
 
 export function ListingsFeed({
   forYou,
@@ -15,6 +17,7 @@ export function ListingsFeed({
   forYouLabel,
   newLabel,
   viewAll,
+  cityScoped = false,
 }: {
   forYou: WebListingCard[];
   newest: WebListingCard[];
@@ -22,9 +25,12 @@ export function ListingsFeed({
   forYouLabel: string;
   newLabel: string;
   viewAll: string;
+  cityScoped?: boolean;
 }) {
+  const lang = useLang();
   const [tab, setTab] = useState<'forYou' | 'new'>('forYou');
   const cards = tab === 'forYou' ? forYou : newest;
+  const uk = lang === 'uk';
 
   return (
     <section className="mt-8 sm:mt-11">
@@ -34,11 +40,11 @@ export function ListingsFeed({
             {title}
           </h2>
           <Link
-            href="/search"
+            href={withLang('/search', lang)}
             className="inline-flex shrink-0 items-center gap-0.5 text-[14px] text-[var(--tg-ink)] hover:opacity-70"
           >
             {viewAll}
-            <ArrowDownLeft size={13} className="text-current" aria-hidden />
+            <ArrowUpRight size={14} className="text-current" aria-hidden />
           </Link>
         </div>
 
@@ -55,17 +61,31 @@ export function ListingsFeed({
       </div>
 
       {cards.length === 0 ? (
-        <p className="py-8 text-[14px] text-[var(--tg-muted)]">—</p>
+        <div className="rounded-[22px] border border-dashed border-[var(--tg-border)] bg-[var(--tg-surface)] px-5 py-10 text-center">
+          <p className="text-[14px] text-[var(--tg-muted)]">
+            {cityScoped
+              ? uk
+                ? 'Поки немає оголошень у цьому місті.'
+                : 'Пока нет объявлений в этом городе.'
+              : uk
+                ? 'Поки немає опублікованих оголошень.'
+                : 'Пока нет опубликованных объявлений.'}
+          </p>
+          <Link
+            href={withLang('/search', lang)}
+            className="mt-4 inline-flex rounded-full bg-[var(--tg-lime)] px-4 py-2 text-[13px] font-semibold text-[var(--tg-ink)]"
+          >
+            {uk ? 'Дивитись усі оголошення' : 'Смотреть все объявления'}
+          </Link>
+        </div>
       ) : (
         <>
-          {/* Mobile: 2 cards per row */}
           <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:hidden">
             {cards.map((card) => (
               <ProductCard key={`${tab}-m-${card.id}`} card={card} compact />
             ))}
           </div>
 
-          {/* Desktop: horizontal scroller */}
           <div className="hidden md:block">
             <HorizontalScroller arrowTopClassName="top-[110px]" itemGap={16} showProgress>
               {cards.map((card) => (

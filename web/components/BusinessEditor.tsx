@@ -3,7 +3,6 @@
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { ImagePlus, X } from 'lucide-react';
-import { WEB_CATEGORIES } from '@/lib/categories';
 import type { WebLocale } from '@/locales/ru';
 import { withLang } from '@/lib/locale-path';
 import { BUSINESS_PLANS } from '@/lib/payments/businessConstants';
@@ -16,6 +15,18 @@ import {
   type WeekdayKey,
 } from '@/lib/working-hours';
 import { parsePortfolioItems, parseListingDisplayConfig } from '@/lib/business-settings';
+import { CitySearchField } from '@/components/CitySearchField';
+import {
+  BUSINESS_SPHERE_IDS,
+  MAX_BUSINESS_DIRECTIONS,
+  getBusinessDirectionLabel,
+  getBusinessSphereLabel,
+  getDirectionsForSphere,
+  isValidBusinessSphere,
+  legacyFieldsToBusinessActivity,
+  serializeBusinessDirections,
+  toCustomDirection,
+} from '@/lib/business-spheres';
 
 function mediaPreview(path: string | null | undefined): string | null {
   if (!path) return null;
@@ -44,6 +55,7 @@ type Initial = {
   instagram?: string | null;
   website?: string | null;
   serviceArea?: string;
+  serviceRadiusKm?: number | null;
   logo?: string | null;
   coverImage?: string | null;
   subscriptionStatus?: string | null;
@@ -71,8 +83,16 @@ export function BusinessEditor({
 }) {
   const router = useRouter();
   const uk = lang === 'uk';
+  const initialActivity = legacyFieldsToBusinessActivity(initial?.category, initial?.subcategory);
   const [businessName, setBusinessName] = useState(initial?.businessName || '');
-  const [category, setCategory] = useState(initial?.category || 'services_work');
+  const [category, setCategory] = useState(
+    isValidBusinessSphere(initialActivity.sphere) ? initialActivity.sphere : initialActivity.sphere || '',
+  );
+  const [directions, setDirections] = useState<string[]>(initialActivity.directions);
+  const [customDirection, setCustomDirection] = useState('');
+  const [serviceRadiusKm, setServiceRadiusKm] = useState(
+    initial?.serviceRadiusKm != null ? String(initial.serviceRadiusKm) : '',
+  );
   const [description, setDescription] = useState(initial?.description || '');
   const [city, setCity] = useState(initial?.city || 'Berlin');
   const [address, setAddress] = useState(initial?.address || '');
@@ -152,9 +172,18 @@ export function BusinessEditor({
   }
 
   async function saveProfile(): Promise<boolean> {
+    if (!category) {
+      setError(uk ? 'Оберіть сферу бізнесу' : 'Выберите сферу бизнеса');
+      return false;
+    }
+    if (directions.length === 0) {
+      setError(uk ? 'Оберіть хоча б один напрям' : 'Выберите хотя бы одно направление');
+      return false;
+    }
     const fd = new FormData();
     fd.append('businessName', businessName);
     fd.append('category', category);
+    fd.append('subcategory', serializeBusinessDirections(directions) || '');
     fd.append('description', description);
     fd.append('city', city);
     fd.append('address', address);
@@ -163,6 +192,9 @@ export function BusinessEditor({
     fd.append('instagram', instagram);
     fd.append('website', website);
     fd.append('serviceArea', serviceArea);
+    if (serviceArea === 'city_radius' && serviceRadiusKm.trim()) {
+      fd.append('serviceRadiusKm', serviceRadiusKm.trim());
+    }
     fd.append('workingHours', serializeWorkingHoursSettings(hours));
     fd.append(
       'portfolioKeep',
@@ -364,6 +396,7 @@ export function BusinessEditor({
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
+              className="hidden"
               onChange={(e) => onPickLogo(e.target.files?.[0] || null)}
             />
           </label>
@@ -385,6 +418,7 @@ export function BusinessEditor({
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
+              className="hidden"
               onChange={(e) => onPickCover(e.target.files?.[0] || null)}
             />
           </label>
@@ -410,19 +444,95 @@ export function BusinessEditor({
           />
         </label>
         <label className="block">
-          <span className="tg-field-label">{uk ? 'Категорія' : 'Категория'}</span>
+          <span className="tg-field-label">{uk ? 'Сфера' : 'Сфера'}</span>
           <select
             value={category}
-            onChange={(e) => setCategory(e.target.value)}
+            onChange={(e) => {
+              setCategory(e.target.value);
+              setDirections([]);
+            }}
             className="tg-field"
+            required
           >
-            {WEB_CATEGORIES.map((c) => (
-              <option key={c.id} value={c.dbIds[0]}>
-                {t.categories[c.localeKey]}
+            <option value="">{uk ? 'Оберіть сферу' : 'Выберите сферу'}</option>
+            {!isValidBusinessSphere(category) && category ? (
+              <option value={category}>{category}</option>
+            ) : null}
+            {BUSINESS_SPHERE_IDS.map((id) => (
+              <option key={id} value={id}>
+                {getBusinessSphereLabel(id, uk ? 'uk' : 'ru')}
               </option>
             ))}
           </select>
         </label>
+        <div>
+          <span className="tg-field-label">
+            {uk ? 'Напрями' : 'Направления'}
+            <span className="ml-1 font-medium text-[var(--tg-muted)]">
+              ({directions.length}/{MAX_BUSINESS_DIRECTIONS})
+            </span>
+          </span>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {getDirectionsForSphere(category).map((id) => {
+              const active = directions.includes(id);
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() =>
+                    setDirections((prev) =>
+                      prev.includes(id)
+                        ? prev.filter((item) => item !== id)
+                        : prev.length >= MAX_BUSINESS_DIRECTIONS
+                          ? prev
+                          : [...prev, id],
+                    )
+                  }
+                  className={`rounded-full px-3 py-1.5 text-[12px] font-semibold ${
+                    active
+                      ? 'bg-[var(--tg-header)] text-white'
+                      : 'bg-[var(--tg-surface)] text-[var(--tg-ink)]'
+                  }`}
+                >
+                  {getBusinessDirectionLabel(id, uk ? 'uk' : 'ru')}
+                </button>
+              );
+            })}
+            {directions
+              .filter((id) => id.startsWith('custom:'))
+              .map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setDirections((prev) => prev.filter((item) => item !== id))}
+                  className="rounded-full bg-[var(--tg-header)] px-3 py-1.5 text-[12px] font-semibold text-white"
+                >
+                  {getBusinessDirectionLabel(id, uk ? 'uk' : 'ru')} ×
+                </button>
+              ))}
+          </div>
+          <div className="mt-2 flex gap-2">
+            <input
+              value={customDirection}
+              onChange={(e) => setCustomDirection(e.target.value)}
+              placeholder={uk ? 'Свій напрям' : 'Своё направление'}
+              className="tg-field"
+              maxLength={60}
+            />
+            <button
+              type="button"
+              className="shrink-0 rounded-full bg-[var(--tg-lime)] px-4 text-[13px] font-semibold text-[var(--tg-ink)]"
+              onClick={() => {
+                const next = toCustomDirection(customDirection);
+                if (!next || directions.includes(next) || directions.length >= MAX_BUSINESS_DIRECTIONS) return;
+                setDirections((prev) => [...prev, next]);
+                setCustomDirection('');
+              }}
+            >
+              {uk ? 'Додати' : 'Добавить'}
+            </button>
+          </div>
+        </div>
         <label className="block">
           <span className="tg-field-label">{t.description}</span>
           <textarea
@@ -435,16 +545,13 @@ export function BusinessEditor({
           />
         </label>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block">
-            <span className="tg-field-label">{uk ? 'Місто' : 'Город'}</span>
-            <input
-              value={city}
-              onChange={(e) => setCity(e.target.value)}
-              placeholder={uk ? 'Місто' : 'Город'}
-              required
-              className="tg-field"
-            />
-          </label>
+          <CitySearchField
+            value={city}
+            onChange={setCity}
+            lang={lang}
+            label={uk ? 'Місто' : 'Город'}
+            required
+          />
           <label className="block">
             <span className="tg-field-label">{uk ? 'Адреса' : 'Адрес'}</span>
             <input
@@ -467,6 +574,18 @@ export function BusinessEditor({
             <option value="all_germany">{uk ? 'Вся Німеччина' : 'Вся Германия'}</option>
           </select>
         </label>
+        {serviceArea === 'city_radius' ? (
+          <label className="block">
+            <span className="tg-field-label">{uk ? 'Радіус, км' : 'Радиус, км'}</span>
+            <input
+              value={serviceRadiusKm}
+              onChange={(e) => setServiceRadiusKm(e.target.value)}
+              inputMode="numeric"
+              placeholder="25"
+              className="tg-field"
+            />
+          </label>
+        ) : null}
       </section>
 
       <section className="tg-section-card space-y-4">
@@ -553,7 +672,7 @@ export function BusinessEditor({
                         }))
                       }
                     />
-                    {uk ? 'відкр.' : 'откр.'}
+                    {uk ? 'Відкрито' : 'Открыто'}
                   </label>
                   <input
                     type="time"
@@ -636,6 +755,7 @@ export function BusinessEditor({
             type="file"
             accept="image/jpeg,image/png,image/webp"
             multiple
+            className="hidden"
             onChange={(e) => setPortfolioFiles(Array.from(e.target.files || []).slice(0, 12))}
           />
         </label>

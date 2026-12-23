@@ -60,10 +60,16 @@ export async function POST(request: NextRequest) {
 
     const listing = await prisma.listing.findFirst({
       where: { id: listingId, userId },
-      select: { id: true },
+      select: { id: true, status: true },
     });
     if (!listing) {
       return NextResponse.json({ error: 'Listing not found' }, { status: 404 });
+    }
+    if (listing.status !== 'active' && listing.status !== 'approved') {
+      return NextResponse.json(
+        { error: lang === 'ru' ? 'Продвигать можно только активное объявление' : 'Просувати можна лише активне оголошення' },
+        { status: 400 },
+      );
     }
 
     const user = await getSessionUser();

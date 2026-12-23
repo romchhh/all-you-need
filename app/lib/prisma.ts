@@ -404,6 +404,10 @@ export async function ensureListingApiRawColumns(): Promise<void> {
         'businessFollowersNotifiedAt',
         `ALTER TABLE "Listing" ADD COLUMN IF NOT EXISTS "businessFollowersNotifiedAt" TIMESTAMP`
       );
+      await addColumn(
+        'movedFromPersonal',
+        `ALTER TABLE "Listing" ADD COLUMN IF NOT EXISTS "movedFromPersonal" BOOLEAN NOT NULL DEFAULT false`
+      );
     } else {
       await addColumn('expiresAt', 'ALTER TABLE Listing ADD COLUMN expiresAt DATETIME');
       await addColumn(
@@ -433,6 +437,10 @@ export async function ensureListingApiRawColumns(): Promise<void> {
       await addColumn(
         'businessFollowersNotifiedAt',
         'ALTER TABLE Listing ADD COLUMN businessFollowersNotifiedAt DATETIME'
+      );
+      await addColumn(
+        'movedFromPersonal',
+        'ALTER TABLE Listing ADD COLUMN movedFromPersonal INTEGER NOT NULL DEFAULT 0'
       );
     }
 

@@ -1,18 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireSessionUserId } from '@/lib/session-user';
-import { HEADER_CITIES } from '@/lib/cities';
+import { HEADER_CITIES, resolveHeaderCity } from '@/lib/cities';
 
 function normalizeCity(city: string): string | null {
   const raw = city.trim();
   if (!raw) return null;
-  const found = HEADER_CITIES.find(
-    (c) =>
-      c.id.toLowerCase() === raw.toLowerCase() ||
-      c.uk.toLowerCase() === raw.toLowerCase() ||
-      c.ru.toLowerCase() === raw.toLowerCase(),
-  );
-  return found?.id || raw;
+  const resolved = resolveHeaderCity(raw);
+  if (!resolved || resolved === 'Germany') return null;
+  return resolved;
 }
 
 export async function GET() {

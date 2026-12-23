@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import NextAuth from 'next-auth';
 import { authConfig } from '@/auth.config';
 import type { Lang } from '@/lib/i18n';
+import { CITY_COOKIE, resolveHeaderCity } from '@/lib/cities';
 import {
   DEFAULT_LANG,
   LOCALE_COOKIE,
@@ -34,6 +35,16 @@ function nextWithLocale(req: { headers: Headers }, lang: Lang): NextResponse {
   return res;
 }
 
+function withCityCookie(res: NextResponse, cityParam: string | null): NextResponse {
+  if (!cityParam) return res;
+  res.cookies.set(CITY_COOKIE, resolveHeaderCity(cityParam), {
+    path: '/',
+    maxAge: 60 * 60 * 24 * 365,
+    sameSite: 'lax',
+  });
+  return res;
+}
+
 export default auth((req) => {
   const { pathname, searchParams } = req.nextUrl;
 
@@ -57,6 +68,7 @@ export default auth((req) => {
     return NextResponse.next();
   }
 
+  const cityParam = searchParams.get('city');
   const qLang = searchParams.get('lang');
   if (isLang(qLang)) {
     const url = req.nextUrl.clone();
@@ -69,7 +81,7 @@ export default auth((req) => {
     }
     const res = NextResponse.redirect(url);
     res.cookies.set(LOCALE_COOKIE, qLang, { path: '/', maxAge: 60 * 60 * 24 * 365 });
-    return res;
+    return withCityCookie(res, cityParam);
   }
 
   const first = pathname.split('/').filter(Boolean)[0];
@@ -80,16 +92,16 @@ export default auth((req) => {
       url.pathname = stripLocalePrefix(pathname);
       const res = NextResponse.redirect(url);
       res.cookies.set(LOCALE_COOKIE, 'ru', { path: '/', maxAge: 60 * 60 * 24 * 365 });
-      return res;
+      return withCityCookie(res, cityParam);
     }
 
     const bare = stripLocalePrefix(pathname);
     const url = req.nextUrl.clone();
     url.pathname = bare;
-    return rewriteWithLocale(req, url, first);
+    return withCityCookie(rewriteWithLocale(req, url, first), cityParam);
   }
 
-  return nextWithLocale(req, DEFAULT_LANG);
+  return withCityCookie(nextWithLocale(req, DEFAULT_LANG), cityParam);
 });
 
 export const config = {

@@ -9,6 +9,8 @@ import {
 import { getLocale, type Lang } from '@/lib/i18n';
 import { pageMetadata, SITE_NAME, SITE_TAGLINE_RU, SITE_TAGLINE_UK } from '@/lib/seo';
 import { getRequestLang } from '@/lib/request-lang';
+import { hydrateFavoriteGroups } from '@/lib/hydrate-favorites';
+import { getRequestCity } from '@/lib/request-city';
 
 type PageProps = {
   searchParams?: Promise<{ lang?: string; city?: string }> | { lang?: string; city?: string };
@@ -29,12 +31,20 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
 export default async function HomePage({ searchParams }: PageProps) {
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
   const lang: Lang = await getRequestLang(sp?.lang);
+  const city = await getRequestCity(sp?.city);
   const t = getLocale(lang);
   const [businesses, popular, realty, feed] = await Promise.all([
-    listFeaturedBusinesses(lang, 12),
-    listPopularCategoryPhotos(lang),
-    listRealtySection(lang),
-    listFeedListings(lang, 12),
+    listFeaturedBusinesses(lang, 12, city),
+    listPopularCategoryPhotos(lang, city),
+    listRealtySection(lang, city),
+    listFeedListings(lang, 24, city),
+  ]);
+
+  const [forYou, newest, realtyCards, ...popularTiles] = await hydrateFavoriteGroups([
+    feed.forYou,
+    feed.newest,
+    realty.cards,
+    ...popular.map((block) => block.tiles),
   ]);
 
   return (
@@ -42,9 +52,10 @@ export default async function HomePage({ searchParams }: PageProps) {
       t={t}
       lang={lang}
       businesses={businesses}
-      popular={popular}
-      realty={realty}
-      feed={feed}
+      city={city}
+      popular={popular.map((block, index) => ({ ...block, tiles: popularTiles[index] || block.tiles }))}
+      realty={{ ...realty, cards: realtyCards }}
+      feed={{ forYou, newest }}
     />
   );
 }

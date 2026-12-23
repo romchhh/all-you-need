@@ -91,9 +91,12 @@ async def deactivate_old_listings(bot: Optional[Bot] = None):
 
         cursor.execute('''
             SELECT l.id, l.userId, l.title, l.createdAt, l.publishedAt, l.expiresAt, l.autoRenew,
-                   u.telegramId, u.username
+                   u.telegramId, u.username,
+                   COALESCE(l.profileType, 'personal') as profileType,
+                   bp.businessName as businessName
             FROM Listing l
             JOIN User u ON l.userId = u.id
+            LEFT JOIN BusinessProfile bp ON bp.userId = l.userId
             WHERE l.status = 'active'
             AND (
                 (l.expiresAt IS NOT NULL AND datetime(l.expiresAt) <= datetime(?))
@@ -202,18 +205,35 @@ async def deactivate_old_listings(bot: Optional[Bot] = None):
                 if not telegram_id:
                     continue
                 try:
-                    msg = t(telegram_id, 'my_listings.listing_expired_marketplace', title=title or '—')
+                    profile_type = str(row[9] or 'personal').strip().lower() if len(row) > 9 else 'personal'
+                    business_name = (str(row[10]).strip() if len(row) > 10 and row[10] else '') or 'Business'
+                    if profile_type == 'business':
+                        msg = t(
+                            telegram_id,
+                            'my_listings.listing_expired_marketplace_business',
+                            title=title or '—',
+                            business=business_name,
+                        )
+                    else:
+                        msg = t(telegram_id, 'my_listings.listing_expired_marketplace', title=title or '—')
                     tid = int(telegram_id)
-                    open_label = t(tid, 'my_listings.open_listing_button')
+                    open_label = t(tid, 'my_listings.go_to_listing_button')
                     reply_markup = None
-                    bot_username = (os.getenv('BOT_USERNAME') or '').lstrip('@')
-                    if bot_username:
-                        # Expired listing → open Mini App (my listings / reactivate), not create flow.
+                    try:
+                        from parser.moderation.formatting import listing_miniapp_url
+
+                        open_url = listing_miniapp_url(listing_id)
+                    except Exception:
+                        open_url = ""
+                    if not open_url:
+                        bot_username = (os.getenv('BOT_USERNAME') or '').lstrip('@')
+                        open_url = f"https://t.me/{bot_username}/app" if bot_username else ""
+                    if open_url:
                         reply_markup = InlineKeyboardMarkup(
                             inline_keyboard=[[
                                 InlineKeyboardButton(
                                     text=open_label,
-                                    url=f"https://t.me/{bot_username}/app",
+                                    url=open_url,
                                 )
                             ]]
                         )

@@ -1,11 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Heart, Share2 } from 'lucide-react';
 import { ShareSheet } from '@/components/ShareSheet';
 import { withLang } from '@/lib/locale-path';
 import type { Lang } from '@/lib/i18n';
+import { isGuestFavorited, toggleGuestFavorite } from '@/lib/guest-favorites';
 
 type Props = {
   listingId: number;
@@ -39,6 +40,14 @@ export function ListingActions({
   const [busy, setBusy] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
 
+  useEffect(() => {
+    if (initialFavorited) {
+      setFavorited(true);
+      return;
+    }
+    setFavorited(isGuestFavorited(listingId));
+  }, [initialFavorited, listingId]);
+
   async function onFavorite() {
     if (busy) return;
     setBusy(true);
@@ -51,10 +60,7 @@ export function ListingActions({
         body: JSON.stringify({ listingId }),
       });
       if (res.status === 401) {
-        setFavorited(prev);
-        router.push(
-          `${withLang('/login', lang)}?callbackUrl=${encodeURIComponent(shareUrl)}`,
-        );
+        setFavorited(toggleGuestFavorite(listingId));
         return;
       }
       const data = await res.json();

@@ -14,6 +14,12 @@ import {
   parseWorkingHoursSettings,
   serializeWorkingHoursSettings,
 } from '@/lib/working-hours';
+import {
+  isValidBusinessSphere,
+  serializeBusinessDirections,
+  normalizeBusinessDirections,
+  parseBusinessDirections,
+} from '@/lib/business-spheres';
 
 /**
  * Save business profile as draft only — never auto-activate / publish.
@@ -40,6 +46,7 @@ export async function PUT(request: NextRequest) {
         city: form.get('city'),
         address: form.get('address'),
         serviceArea: form.get('serviceArea'),
+        serviceRadiusKm: form.get('serviceRadiusKm'),
         telegram: form.get('telegram'),
         phone: form.get('phone'),
         instagram: form.get('instagram'),
@@ -72,7 +79,17 @@ export async function PUT(request: NextRequest) {
     const city = String(body.city || '').trim();
 
     if (!businessName || !category || !description || !city) {
-      return NextResponse.json({ error: 'Заповніть обовʼязкові поля' }, { status: 400 });
+      return NextResponse.json({ error: 'Заполните обязательные поля' }, { status: 400 });
+    }
+    if (isValidBusinessSphere(category)) {
+      const directions = normalizeBusinessDirections(
+        category,
+        parseBusinessDirections(body.subcategory ? String(body.subcategory) : null),
+      );
+      if (directions.length === 0) {
+        return NextResponse.json({ error: 'Выберите хотя бы одно направление' }, { status: 400 });
+      }
+      body.subcategory = serializeBusinessDirections(directions);
     }
 
     const existing = await prisma.businessProfile.findUnique({ where: { userId } });
@@ -152,6 +169,10 @@ export async function PUT(request: NextRequest) {
       city,
       address: body.address ? String(body.address) : null,
       serviceArea: String(body.serviceArea || 'city_only'),
+      serviceRadiusKm:
+        String(body.serviceArea || '') === 'city_radius' && Number(body.serviceRadiusKm) > 0
+          ? Math.min(200, Math.round(Number(body.serviceRadiusKm)))
+          : null,
       telegram: body.telegram ? String(body.telegram) : null,
       phone: body.phone ? String(body.phone) : null,
       instagram: body.instagram ? String(body.instagram) : null,

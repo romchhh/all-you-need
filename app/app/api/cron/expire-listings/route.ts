@@ -4,6 +4,7 @@ import {
   normalizePgBoolean,
   sqlDatetimeLte,
   sqlListingAutoRenewEnabled,
+  sqlListingProfileTypeSelect,
   sqlNow,
 } from '@/lib/dbSql';
 import { sendListingExpiredNotification, sendListingAutoRenewedNotification } from '@/lib/telegram/telegramNotifications';
@@ -72,9 +73,12 @@ export async function POST(request: NextRequest) {
       `SELECT l.id, l.title, l.userId,
               CAST(u.telegramId AS TEXT) as telegramId,
               u.username,
+              ${sqlListingProfileTypeSelect('l')},
+              bp.businessName as businessName,
               EXISTS(SELECT 1 FROM parsed_items pi WHERE pi.marketplace_listing_id = l.id) as fromParser
        FROM Listing l
        JOIN User u ON u.id = l.userId
+       LEFT JOIN BusinessProfile bp ON bp.userId = l.userId
        WHERE l.status = 'active'
          AND l.expiresAt IS NOT NULL
          AND ${sqlDatetimeLte('l.expiresAt', '?')}`,
@@ -85,6 +89,8 @@ export async function POST(request: NextRequest) {
       userId: number;
       telegramId: number | null;
       username: string | null;
+      profileType: string;
+      businessName: string | null;
       fromParser: number;
     }>;
 
@@ -138,7 +144,14 @@ export async function POST(request: NextRequest) {
     const notificationPromises = userExpiredListings.map(async (listing) => {
       try {
         if (listing.telegramId) {
-          await sendListingExpiredNotification(listing.telegramId, listing.title, listing.id);
+          await sendListingExpiredNotification(listing.telegramId, listing.title, listing.id, {
+            profileType:
+              listing.profileType ||
+              (listing as { profiletype?: string }).profiletype,
+            businessName:
+              listing.businessName ||
+              (listing as { businessname?: string }).businessname,
+          });
         }
       } catch (error) {
         console.error(`Error notifying user for listing ${listing.id}:`, error);

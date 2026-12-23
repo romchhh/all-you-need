@@ -1,20 +1,24 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { listCategoryShowcases } from '@/lib/categories';
 import { prisma } from '@/lib/prisma';
+import { publicListingWhere } from '@/lib/catalog-filters';
+import { getRequestCity } from '@/lib/request-city';
 
 export const dynamic = 'force-dynamic';
 
 /** Counts + cover images for desktop category mega-menu. */
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const city = await getRequestCity(request.nextUrl.searchParams.get('city'));
+    const publicWhere = publicListingWhere(city);
     const [showcases, freeCount, total] = await Promise.all([
-      listCategoryShowcases(),
-      prisma.listing.count({
-        where: { status: { in: ['active', 'approved'] }, isFree: true },
-      }).catch(() => 0),
-      prisma.listing.count({
-        where: { status: { in: ['active', 'approved'] } },
-      }).catch(() => 0),
+      listCategoryShowcases(city),
+      prisma.listing
+        .count({
+          where: { AND: [publicWhere, { isFree: true }] },
+        })
+        .catch(() => 0),
+      prisma.listing.count({ where: publicWhere }).catch(() => 0),
     ]);
 
     const byId: Record<string, { count: number; images: string[] }> = {};

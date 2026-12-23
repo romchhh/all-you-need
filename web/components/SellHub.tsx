@@ -3,7 +3,12 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Camera, FileText, MapPin, Megaphone, Plus, Trash2 } from 'lucide-react';
-import { deleteListingDraft, listListingDrafts, type ListingDraft } from '@/lib/listing-drafts';
+import {
+  deleteListingDraft,
+  listListingDrafts,
+  listingDraftHasContent,
+  type ListingDraft,
+} from '@/lib/listing-drafts';
 import type { WebLocale } from '@/locales/ru';
 import { withLang } from '@/lib/locale-path';
 
@@ -19,15 +24,34 @@ export function SellHub({
   profileType?: 'personal' | 'business';
 }) {
   const [drafts, setDrafts] = useState<ListingDraft[]>([]);
+  const [quota, setQuota] = useState<{ packages: number; freeAvailable: boolean } | null>(null);
   const uk = lang === 'uk';
 
   async function reload() {
     const rows = await listListingDrafts(ownerKey);
-    setDrafts(rows);
+    const kept: ListingDraft[] = [];
+    for (const row of rows) {
+      if (listingDraftHasContent(row)) {
+        kept.push(row);
+      } else {
+        await deleteListingDraft(ownerKey, row.id);
+      }
+    }
+    setDrafts(kept);
   }
 
   useEffect(() => {
     void reload();
+    void fetch('/api/listings/packages')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data) return;
+        setQuota({
+          packages: Number(data.currentBalance || 0),
+          freeAvailable: !data.hasUsedFreeAd,
+        });
+      })
+      .catch(() => undefined);
   }, [ownerKey]);
 
   const steps = uk
@@ -55,6 +79,18 @@ export function SellHub({
           {t.draftHint}
         </p>
       </div>
+
+      {quota ? (
+        <div className="mt-5 rounded-[22px] border border-[var(--tg-border)] bg-[var(--tg-lime-soft)] px-4 py-3 text-[13px] text-[var(--tg-olive)]">
+          {quota.freeAvailable
+            ? uk
+              ? 'Доступне 1 безкоштовне оголошення.'
+              : 'Доступно 1 бесплатное объявление.'
+            : uk
+              ? `Залишок пакетів: ${quota.packages}.`
+              : `Остаток пакетов: ${quota.packages}.`}
+        </div>
+      ) : null}
 
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
         <Link

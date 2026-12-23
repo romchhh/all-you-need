@@ -86,6 +86,11 @@ export function getDemoListingDetail(id: number, lang: Lang): ListingDetail | nu
     publishedLabel: '',
     isFree: /бесплат|безкошт/i.test(card.priceLabel),
     profileType: 'personal',
+    expiresAt: null,
+    autoRenew: false,
+    userId: 0,
+    originalPostUrl: null,
+    contactUsername: null,
     seller: {
       kind: 'user',
       id: 0,

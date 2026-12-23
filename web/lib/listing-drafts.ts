@@ -115,9 +115,7 @@ export function listingDraftHasContent(draft: Omit<ListingDraft, 'id' | 'updated
     draft.title.trim() ||
       draft.description.trim() ||
       draft.price.trim() ||
-      draft.category.trim() ||
       draft.subcategory.trim() ||
-      draft.location.trim() ||
       draft.isFree ||
       draft.isNegotiable ||
       draft.images.length

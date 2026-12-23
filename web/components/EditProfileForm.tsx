@@ -63,10 +63,7 @@ export function EditProfileForm({
   const [linkInfo, setLinkInfo] = useState('');
 
   function onPhoneChange(value: string) {
-    let cleaned = value.replace(/[^\d+]/g, '');
-    if (cleaned.startsWith('380') && !cleaned.startsWith('+380')) cleaned = `+${cleaned}`;
-    if (cleaned.startsWith('0') && cleaned.length > 1) cleaned = `+380${cleaned.slice(1)}`;
-    if (/^[1-9]/.test(cleaned) && !cleaned.startsWith('+')) cleaned = `+380${cleaned}`;
+    const cleaned = value.replace(/[^\d+]/g, '');
     setPhone(cleaned);
     if (cleaned && !validatePhoneInput(cleaned)) {
       setPhoneError(uk ? 'Невірний формат. Приклад: +491701234567' : 'Неверный формат. Пример: +491701234567');

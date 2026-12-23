@@ -5,8 +5,7 @@ import { firstPhotoUrl } from '@/lib/media';
 import { listingHref } from '@/lib/urls';
 import type { Lang } from '@/lib/i18n';
 import type { WebListingCard } from '@/lib/home';
-
-const ACTIVE = { in: ['active', 'approved'] };
+import { publicListingWhere } from '@/lib/catalog-filters';
 
 function mapCard(
   row: {
@@ -54,7 +53,7 @@ export async function listFavoriteCards(userId: number, lang: Lang): Promise<Web
   const ids = await listFavoriteIds(userId);
   if (ids.length === 0) return [];
   const rows = await prisma.listing.findMany({
-    where: { id: { in: ids }, status: ACTIVE },
+    where: { id: { in: ids } },
     select: {
       id: true,
       title: true,
@@ -69,13 +68,14 @@ export async function listFavoriteCards(userId: number, lang: Lang): Promise<Web
       createdAt: true,
       category: true,
       subcategory: true,
+      status: true,
     },
   });
   const byId = new Map(rows.map((r) => [r.id, r]));
   return ids
     .map((id) => byId.get(id))
     .filter((r): r is NonNullable<typeof r> => !!r)
-    .map((r) => mapCard(r, lang));
+    .map((r) => ({ ...mapCard(r, lang), status: r.status, favorited: true }));
 }
 
 export async function toggleFavorite(userId: number, listingId: number): Promise<{ favorited: boolean }> {
@@ -86,8 +86,23 @@ export async function toggleFavorite(userId: number, listingId: number): Promise
     await prisma.favorite.delete({ where: { id: existing.id } });
     return { favorited: false };
   }
+  const listing = await prisma.listing.findFirst({
+    where: { AND: [publicListingWhere(), { id: listingId }] },
+    select: { id: true },
+  });
+  if (!listing) {
+    throw new Error('LISTING_NOT_PUBLIC');
+  }
   await prisma.favorite.create({ data: { userId, listingId } });
   return { favorited: true };
+}
+
+export async function countPublicFavorites(userId: number): Promise<number> {
+  const ids = await listFavoriteIds(userId);
+  if (!ids.length) return 0;
+  return prisma.listing.count({
+    where: { AND: [publicListingWhere(), { id: { in: ids } }] },
+  });
 }
 
 export async function isFavorited(userId: number, listingId: number): Promise<boolean> {

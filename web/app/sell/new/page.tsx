@@ -2,10 +2,12 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { ListingEditor } from '@/components/ListingEditor';
 import { requireSessionUserId } from '@/lib/session-user';
+import { userHasPublishedBusiness } from '@/lib/listings';
 import { getLocale, type Lang } from '@/lib/i18n';
 import { pageMetadata } from '@/lib/seo';
 import { getRequestLang } from '@/lib/request-lang';
 import { withLang } from '@/lib/locale-path';
+import { getRequestCity } from '@/lib/request-city';
 
 type PageProps = {
   searchParams?:
@@ -37,8 +39,10 @@ export default async function NewListingPage({ searchParams }: PageProps) {
     );
   }
 
+  const canUseBusiness = await userHasPublishedBusiness(userId);
+  const defaultCity = (await getRequestCity()) || 'Berlin';
   const profileType =
-    sp?.profileType === 'business' || sp?.profileType === 'personal'
+    (sp?.profileType === 'business' && canUseBusiness) || sp?.profileType === 'personal'
       ? sp.profileType
       : undefined;
 
@@ -49,6 +53,8 @@ export default async function NewListingPage({ searchParams }: PageProps) {
         lang={lang}
         ownerKey={`user:${userId}`}
         draftId={sp?.draft || undefined}
+        canUseBusiness={canUseBusiness}
+        defaultCity={defaultCity}
         initial={profileType ? { profileType } : undefined}
       />
     </div>

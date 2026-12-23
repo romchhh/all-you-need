@@ -25,10 +25,11 @@ export async function PUT(request: NextRequest, context: Ctx) {
       imagesJson = JSON.stringify(images);
     }
 
+    const isNegotiable = !!body.isNegotiable;
     const updated = await updateListingForUser(userId, listingId, {
       title: body.title != null ? String(body.title) : undefined,
       description: body.description != null ? String(body.description) : undefined,
-      price: body.price != null ? String(body.price) : undefined,
+      price: isNegotiable ? 'Договір' : body.price != null ? String(body.price) : undefined,
       currency: body.currency != null ? String(body.currency) : undefined,
       isFree: body.isFree != null ? !!body.isFree : undefined,
       category: body.category != null ? String(body.category) : undefined,
@@ -38,6 +39,7 @@ export async function PUT(request: NextRequest, context: Ctx) {
       autoRenew: body.autoRenew != null ? !!body.autoRenew : undefined,
       imagesJson,
       status: body.status != null ? String(body.status) : undefined,
+      profileType: body.profileType != null ? String(body.profileType) : undefined,
     });
 
     if (!updated) return NextResponse.json({ error: 'Not found' }, { status: 404 });
@@ -51,6 +53,12 @@ export async function PUT(request: NextRequest, context: Ctx) {
     return NextResponse.json({ ok: true, id: updated.id, title: updated.title });
   } catch (error) {
     console.error('[PUT /api/listings/:id]', error);
+    if (error instanceof Error && error.message === 'BUSINESS_REQUIRED') {
+      return NextResponse.json(
+        { error: 'Щоб перенести в бізнес, спочатку опублікуйте бізнес-профіль.' },
+        { status: 400 },
+      );
+    }
     return NextResponse.json({ error: 'Update failed' }, { status: 500 });
   }
 }

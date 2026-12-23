@@ -5,6 +5,7 @@ import { LoginForm } from '@/components/LoginForm';
 import { getLocale, type Lang } from '@/lib/i18n';
 import { pageMetadata } from '@/lib/seo';
 import { getRequestLang } from '@/lib/request-lang';
+import { safeCallbackPath } from '@/lib/safe-callback';
 
 type PageProps = {
   searchParams?:
@@ -30,7 +31,7 @@ export default async function LoginPage({ searchParams }: PageProps) {
   const lang: Lang = await getRequestLang(sp?.lang);
   const t = getLocale(lang);
   const callbackUrl =
-    sp?.callbackUrl && sp.callbackUrl.startsWith('/') ? sp.callbackUrl : '/';
+    safeCallbackPath(sp?.callbackUrl, '/');
 
   const session = await auth();
   if (session?.user) redirect(callbackUrl);

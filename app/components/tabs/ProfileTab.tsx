@@ -481,7 +481,22 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
         setBusinessStats(null);
         return;
       }
-      setBusinessStats(await res.json());
+      const data = await res.json();
+      const num = (value: unknown) => {
+        const n = Number(value ?? 0);
+        return Number.isFinite(n) ? n : 0;
+      };
+      setBusinessStats({
+        followersCount: num(data.followersCount ?? data.followerscount),
+        profileViews: num(data.profileViews ?? data.profileviews),
+        listingViews: num(data.listingViews ?? data.listingviews),
+        contactClicks: num(data.contactClicks ?? data.contactclicks),
+        activeListings: num(data.activeListings ?? data.activelistings),
+        totalListings: num(data.totalListings ?? data.totallistings),
+        pendingListings: num(data.pendingListings ?? data.pendinglistings),
+        inactiveListings: num(data.inactiveListings ?? data.inactivelistings),
+        favoritesTotal: num(data.favoritesTotal ?? data.favoritestotal),
+      });
     } catch (e) {
       console.error('Error fetching business stats:', e);
       setBusinessStats(null);
@@ -884,7 +899,7 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
                 key={listing.id}
                 listing={{ ...listing, favoritesCount: listing.favoritesCount || 0 }}
                 alwaysShowStats
-                showListingProfileSource={isBusinessView || hasBusinessProfile}
+                showListingProfileSource={isBusinessView}
                 isFavorite={favorites.has(listing.id)}
                 isSold={isSold}
                 isDeactivated={isDeactivated || isExpired}

@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ListingPhotoGrid, type PhotoItem } from '@/components/ListingPhotoGrid';
 import { JOB_SUBCATEGORIES, WEB_CATEGORIES } from '@/lib/categories';
-import { HEADER_CITIES } from '@/lib/cities';
+import { findMenuCategory } from '@/lib/category-menu';
+import { formatSubcategoryLabel } from '@/lib/listing-labels';
+import { CitySearchField } from '@/components/CitySearchField';
 import {
   compressImageOnClient,
   fileToDataUrl,
@@ -24,6 +26,7 @@ import {
 } from '@/lib/listing-drafts';
 import type { WebLocale } from '@/locales/ru';
 import { withLang } from '@/lib/locale-path';
+import { listingHref } from '@/lib/urls';
 import { PACKAGE_PRICES, type PackageType } from '@/lib/payments/paymentConstants';
 
 type Initial = {
@@ -55,12 +58,16 @@ export function ListingEditor({
   initial,
   ownerKey,
   draftId: initialDraftId,
+  canUseBusiness = false,
+  defaultCity,
 }: {
   t: WebLocale;
   lang: string;
   initial?: Initial;
   ownerKey: string;
   draftId?: string;
+  canUseBusiness?: boolean;
+  defaultCity?: string;
 }) {
   const router = useRouter();
   const isEdit = !!initial?.id;
@@ -70,9 +77,12 @@ export function ListingEditor({
   const [price, setPrice] = useState(initial?.price || '');
   const [currency, setCurrency] = useState(initial?.currency || 'EUR');
   const [isFree, setIsFree] = useState(!!initial?.isFree);
+  const [isNegotiable, setIsNegotiable] = useState(
+    /договор|договір|negotiable|по договор/i.test(initial?.price || ''),
+  );
   const [category, setCategory] = useState(initial?.category || 'home');
   const [subcategory, setSubcategory] = useState(initial?.subcategory || '');
-  const [location, setLocation] = useState(initial?.location || 'Berlin');
+  const [location, setLocation] = useState(initial?.location || defaultCity || 'Berlin');
   const [condition, setCondition] = useState(initial?.condition || 'good');
   const [autoRenew, setAutoRenew] = useState(!!initial?.autoRenew);
   const [profileType, setProfileType] = useState(initial?.profileType || 'personal');
@@ -103,9 +113,7 @@ export function ListingEditor({
     hydratedDraft.current = true;
     void (async () => {
       const drafts = await listListingDrafts(ownerKey);
-      const draft =
-        (initialDraftId ? drafts.find((d) => d.id === initialDraftId) : null) ||
-        (!initial?.title ? drafts[0] : null);
+      const draft = initialDraftId ? drafts.find((d) => d.id === initialDraftId) : null;
       if (!draft) return;
       setDraftId(draft.id);
       setTitle(draft.title);
@@ -113,6 +121,7 @@ export function ListingEditor({
       setPrice(draft.price);
       setCurrency(draft.currency);
       setIsFree(draft.isFree);
+      setIsNegotiable(!!draft.isNegotiable);
       setCategory(draft.category || 'home');
       setSubcategory(draft.subcategory || '');
       setLocation(draft.location || 'Berlin');
@@ -151,7 +160,7 @@ export function ListingEditor({
       price,
       currency: (currency as 'EUR' | 'USD' | 'UAH') || 'EUR',
       isFree,
-      isNegotiable: false,
+      isNegotiable,
       category,
       subcategory,
       location,
@@ -169,6 +178,7 @@ export function ListingEditor({
     price,
     currency,
     isFree,
+    isNegotiable,
     category,
     subcategory,
     location,
@@ -247,10 +257,10 @@ export function ListingEditor({
     if (title.trim().length < 3) return false;
     if (description.trim().length < 10) return false;
     if (!location.trim() || !category) return false;
-    if (!isFree && !price.trim()) return false;
+    if (!isFree && !isNegotiable && !price.trim()) return false;
     if (photos.length === 0 && category !== 'services_work') return false;
     return true;
-  }, [title, description, location, category, isFree, price, photos.length]);
+  }, [title, description, location, category, isFree, isNegotiable, price, photos.length]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -266,17 +276,20 @@ export function ListingEditor({
       const payload = {
         title: title.trim().slice(0, LISTING_TITLE_MAX),
         description: description.trim().slice(0, LISTING_DESCRIPTION_MAX),
-        price,
         currency,
         isFree,
+        isNegotiable: !isFree && isNegotiable,
+        price: isNegotiable ? 'Договір' : price,
         category,
         subcategory: subcategory || null,
         location,
         condition,
         autoRenew,
-        profileType,
+        profileType: canUseBusiness && profileType === 'business' ? 'business' : 'personal',
         images,
-        ...(isEdit ? { status: listingStatus } : {}),
+        ...(isEdit && (listingStatus === 'sold' || listingStatus === 'deactivated')
+          ? { status: listingStatus }
+          : {}),
       };
       const res = await fetch(isEdit ? `/api/listings/${initial!.id}` : '/api/listings', {
         method: isEdit ? 'PUT' : 'POST',
@@ -298,10 +311,10 @@ export function ListingEditor({
         return;
       }
       if (!isEdit && draftId) await deleteListingDraft(ownerKey, draftId);
-      if (isEdit) {
-        router.push(withLang('/profile', lang));
+      if (!isEdit && data.id) {
+        router.push(withLang(listingHref(Number(data.id), String(data.title || title)), lang));
       } else {
-        router.push(withLang(`/profile?promo=${data.id}`, lang));
+        router.push(withLang('/profile', lang));
       }
       router.refresh();
     } catch {
@@ -468,38 +481,43 @@ export function ListingEditor({
                 ))}
               </select>
             </label>
-            <label className="block">
-              <span className="tg-field-label">{uk ? 'Місто' : 'Город'}</span>
-              <select
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                className="tg-field"
-              >
-                {HEADER_CITIES.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {lang === 'uk' ? c.uk : c.ru}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <CitySearchField
+              value={location}
+              onChange={setLocation}
+              lang={lang}
+              label={uk ? 'Місто' : 'Город'}
+              required
+            />
           </div>
 
-          {category === 'services_work' ? (
-            <label className="mt-4 block">
-              <span className="tg-field-label">{t.subcategory}</span>
-              <select
-                value={subcategory}
-                onChange={(e) => setSubcategory(e.target.value)}
-                className="tg-field"
-              >
-                <option value="">{uk ? 'Послуги (загальне)' : 'Услуги (общее)'}</option>
-                <option value="vacancies">{uk ? 'Вакансії' : 'Вакансии'}</option>
-                <option value="part_time">{uk ? 'Підробіток' : 'Подработка'}</option>
-                <option value="looking_for_work">{uk ? 'Шукаю роботу' : 'Ищу работу'}</option>
-                <option value="other_work">{uk ? 'Інша робота' : 'Другая работа'}</option>
-              </select>
-            </label>
-          ) : null}
+          {(() => {
+            const navId =
+              category === 'services_work' &&
+              JOB_SUBCATEGORIES.includes(subcategory as (typeof JOB_SUBCATEGORIES)[number])
+                ? 'jobs'
+                : category === 'services_work'
+                  ? 'services'
+                  : WEB_CATEGORIES.find((c) => c.dbIds.includes(category))?.id || category;
+            const menu = findMenuCategory(navId);
+            if (!menu?.subs?.length) return null;
+            return (
+              <label className="mt-4 block">
+                <span className="tg-field-label">{t.subcategory}</span>
+                <select
+                  value={subcategory}
+                  onChange={(e) => setSubcategory(e.target.value)}
+                  className="tg-field"
+                >
+                  <option value="">{uk ? 'Не вказано' : 'Не указано'}</option>
+                  {menu.subs.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {formatSubcategoryLabel(item.id, lang === 'uk' ? 'uk' : 'ru') || item.id}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            );
+          })()}
         </div>
       </section>
 
@@ -514,13 +532,27 @@ export function ListingEditor({
               <input
                 type="checkbox"
                 checked={isFree}
-                onChange={(e) => setIsFree(e.target.checked)}
+                onChange={(e) => {
+                  setIsFree(e.target.checked);
+                  if (e.target.checked) setIsNegotiable(false);
+                }}
               />
               {uk ? 'Віддам безкоштовно' : 'Отдам бесплатно'}
             </label>
+            <label className="tg-check-row">
+              <input
+                type="checkbox"
+                checked={isNegotiable}
+                onChange={(e) => {
+                  setIsNegotiable(e.target.checked);
+                  if (e.target.checked) setIsFree(false);
+                }}
+              />
+              {uk ? 'Договірна ціна' : 'Договорная цена'}
+            </label>
           </div>
 
-          {!isFree ? (
+          {!isFree && !isNegotiable ? (
             <div className="grid gap-4 sm:grid-cols-[1fr_128px]">
               <label className="block">
                 <span className="tg-field-label">{uk ? 'Ціна' : 'Цена'}</span>
@@ -564,12 +596,15 @@ export function ListingEditor({
             <label className="block">
               <span className="tg-field-label">{uk ? 'Тип продавця' : 'Тип продавца'}</span>
               <select
-                value={profileType}
+                value={canUseBusiness ? profileType : 'personal'}
                 onChange={(e) => setProfileType(e.target.value)}
                 className="tg-field"
+                disabled={!canUseBusiness}
               >
                 <option value="personal">{uk ? 'Особисте' : 'Личное'}</option>
-                <option value="business">{uk ? 'Бізнес' : 'Бизнес'}</option>
+                {canUseBusiness ? (
+                  <option value="business">{uk ? 'Бізнес' : 'Бизнес'}</option>
+                ) : null}
               </select>
             </label>
           </div>
@@ -592,19 +627,14 @@ export function ListingEditor({
           </h2>
           <p className="tg-section-subtitle">
             {uk
-              ? 'Активне, продано або зняте з публікації'
-              : 'Активное, продано или снято с публикации'}
+              ? 'Щоб знову опублікувати зняте або продане оголошення, скористайтесь «Відновити» в кабінеті. Зміни в тексті чи фото знову відправлять оголошення на модерацію.'
+              : 'Чтобы снова опубликовать снятое или проданное объявление, используйте «Возобновить» в кабинете. Изменения текста или фото снова отправят объявление на модерацию.'}
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             {(
               [
-                { id: 'active', label: uk ? 'Активне' : 'Активное' },
                 { id: 'sold', label: uk ? 'Продано' : 'Продано' },
                 { id: 'deactivated', label: uk ? 'Зняте' : 'Снято' },
-                {
-                  id: 'pending_moderation',
-                  label: uk ? 'На модерацію' : 'На модерацию',
-                },
               ] as const
             ).map((opt) => (
               <button

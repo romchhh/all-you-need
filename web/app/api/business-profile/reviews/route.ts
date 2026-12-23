@@ -11,11 +11,6 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const profile = await prisma.businessProfile.findUnique({ where: { userId } });
-    if (!profile) {
-      return NextResponse.json({ error: 'No business profile' }, { status: 404 });
-    }
-
     const filter =
       request.nextUrl.searchParams.get('filter') === 'unreplied' ? 'unreplied' : 'all';
     const data = await listOwnerReviews(userId, filter);

@@ -75,7 +75,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     const [listings, businesses] = await Promise.all([
       prisma.listing.findMany({
-        where: { status: { in: ['active', 'approved'] } },
+        where: {
+          AND: [
+            { status: { in: ['active', 'approved'] } },
+            { OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
+          ],
+        },
         select: { id: true, title: true, updatedAt: true, publishedAt: true },
         orderBy: { id: 'desc' },
         take: 5000,

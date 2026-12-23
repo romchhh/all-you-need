@@ -8,6 +8,15 @@ import type { Lang } from '@/lib/i18n';
 import type { WebListingCard } from '@/lib/home';
 import { isPriceChangeFresh } from '@/lib/price-change';
 import { rankSimilarListings } from '@/lib/similar-listings-rank';
+import { listingCityWhere, publicListingWhere } from '@/lib/catalog-filters';
+import { catalogPromoRank } from '@/lib/listing-status';
+import {
+  expandCyrillicSearchForms,
+  extractOriginalPostUrl,
+  resolveListingContactUsername,
+  searchTokens,
+  stripListingSearchMeta,
+} from '@/lib/search-variants';
 
 const ACTIVE = { in: ['active', 'approved'] };
 
@@ -79,6 +88,10 @@ const listingCardSelect = {
   category: true,
   subcategory: true,
   profileType: true,
+  promotionType: true,
+  promotionEnds: true,
+  autoRenew: true,
+  expiresAt: true,
 } as const;
 
 /**
@@ -98,9 +111,10 @@ export async function listBusinessVitrine(
       if (!config.ids.length) return [];
       const rows = await prisma.listing.findMany({
         where: {
-          id: { in: config.ids },
-          status: ACTIVE,
-          profileType: 'business',
+          AND: [
+            publicListingWhere(),
+            { id: { in: config.ids }, profileType: 'business' },
+          ],
         },
         select: listingCardSelect,
       });
@@ -110,9 +124,7 @@ export async function listBusinessVitrine(
 
     const rows = await prisma.listing.findMany({
       where: {
-        userId,
-        status: ACTIVE,
-        profileType: 'business',
+        AND: [publicListingWhere(), { userId, profileType: 'business' }],
       },
       orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
       take: limit,
@@ -156,6 +168,10 @@ function mapCard(
     category?: string | null;
     subcategory?: string | null;
     profileType?: string | null;
+    promotionType?: string | null;
+    promotionEnds?: Date | null;
+    autoRenew?: boolean | null;
+    expiresAt?: Date | null;
   },
   lang: Lang,
 ): WebListingCard {
@@ -173,12 +189,16 @@ function mapCard(
     views: row.views,
     category: row.category ?? null,
     subcategory: row.subcategory ?? null,
-    description: row.description ?? null,
+    description: row.description ? stripListingSearchMeta(row.description) : null,
     profileType: row.profileType === 'business' ? 'business' : 'personal',
+    promotionType: row.promotionType ?? null,
+    promotionEnds: row.promotionEnds ? new Date(row.promotionEnds).toISOString() : null,
+    autoRenew: !!row.autoRenew,
+    expiresAt: row.expiresAt ? new Date(row.expiresAt).toISOString() : null,
   };
 }
 
-export async function listCatalog(opts: {
+export type CatalogQuery = {
   lang: Lang;
   categorySlug?: string;
   subcategory?: string;
@@ -190,49 +210,196 @@ export async function listCatalog(opts: {
   userId?: number;
   status?: string;
   profileType?: 'personal' | 'business';
-}): Promise<WebListingCard[]> {
+  city?: string | null;
+  condition?: string;
+  currency?: string;
+  priceMin?: number;
+  priceMax?: number;
+};
+
+function buildCatalogAnd(opts: CatalogQuery): Record<string, unknown>[] {
+  const and: Record<string, unknown>[] = [];
+  if (opts.userId) {
+    and.push({ userId: opts.userId });
+    if (opts.status && opts.status !== 'all') {
+      if (opts.status === 'deactivated') {
+        and.push({ status: { in: ['deactivated', 'hidden'] } });
+      } else if (opts.status === 'active') {
+        and.push({ status: { in: ['active', 'approved'] } });
+      } else {
+        and.push({ status: opts.status });
+      }
+    }
+    if (opts.profileType === 'business') {
+      and.push({ profileType: 'business' });
+    } else if (opts.profileType === 'personal') {
+      and.push({ OR: [{ profileType: 'personal' }, { profileType: null }] });
+    }
+  } else {
+    and.push(publicListingWhere(opts.city));
+  }
+  if (opts.categorySlug) {
+    and.push(categoryListingWhere(opts.categorySlug));
+  }
+  if (opts.subcategory?.trim()) {
+    and.push({ subcategory: opts.subcategory.trim() });
+  }
+  if (opts.freeOnly) {
+    and.push({ isFree: true });
+  }
+  if (opts.condition?.trim()) {
+    const condition = opts.condition.trim().toLowerCase();
+    if (condition === 'new') and.push({ condition: 'new' });
+    else if (condition === 'used') {
+      and.push({ condition: { in: ['used', 'good', 'like_new', 'fair'] } });
+    }
+  }
+  if (opts.currency?.trim()) {
+    and.push({ currency: opts.currency.trim().toUpperCase() });
+  }
+  if (opts.search?.trim()) {
+    const tokens = searchTokens(opts.search);
+    const needles = tokens.length ? tokens : [opts.search.trim()];
+    for (const token of needles) {
+      const forms = expandCyrillicSearchForms(token);
+      and.push({
+        OR: forms.flatMap((form) => [
+          { title: { contains: form, mode: 'insensitive' } },
+          { description: { contains: form, mode: 'insensitive' } },
+          { location: { contains: form, mode: 'insensitive' } },
+        ]),
+      });
+    }
+  }
+  const cityWhere = opts.userId ? listingCityWhere(opts.city) : null;
+  if (cityWhere) and.push(cityWhere);
+  return and;
+}
+
+function catalogWhere(opts: CatalogQuery): Record<string, unknown> {
+  const and = buildCatalogAnd(opts);
+  return and.length === 1 ? and[0] : { AND: and };
+}
+
+function parseNumericPrice(raw: string | null | undefined): number | null {
+  if (!raw) return null;
+  if (/договор|договір|negotiable|по договор/i.test(raw)) return null;
+  const n = Number(String(raw).replace(/[^\d.,]/g, '').replace(',', '.'));
+  return Number.isFinite(n) ? n : null;
+}
+
+function matchesPriceRange(
+  row: { price: string; isFree: boolean },
+  min?: number,
+  max?: number,
+): boolean {
+  if (min == null && max == null) return true;
+  if (row.isFree) return min == null || min <= 0;
+  const price = parseNumericPrice(row.price);
+  if (price == null) return false;
+  if (min != null && price < min) return false;
+  if (max != null && price > max) return false;
+  return true;
+}
+
+function sortPublicCatalogRows<
+  T extends {
+    id: number;
+    price: string;
+    isFree: boolean;
+    views: number;
+    publishedAt: Date | null;
+    createdAt?: Date;
+    promotionType: string | null;
+    promotionEnds: Date | null;
+  },
+>(rows: T[], sort: CatalogQuery['sort']): T[] {
+  return [...rows].sort((a, b) => {
+    const promo = catalogPromoRank(a.promotionType, a.promotionEnds) - catalogPromoRank(b.promotionType, b.promotionEnds);
+    if (promo !== 0) return promo;
+    if (sort === 'popular') return b.views - a.views || b.id - a.id;
+    if (sort === 'price_low' || sort === 'price_high') {
+      const pa = a.isFree ? 0 : parseNumericPrice(a.price);
+      const pb = b.isFree ? 0 : parseNumericPrice(b.price);
+      if (pa == null && pb == null) return b.id - a.id;
+      if (pa == null) return 1;
+      if (pb == null) return -1;
+      return sort === 'price_low' ? pa - pb || b.id - a.id : pb - pa || b.id - a.id;
+    }
+    const ta = (a.publishedAt || a.createdAt || new Date(0)).getTime();
+    const tb = (b.publishedAt || b.createdAt || new Date(0)).getTime();
+    return tb - ta || b.id - a.id;
+  });
+}
+
+async function listCatalogPublicRanked(
+  opts: CatalogQuery,
+  where: Record<string, unknown>,
+): Promise<WebListingCard[]> {
+  const limit = opts.limit ?? 24;
+  const offset = opts.offset ?? 0;
+  const rows = await prisma.listing.findMany({
+    where,
+    take: 10000,
+    select: {
+      id: true,
+      price: true,
+      isFree: true,
+      views: true,
+      publishedAt: true,
+      createdAt: true,
+      promotionType: true,
+      promotionEnds: true,
+    },
+  });
+  const filtered = rows.filter((row) => matchesPriceRange(row, opts.priceMin, opts.priceMax));
+  const pageIds = sortPublicCatalogRows(filtered, opts.sort)
+    .slice(offset, offset + limit)
+    .map((row) => row.id);
+  if (!pageIds.length) return [];
+  const full = await prisma.listing.findMany({
+    where: { id: { in: pageIds } },
+    select: listingCardSelect,
+  });
+  const byId = new Map(full.map((row) => [row.id, row]));
+  return pageIds
+    .map((id) => byId.get(id))
+    .filter((row): row is NonNullable<typeof row> => !!row)
+    .map((row) => mapCard(row, opts.lang));
+}
+
+export async function countCatalog(opts: Omit<CatalogQuery, 'lang' | 'limit' | 'offset' | 'sort'> & { lang?: Lang; sort?: CatalogQuery['sort'] }): Promise<number> {
+  try {
+    const query = { ...opts, lang: opts.lang || 'ru' } as CatalogQuery;
+    const where = catalogWhere(query);
+    if (opts.priceMin != null || opts.priceMax != null) {
+      const rows = await prisma.listing.findMany({
+        where,
+        take: 10000,
+        select: { price: true, isFree: true },
+      });
+      return rows.filter((row) => matchesPriceRange(row, opts.priceMin, opts.priceMax)).length;
+    }
+    return await prisma.listing.count({ where });
+  } catch (error) {
+    console.error('[countCatalog]', error);
+    throw error;
+  }
+}
+
+export async function listCatalog(opts: CatalogQuery): Promise<WebListingCard[]> {
   const limit = opts.limit ?? 24;
   const offset = opts.offset ?? 0;
   try {
-    const where: Record<string, unknown> = {};
-    if (opts.userId) {
-      where.userId = opts.userId;
-      if (opts.status && opts.status !== 'all') {
-        where.status =
-          opts.status === 'active' ? { in: ['active', 'approved'] } : opts.status;
-      }
-      if (opts.profileType === 'business') {
-        where.profileType = 'business';
-      } else if (opts.profileType === 'personal') {
-        where.OR = [{ profileType: 'personal' }, { profileType: null }];
-      }
-    } else {
-      where.status = ACTIVE;
-    }
-    if (opts.categorySlug) {
-      Object.assign(where, categoryListingWhere(opts.categorySlug));
-    }
-    if (opts.subcategory?.trim()) {
-      where.subcategory = opts.subcategory.trim();
-    }
-    if (opts.freeOnly) {
-      where.isFree = true;
-    }
-    if (opts.search?.trim()) {
-      where.OR = [
-        { title: { contains: opts.search.trim(), mode: 'insensitive' } },
-        { description: { contains: opts.search.trim(), mode: 'insensitive' } },
-      ];
-    }
+    const where = catalogWhere(opts);
 
-    let orderBy: object | object[] = [{ publishedAt: 'desc' }, { id: 'desc' }];
-    if (opts.sort === 'popular') orderBy = [{ views: 'desc' }, { id: 'desc' }];
-    if (opts.sort === 'price_low') orderBy = [{ price: 'asc' }];
-    if (opts.sort === 'price_high') orderBy = [{ price: 'desc' }];
+    if (!opts.userId) {
+      return listCatalogPublicRanked(opts, where);
+    }
 
     const rows = await prisma.listing.findMany({
       where,
-      orderBy: opts.userId ? [{ updatedAt: 'desc' }, { id: 'desc' }] : orderBy,
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
       take: limit,
       skip: offset,
       select: listingCardSelect,
@@ -241,8 +408,25 @@ export async function listCatalog(opts: {
     return rows.map((row) => mapCard(row, opts.lang));
   } catch (error) {
     console.error('[listCatalog]', error);
-    return [];
+    throw error;
   }
+}
+
+export async function listPublicCardsByIds(
+  ids: number[],
+  lang: Lang,
+  opts?: { includeUnavailable?: boolean },
+): Promise<WebListingCard[]> {
+  if (!ids.length) return [];
+  const rows = await prisma.listing.findMany({
+    where: opts?.includeUnavailable ? { id: { in: ids } } : { AND: [publicListingWhere(), { id: { in: ids } }] },
+    select: listingCardSelect,
+  });
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return ids
+    .map((id) => byId.get(id))
+    .filter((row): row is NonNullable<typeof row> => !!row)
+    .map((row) => mapCard(row, lang));
 }
 
 export async function getUserListingStats(
@@ -266,7 +450,8 @@ export async function getUserListingStats(
   }
 
   const inactiveStatuses = ['deactivated', 'hidden', 'expired', 'sold', 'rejected'];
-  const [total, active, pending, sold, inactive, viewsAgg] = await Promise.all([
+  const [total, active, pending, sold, inactive, rejected, expired, deactivated, viewsAgg] =
+    await Promise.all([
     prisma.listing.count({ where: withProfile() }),
     prisma.listing.count({
       where: withProfile({ status: { in: ['active', 'approved'] } }),
@@ -276,6 +461,11 @@ export async function getUserListingStats(
     prisma.listing.count({
       where: withProfile({ status: { in: inactiveStatuses } }),
     }),
+    prisma.listing.count({ where: withProfile({ status: 'rejected' }) }),
+    prisma.listing.count({ where: withProfile({ status: 'expired' }) }),
+    prisma.listing.count({
+      where: withProfile({ status: { in: ['deactivated', 'hidden'] } }),
+    }),
     prisma.listing.aggregate({ where: withProfile(), _sum: { views: true } }),
   ]);
   return {
@@ -284,6 +474,9 @@ export async function getUserListingStats(
     pending,
     sold,
     inactive,
+    rejected,
+    expired,
+    deactivated,
     views: viewsAgg._sum.views || 0,
   };
 }
@@ -323,6 +516,11 @@ export type ListingDetail = {
   publishedLabel: string;
   isFree: boolean;
   profileType: string;
+  expiresAt: string | null;
+  autoRenew: boolean;
+  userId: number;
+  originalPostUrl: string | null;
+  contactUsername: string | null;
   seller: ListingSeller;
 };
 
@@ -345,6 +543,9 @@ const listingDetailSelect = {
   images: true,
   optimizedImages: true,
   profileType: true,
+  expiresAt: true,
+  autoRenew: true,
+  userId: true,
   publishedAt: true,
   createdAt: true,
   user: {
@@ -354,6 +555,7 @@ const listingDetailSelect = {
       firstName: true,
       lastName: true,
       username: true,
+      telegramId: true,
       avatar: true,
       phone: true,
       rating: true,
@@ -414,7 +616,7 @@ export async function getListingDetail(id: number, lang: Lang): Promise<ListingD
         telegram: biz.telegram,
         href: businessHref(biz.id, name),
         subtitle: biz.city?.trim() || null,
-        rating: user.rating ?? null,
+        rating: (user.reviewsCount ?? 0) > 0 ? user.rating ?? null : null,
         reviewsCount: user.reviewsCount ?? null,
         memberSince: biz.createdAt || user.createdAt,
       };
@@ -430,7 +632,7 @@ export async function getListingDetail(id: number, lang: Lang): Promise<ListingD
         telegram: user.username ? `@${user.username}` : null,
         href: sellerHref(user.id, personalName),
         subtitle: user.username ? `@${user.username}` : null,
-        rating: user.rating ?? null,
+        rating: (user.reviewsCount ?? 0) > 0 ? user.rating ?? null : null,
         reviewsCount: user.reviewsCount ?? null,
         memberSince: user.createdAt,
       };
@@ -448,7 +650,13 @@ export async function getListingDetail(id: number, lang: Lang): Promise<ListingD
     return {
       id: row.id,
       title: row.title,
-      description: row.description,
+      description: stripListingSearchMeta(row.description) || row.description,
+      originalPostUrl: extractOriginalPostUrl(row.description),
+      contactUsername: resolveListingContactUsername({
+        sellerUsername: user.username,
+        description: row.description,
+        businessTelegram: useBusiness ? biz?.telegram : null,
+      }),
       priceLabel: formatPriceLabel(row, lang),
       previousPriceLabel: showPrev
         ? formatPriceLabel(
@@ -476,6 +684,9 @@ export async function getListingDetail(id: number, lang: Lang): Promise<ListingD
       ),
       isFree: row.isFree,
       profileType: row.profileType,
+      expiresAt: row.expiresAt ? new Date(row.expiresAt).toISOString() : null,
+      autoRenew: !!row.autoRenew,
+      userId: row.userId,
       seller,
     };
   } catch (error) {
@@ -493,18 +704,24 @@ export async function listSimilarForListing(
     subcategory: string | null;
     priceLabel: string;
     isFree: boolean;
+    location?: string | null;
   },
   lang: Lang,
   limit = 12,
+  _city?: string | null,
 ): Promise<WebListingCard[]> {
   try {
     const rows = await prisma.listing.findMany({
       where: {
-        status: ACTIVE,
-        id: { not: listing.id },
-        OR: [
-          { category: listing.category },
-          ...(listing.subcategory ? [{ subcategory: listing.subcategory }] : []),
+        AND: [
+          publicListingWhere(),
+          { id: { not: listing.id } },
+          {
+            OR: [
+              { category: listing.category },
+              ...(listing.subcategory ? [{ subcategory: listing.subcategory }] : []),
+            ],
+          },
         ],
       },
       orderBy: [{ views: 'desc' }, { id: 'desc' }],
@@ -560,9 +777,7 @@ export async function listSellerOtherListings(
   try {
     const rows = await prisma.listing.findMany({
       where: {
-        userId,
-        status: ACTIVE,
-        id: { not: excludeId },
+        AND: [publicListingWhere(), { userId, id: { not: excludeId } }],
       },
       orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
       take: limit,
@@ -575,13 +790,15 @@ export async function listSellerOtherListings(
   }
 }
 
+export type PackageConsume = 'free' | 'pack' | 'ok' | false;
+
 /**
  * Atomically consume free ad or one package slot.
  * Returns false if nothing left. Safe under concurrent requests.
  */
-export async function deductListingPackageForUser(userId: number): Promise<boolean> {
+export async function deductListingPackageForUser(userId: number): Promise<PackageConsume> {
   const paidDisabled = process.env.PAID_LISTINGS_DISABLED === '1';
-  if (paidDisabled) return true;
+  if (paidDisabled) return 'ok';
 
   // First free listing
   const free = await prisma.$executeRawUnsafe(
@@ -589,7 +806,7 @@ export async function deductListingPackageForUser(userId: number): Promise<boole
      WHERE id = ? AND ("hasUsedFreeAd" IS NULL OR "hasUsedFreeAd" = false)`,
     userId,
   );
-  if (free) return true;
+  if (free) return 'free';
 
   const pack = await prisma.$executeRawUnsafe(
     `UPDATE "User"
@@ -597,16 +814,37 @@ export async function deductListingPackageForUser(userId: number): Promise<boole
      WHERE id = ? AND "listingPackagesBalance" > 0`,
     userId,
   );
-  return !!pack;
+  return pack ? 'pack' : false;
 }
 
-export async function refundListingPackageSlot(userId: number): Promise<void> {
+export async function refundListingPackageSlot(
+  userId: number,
+  consumed: PackageConsume = 'pack',
+): Promise<void> {
+  if (consumed === 'free') {
+    await prisma.$executeRawUnsafe(
+      `UPDATE "User"
+       SET "hasUsedFreeAd" = false, "updatedAt" = NOW()
+       WHERE id = ?`,
+      userId,
+    );
+    return;
+  }
+  if (consumed === 'ok') return;
   await prisma.$executeRawUnsafe(
     `UPDATE "User"
      SET "listingPackagesBalance" = "listingPackagesBalance" + 1, "updatedAt" = NOW()
-     WHERE id = ? AND "hasUsedFreeAd" = true`,
+     WHERE id = ?`,
     userId,
   );
+}
+
+export async function userHasPublishedBusiness(userId: number): Promise<boolean> {
+  const biz = await prisma.businessProfile.findUnique({
+    where: { userId },
+    select: { isPublished: true, subscriptionStatus: true },
+  });
+  return !!biz && (biz.isPublished || biz.subscriptionStatus === 'active');
 }
 
 export async function createListingForUser(
@@ -626,19 +864,27 @@ export async function createListingForUser(
     imagesJson?: string;
   },
 ) {
-  const allowed = await deductListingPackageForUser(userId);
-  if (!allowed) {
+  let profileType: 'personal' | 'business' = 'personal';
+  if (data.profileType === 'business') {
+    const ok = await userHasPublishedBusiness(userId);
+    if (!ok) throw new Error('BUSINESS_REQUIRED');
+    profileType = 'business';
+  }
+
+  const consumed = await deductListingPackageForUser(userId);
+  if (!consumed) {
     throw new Error('NEEDS_PACKAGE');
   }
 
   const expiresAt = new Date();
   expiresAt.setDate(expiresAt.getDate() + 30);
 
+  const negotiable = /договор|договір|negotiable|по договор/i.test(data.price || '');
   const baseData = {
     userId,
     title: data.title.trim(),
     description: data.description.trim(),
-    price: data.isFree ? '0' : data.price.trim(),
+    price: data.isFree ? '0' : negotiable ? 'Договір' : data.price.trim(),
     currency: data.currency || 'EUR',
     isFree: data.isFree,
     category: data.category,
@@ -646,7 +892,7 @@ export async function createListingForUser(
     location: data.location.trim(),
     condition: data.condition || null,
     autoRenew: !!data.autoRenew,
-    profileType: data.profileType === 'business' ? 'business' : 'personal',
+    profileType,
     images: data.imagesJson || '[]',
     status: 'pending_moderation',
     moderationStatus: 'pending',
@@ -666,8 +912,7 @@ export async function createListingForUser(
       return await prisma.listing.create({ data: { ...baseData } });
     }
   } catch (error) {
-    // Create failed after deduct — refund package slot (best-effort; free-ad flag stays used)
-    await refundListingPackageSlot(userId).catch(() => {});
+    await refundListingPackageSlot(userId, consumed).catch(() => {});
     throw error;
   }
 }
@@ -688,6 +933,7 @@ export async function updateListingForUser(
     autoRenew: boolean;
     imagesJson: string;
     status: string;
+    profileType: string;
   }>,
 ) {
   const existing = await prisma.listing.findFirst({
@@ -699,27 +945,62 @@ export async function updateListingForUser(
       description: true,
       images: true,
       status: true,
+      category: true,
+      subcategory: true,
+      location: true,
+      condition: true,
     },
   });
   if (!existing) return null;
 
+  const nextPrice =
+    data.price != null
+      ? data.isFree
+        ? '0'
+        : /договор|договір|negotiable|по договор/i.test(data.price)
+          ? 'Договір'
+          : data.price.trim()
+      : undefined;
   const priceChanged =
-    data.price != null && data.price.trim() !== existing.price && !data.isFree;
-  const contentChanged = !!(data.title || data.description || data.imagesJson);
-  const closingStatus = data.status === 'sold' || data.status === 'deactivated';
+    nextPrice != null && nextPrice !== existing.price && !data.isFree;
+  const contentChanged =
+    (data.title != null && data.title.trim() !== existing.title) ||
+    (data.description != null && data.description.trim() !== existing.description) ||
+    (data.imagesJson != null && data.imagesJson !== existing.images) ||
+    (data.category != null && data.category !== existing.category) ||
+    (data.subcategory !== undefined && (data.subcategory || null) !== existing.subcategory) ||
+    (data.location != null && data.location.trim() !== existing.location) ||
+    (data.condition !== undefined && (data.condition || null) !== existing.condition);
+
+  const allowedOwnerStatus = new Set(['sold', 'deactivated', 'pending_moderation']);
+  const requestedStatus =
+    data.status && allowedOwnerStatus.has(data.status) ? data.status : undefined;
+  const closingStatus = requestedStatus === 'sold' || requestedStatus === 'deactivated';
   // Content edits go back to moderation (Mini App parity), unless closing the listing.
+  // Owners cannot self-approve a listing by sending status=active.
   const nextStatus = closingStatus
-    ? data.status
-    : contentChanged && !priceChanged
+    ? requestedStatus
+    : contentChanged
       ? 'pending_moderation'
-      : data.status;
+      : requestedStatus;
+
+  let nextProfileType: string | undefined;
+  if (data.profileType != null) {
+    if (data.profileType === 'business') {
+      const ok = await userHasPublishedBusiness(userId);
+      if (!ok) throw new Error('BUSINESS_REQUIRED');
+      nextProfileType = 'business';
+    } else {
+      nextProfileType = 'personal';
+    }
+  }
 
   return prisma.listing.update({
     where: { id: listingId },
     data: {
       ...(data.title != null ? { title: data.title.trim() } : {}),
       ...(data.description != null ? { description: data.description.trim() } : {}),
-      ...(data.price != null ? { price: data.isFree ? '0' : data.price.trim() } : {}),
+      ...(nextPrice != null ? { price: nextPrice } : {}),
       ...(data.currency != null ? { currency: data.currency } : {}),
       ...(data.isFree != null ? { isFree: data.isFree } : {}),
       ...(data.category != null ? { category: data.category } : {}),
@@ -727,11 +1008,10 @@ export async function updateListingForUser(
       ...(data.location != null ? { location: data.location.trim() } : {}),
       ...(data.condition !== undefined ? { condition: data.condition } : {}),
       ...(data.autoRenew != null ? { autoRenew: data.autoRenew } : {}),
-      ...(data.imagesJson != null ? { images: data.imagesJson } : {}),
+      ...(data.imagesJson != null ? { images: data.imagesJson, optimizedImages: '[]' } : {}),
+      ...(nextProfileType != null ? { profileType: nextProfileType } : {}),
       ...(nextStatus != null ? { status: nextStatus } : {}),
-      ...(contentChanged && !closingStatus && !priceChanged
-        ? { moderationStatus: 'pending' }
-        : {}),
+      ...(contentChanged && !closingStatus ? { moderationStatus: 'pending' } : {}),
       ...(priceChanged
         ? { previousPrice: existing.price, priceChangedAt: new Date() }
         : {}),

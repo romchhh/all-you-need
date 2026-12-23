@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma';
 import { cityLabel } from '@/lib/cities';
 import type { Lang } from '@/lib/i18n';
 import { listCatalog } from '@/lib/listings';
+import { publicListingWhere } from '@/lib/catalog-filters';
 import { toPublicUrl } from '@/lib/media';
 import { businessHref, sellerHref } from '@/lib/urls';
 import type { WebListingCard } from '@/lib/home';
@@ -43,6 +44,7 @@ export type SellerPublicProfile = {
 export async function getSellerPublicProfile(
   id: number,
   lang: Lang,
+  opts?: { limit?: number; offset?: number },
 ): Promise<SellerPublicProfile | null> {
   try {
     const user = await prisma.user.findFirst({
@@ -72,21 +74,29 @@ export async function getSellerPublicProfile(
     if (!user) return null;
 
     const name = displayName(user);
-    const [allRows, activeCount, sample] = await Promise.all([
-      listCatalog({ lang, userId: user.id, status: 'all', limit: 60 }),
-      prisma.listing.count({
-        where: { userId: user.id, status: { in: ['active', 'approved'] } },
-      }),
+    const publicWhere = {
+      AND: [
+        publicListingWhere(),
+        { userId: user.id },
+        { OR: [{ profileType: 'personal' }, { profileType: null }] },
+      ],
+    };
+    const [listings, activeCount, sample] = await Promise.all([
+      listCatalog({
+        lang,
+        userId: user.id,
+        status: 'active',
+        profileType: 'personal',
+        limit: opts?.limit ?? 24,
+        offset: opts?.offset ?? 0,
+      }).then((rows) => rows.filter((row) => !row.expiresAt || new Date(row.expiresAt) > new Date())),
+      prisma.listing.count({ where: publicWhere }),
       prisma.listing.findFirst({
-        where: { userId: user.id, status: { in: ['active', 'approved'] } },
+        where: publicWhere,
         orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
         select: { location: true },
       }),
     ]);
-
-    const listings = allRows.filter(
-      (row) => !row.status || row.status === 'active' || row.status === 'approved',
-    );
 
     const cityRaw = (sample?.location || '').split(',')[0]?.trim() || '';
     const biz = user.businessProfile;

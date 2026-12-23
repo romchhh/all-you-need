@@ -35,8 +35,8 @@ export async function POST(
       );
     }
 
-    const allowed = await deductListingPackageForUser(userId);
-    if (!allowed) {
+    const consumed = await deductListingPackageForUser(userId);
+    if (!consumed) {
       return NextResponse.json(
         { error: 'No available listings. Please purchase a package.', needsPackage: true },
         { status: 402 },
@@ -60,7 +60,7 @@ export async function POST(
         },
       });
     } catch (error) {
-      await refundListingPackageSlot(userId).catch(() => {});
+      await refundListingPackageSlot(userId, consumed).catch(() => {});
       throw error;
     }
 

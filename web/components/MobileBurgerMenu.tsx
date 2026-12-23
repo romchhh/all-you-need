@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import {
-  ChevronDown,
   ChevronRight,
   Globe,
   Heart,
@@ -15,7 +14,8 @@ import {
   X,
 } from 'lucide-react';
 import { useSwitchLang } from '@/components/LocaleProvider';
-import { HEADER_CITY_OPTIONS, cityLabel } from '@/lib/cities';
+import { cityLabel } from '@/lib/cities';
+import { CityPickerPanel } from '@/components/CityPickerPanel';
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
 import type { Lang } from '@/lib/i18n';
 import { withLang } from '@/lib/locale-path';
@@ -86,11 +86,7 @@ export function MobileBurgerMenu({
         </Link>
         <div className="flex items-center gap-1">
           <Link
-            href={
-              signedIn
-                ? withLang('/favorites', lang)
-                : `${withLang('/login', lang)}?callbackUrl=${encodeURIComponent(withLang('/favorites', lang))}`
-            }
+            href={withLang('/favorites', lang)}
             onClick={onClose}
             className="inline-flex h-10 w-10 items-center justify-center rounded-full"
             aria-label={t.favorites}
@@ -130,27 +126,22 @@ export function MobileBurgerMenu({
           </Link>
         ) : null}
 
-        <div className="relative mt-4">
-          <label className="flex w-full items-center gap-3 rounded-2xl bg-white/10 px-4 py-3">
+        <div className="mt-4 rounded-2xl bg-white/10 p-3">
+          <div className="mb-2 flex items-center gap-3 px-1">
             <MapPin size={18} className="shrink-0 text-[var(--tg-lime)]" aria-hidden />
             <span className="min-w-0 flex-1 text-left">
               <span className="block text-[11px] text-white/55">{t.locationLabel}</span>
               <span className="block truncate text-[15px] font-semibold">{cityName}</span>
             </span>
-            <ChevronDown size={18} className="shrink-0 text-white/50" aria-hidden />
-            <select
-              className="absolute inset-0 cursor-pointer opacity-0"
-              value={city}
-              onChange={(e) => onSelectCity(e.target.value)}
-              aria-label={t.locationLabel}
-            >
-              {HEADER_CITY_OPTIONS.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option[lang]}
-                </option>
-              ))}
-            </select>
-          </label>
+          </div>
+          <CityPickerPanel
+            city={city}
+            lang={lang}
+            onSelect={(next) => {
+              onSelectCity(next);
+              onClose();
+            }}
+          />
         </div>
 
         <nav className="mt-6">
@@ -193,7 +184,7 @@ export function MobileBurgerMenu({
           <Link href={withLang('/about', lang)} onClick={onClose} className="block">
             {t.footerNav.about}
           </Link>
-          <Link href={withLang('/business/edit', lang)} onClick={onClose} className="block">
+          <Link href={withLang('/businesses', lang)} onClick={onClose} className="block">
             {t.footerNav.business}
           </Link>
           <Link href={withLang('/contacts', lang)} onClick={onClose} className="block">
@@ -231,15 +222,6 @@ export function MobileBurgerMenu({
               </button>
             );
           })}
-          {(['EN', 'DE'] as const).map((label) => (
-            <span
-              key={label}
-              className="inline-flex h-10 items-center rounded-full border border-white/20 px-4 text-[13px] font-semibold text-white/35"
-              aria-disabled
-            >
-              {label}
-            </span>
-          ))}
         </div>
       </div>
     </div>

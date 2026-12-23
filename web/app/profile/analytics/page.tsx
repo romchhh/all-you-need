@@ -8,6 +8,7 @@ import { pageMetadata } from '@/lib/seo';
 import type { Lang } from '@/lib/i18n';
 import { prisma } from '@/lib/prisma';
 import { listingHref } from '@/lib/urls';
+import { formatListingStatus, formatPromotionLabel } from '@/lib/listing-status';
 
 type PageProps = {
   searchParams?: Promise<{ lang?: string }> | { lang?: string };
@@ -89,8 +90,8 @@ export default async function ProfileAnalyticsPage({ searchParams }: PageProps) 
         </div>
       </div>
 
-      <div className="mt-8 overflow-hidden rounded-[24px] border border-[var(--tg-border)] bg-white">
-        <table className="w-full text-left text-[13px]">
+      <div className="mt-8 overflow-x-auto rounded-[24px] border border-[var(--tg-border)] bg-white">
+        <table className="w-full min-w-[520px] text-left text-[13px]">
           <thead className="bg-[var(--tg-surface)] text-[11px] uppercase tracking-wide text-[var(--tg-muted)]">
             <tr>
               <th className="px-4 py-3 font-semibold">{uk ? 'Оголошення' : 'Объявление'}</th>
@@ -110,11 +111,11 @@ export default async function ProfileAnalyticsPage({ searchParams }: PageProps) 
                     {l.title}
                   </Link>
                 </td>
-                <td className="px-4 py-3 text-[var(--tg-muted)]">{l.status}</td>
+                <td className="px-4 py-3 text-[var(--tg-muted)]">{formatListingStatus(l.status, lang)}</td>
                 <td className="px-4 py-3 font-semibold text-[var(--tg-ink)]">{l.views || 0}</td>
                 <td className="px-4 py-3 text-[var(--tg-muted)]">
                   {l.promotionType && l.promotionEnds && l.promotionEnds > new Date()
-                    ? l.promotionType
+                    ? formatPromotionLabel(l.promotionType, lang)
                     : '—'}
                 </td>
               </tr>

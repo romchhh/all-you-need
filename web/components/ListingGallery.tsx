@@ -182,7 +182,6 @@ export function ListingGallery({
               type="button"
               onClick={() => {
                 goTo(index);
-                setLightboxIndex(index);
               }}
               className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-xl ring-2 transition sm:h-20 sm:w-20 ${
                 index === active

@@ -7,6 +7,8 @@ import { withLang } from '@/lib/locale-path';
 import { pageMetadata } from '@/lib/seo';
 import type { Lang } from '@/lib/i18n';
 import { CitySubscriptionsManager } from '@/components/CitySubscriptionsManager';
+import { SearchSubscriptionsManager } from '@/components/SearchSubscriptionsManager';
+import { FollowedBusinessesManager } from '@/components/FollowedBusinessesManager';
 
 type PageProps = {
   searchParams?: Promise<{ lang?: string }> | { lang?: string };
@@ -16,7 +18,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
   const lang: Lang = await getRequestLang(sp?.lang);
   return pageMetadata({
-    title: lang === 'uk' ? 'Підписки на міста' : 'Подписки на города',
+    title: lang === 'uk' ? 'Підписки' : 'Подписки',
     description:
       lang === 'uk'
         ? 'Сповіщення про нові оголошення у ваших містах'
@@ -47,7 +49,7 @@ export default async function SubscriptionsPage({ searchParams }: PageProps) {
         ← {uk ? 'До профілю' : 'К профилю'}
       </Link>
       <h1 className="mt-2 text-[28px] font-bold tracking-tight text-[var(--tg-ink)]">
-        {uk ? 'Підписки на міста' : 'Подписки на города'}
+        {uk ? 'Підписки' : 'Подписки'}
       </h1>
       <p className="mt-2 max-w-xl text-[14px] text-[var(--tg-muted)]">
         {uk
@@ -62,7 +64,22 @@ export default async function SubscriptionsPage({ searchParams }: PageProps) {
         </p>
       ) : null}
       <div className="mt-8">
+        <h2 className="mb-3 text-[18px] font-bold text-[var(--tg-ink)]">
+          {uk ? 'Міста' : 'Города'}
+        </h2>
         <CitySubscriptionsManager lang={lang} />
+      </div>
+      <div className="mt-10">
+        <h2 className="mb-3 text-[18px] font-bold text-[var(--tg-ink)]">
+          {uk ? 'Пошукові запити' : 'Поисковые запросы'}
+        </h2>
+        <SearchSubscriptionsManager lang={lang} />
+      </div>
+      <div className="mt-10">
+        <h2 className="mb-3 text-[18px] font-bold text-[var(--tg-ink)]">
+          {uk ? 'Бізнеси' : 'Бизнесы'}
+        </h2>
+        <FollowedBusinessesManager lang={lang} />
       </div>
     </div>
   );

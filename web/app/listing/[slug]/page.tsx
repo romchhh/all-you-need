@@ -4,11 +4,12 @@ import { notFound, redirect } from 'next/navigation';
 import { Building2, ChevronRight, Clock3, Eye, Heart, MapPin, Star } from 'lucide-react';
 import { JsonLd } from '@/components/JsonLd';
 import { ListingActions } from '@/components/ListingActions';
+import { ListingContactBar } from '@/components/ListingContactBar';
 import { ListingGallery } from '@/components/ListingGallery';
 import { ListingStrip } from '@/components/ListingStrip';
 import { ListingViewTracker } from '@/components/ListingViewTracker';
-import { RevealPhone } from '@/components/RevealPhone';
 import { UserAvatar } from '@/components/UserAvatar';
+import { formatListingStatus, isPubliclyVisible } from '@/lib/listing-status';
 import { auth } from '@/auth';
 import { descriptionWithLinks } from '@/lib/description-links';
 import { isFavorited } from '@/lib/favorites';
@@ -22,6 +23,7 @@ import { formatConditionLabel, formatSubcategoryLabel } from '@/lib/listing-labe
 import { withLang } from '@/lib/locale-path';
 import { formatOnPlatform } from '@/lib/member-since';
 import { getRequestLang } from '@/lib/request-lang';
+import { hydrateFavoriteGroups } from '@/lib/hydrate-favorites';
 import {
   absoluteUrl,
   breadcrumbJsonLd,
@@ -29,23 +31,12 @@ import {
   pageMetadata,
 } from '@/lib/seo';
 import { categoryHref, listingHref, parseListingParam, resolveLocaleKeySafe } from '@/lib/urls';
+import { telegramContactHref as buildTelegramContactHref } from '@/lib/seller-contact';
 
 type PageProps = {
   params?: Promise<{ slug: string }> | { slug: string };
   searchParams?: Promise<{ lang?: string; city?: string }> | { lang?: string; city?: string };
 };
-
-function telegramContactHref(seller: {
-  username: string | null;
-  telegram: string | null;
-}): string | null {
-  if (seller.telegram) {
-    const handle = seller.telegram.replace(/^@/, '').replace(/^https?:\/\/t\.me\//, '');
-    if (handle) return `https://t.me/${handle}`;
-  }
-  if (seller.username) return `https://t.me/${seller.username}`;
-  return null;
-}
 
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const p = params instanceof Promise ? await params : params;
@@ -53,7 +44,11 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
   const lang: Lang = await getRequestLang(sp?.lang);
   const id = parseListingParam(p?.slug || '');
   const listing = id != null ? await getListingDetail(id, lang) : null;
-  if (!listing) {
+  const session = await auth();
+  const sessionUserId = Number(session?.user?.id) || 0;
+  const isOwner = !!listing && sessionUserId > 0 && sessionUserId === listing.userId;
+  const isPublic = !!listing && isPubliclyVisible(listing);
+  if (!listing || (!isPublic && !isOwner)) {
     return pageMetadata({
       title: lang === 'uk' ? 'Оголошення не знайдено' : 'Объявление не найдено',
       description: lang === 'uk' ? 'Оголошення недоступне' : 'Объявление недоступно',
@@ -72,6 +67,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
     path,
     image: listing.images[0] || null,
     lang,
+    noIndex: !isPublic,
   });
 }
 
@@ -85,9 +81,10 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
   const listing = id != null ? await getListingDetail(id, lang) : null;
   const session = await auth();
   const sessionUserId = Number(session?.user?.id) || 0;
-  const isOwner = !!listing && sessionUserId > 0 && sessionUserId === listing.seller.userId;
+  const isOwner = !!listing && sessionUserId > 0 && sessionUserId === listing.userId;
+  const isPublic = !!listing && isPubliclyVisible(listing);
 
-  if (!listing) notFound();
+  if (!listing || (!isPublic && !isOwner)) notFound();
 
   const canonical = listingHref(listing.id, listing.title);
   const qs = new URLSearchParams();
@@ -104,20 +101,27 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
   const conditionLabel = formatConditionLabel(listing.condition, lang);
   const subcategoryLabel = formatSubcategoryLabel(listing.subcategory, lang);
   const sellerProfileHref = withLang(listing.seller.href, lang);
-  const telegramContact = telegramContactHref(listing.seller);
+  const telegramContact = buildTelegramContactHref({
+    username: listing.contactUsername || listing.seller.username,
+    telegram: listing.contactUsername || listing.seller.telegram,
+    listingId: listing.id,
+    title: listing.title,
+    lang,
+  });
   const onPlatform = formatOnPlatform(listing.seller.memberSince, lang);
   const sharePath = withLang(canonical, lang);
   const shareUrl = absoluteUrl(sharePath);
 
-  const [similar, sellerOthers, favorited] = await Promise.all([
+  const [similarRaw, sellerOthersRaw, favorited] = await Promise.all([
     listSimilarForListing(listing, lang, 12),
     listSellerOtherListings(listing.seller.userId, listing.id, lang, 12),
     sessionUserId > 0 ? isFavorited(sessionUserId, listing.id) : Promise.resolve(false),
   ]);
+  const [similar, sellerOthers] = await hydrateFavoriteGroups([similarRaw, sellerOthersRaw]);
 
   return (
-    <div className="tg-container max-w-full overflow-x-hidden py-6 sm:py-10">
-      <ListingViewTracker listingId={listing.id} />
+    <div className="tg-container max-w-full overflow-x-hidden py-6 pb-24 sm:py-10">
+      {isPublic ? <ListingViewTracker listingId={listing.id} /> : null}
       <JsonLd
         data={[
           listingJsonLd(listing),
@@ -186,6 +190,14 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
           <h1 className="mt-2 text-[22px] font-bold leading-snug text-[var(--tg-ink)] sm:text-[24px]">
             {listing.title}
           </h1>
+
+          {!isPublic ? (
+            <p className="mt-3 rounded-2xl bg-amber-50 px-4 py-3 text-[13px] text-amber-900">
+              {lang === 'uk'
+                ? `Це оголошення зараз не в каталозі (${formatListingStatus(listing.status, lang)}). Його бачите лише ви.`
+                : `Это объявление сейчас не в каталоге (${formatListingStatus(listing.status, lang)}). Его видите только вы.`}
+            </p>
+          ) : null}
 
           {conditionLabel ? (
             <span className="mt-3 inline-flex rounded-full bg-[var(--tg-surface)] px-3 py-1 text-[12px] font-semibold text-[var(--tg-olive)]">
@@ -271,37 +283,18 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
             </div>
           </Link>
 
-          <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-            {isOwner ? (
-              <Link
-                href={withLang(`/sell/${listing.id}`, lang)}
-                className="inline-flex flex-1 items-center justify-center rounded-full bg-[var(--tg-header)] px-5 py-3.5 text-[14px] font-semibold text-white"
-              >
-                {t.editListing}
-              </Link>
-            ) : listing.seller.phone ? (
-              <RevealPhone
-                phone={listing.seller.phone}
-                lang={lang}
-                className="flex-1 justify-center py-3.5 text-[14px]"
-              />
-            ) : telegramContact ? (
-              <a
-                href={telegramContact}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex flex-1 items-center justify-center rounded-full bg-[var(--tg-lime)] px-5 py-3.5 text-[14px] font-semibold text-[var(--tg-ink)]"
-              >
-                {t.contactSeller}
-              </a>
-            ) : (
-              <Link
-                href={sellerProfileHref}
-                className="inline-flex flex-1 items-center justify-center rounded-full bg-[var(--tg-lime)] px-5 py-3.5 text-[14px] font-semibold text-[var(--tg-ink)]"
-              >
-                {t.openProfile}
-              </Link>
-            )}
+          <div className="mt-4 hidden flex-col gap-2 sm:flex sm:flex-row">
+            <ListingContactBar
+              listingId={listing.id}
+              phone={isPublic ? listing.seller.phone : null}
+              telegramHref={isPublic ? telegramContact : null}
+              originalPostUrl={isPublic ? listing.originalPostUrl : null}
+              sellerHref={sellerProfileHref}
+              lang={lang}
+              isOwner={isOwner}
+              editHref={withLang(`/sell/${listing.id}`, lang)}
+              editLabel={t.editListing}
+            />
           </div>
 
           <div className="mt-8">
@@ -309,6 +302,16 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
             <p className="mt-2 whitespace-pre-wrap break-words text-[14px] leading-relaxed text-[#4b5563] [overflow-wrap:anywhere]">
               {descriptionWithLinks(listing.description)}
             </p>
+            {listing.originalPostUrl ? (
+              <a
+                href={listing.originalPostUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-3 inline-flex text-[13px] font-semibold text-[var(--tg-olive)] hover:underline"
+              >
+                {lang === 'uk' ? 'Оригінальне оголошення' : 'Оригинальное объявление'}
+              </a>
+            ) : null}
           </div>
 
           {subcategoryLabel ? (
@@ -337,6 +340,24 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
           seeAllLabel={t.viewAll}
         />
       </div>
+
+      {isPublic || isOwner ? (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--tg-border)] bg-white/95 px-[var(--tg-gutter)] py-3 backdrop-blur-md safe-bottom sm:hidden">
+          <div className="flex gap-2">
+            <ListingContactBar
+              listingId={listing.id}
+              phone={isPublic ? listing.seller.phone : null}
+              telegramHref={isPublic ? telegramContact : null}
+              originalPostUrl={isPublic ? listing.originalPostUrl : null}
+              sellerHref={sellerProfileHref}
+              lang={lang}
+              isOwner={isOwner}
+              editHref={withLang(`/sell/${listing.id}`, lang)}
+              editLabel={t.editListing}
+            />
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

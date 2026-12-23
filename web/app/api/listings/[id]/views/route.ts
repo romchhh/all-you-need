@@ -15,6 +15,13 @@ export async function POST(
       `UPDATE "Listing" SET views = COALESCE(views, 0) + 1 WHERE id = ? AND status IN ('active', 'approved')`,
       listingId,
     );
+    await prisma.$executeRawUnsafe(
+      `INSERT INTO "AnalyticsEvent" ("eventName", "entityType", "entityId", "createdAt")
+       VALUES (?, ?, ?, NOW())`,
+      'listing_view',
+      'listing',
+      String(listingId),
+    ).catch(() => undefined);
 
     return NextResponse.json({ ok: true });
   } catch (error) {

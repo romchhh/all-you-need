@@ -89,6 +89,29 @@ export const getUserProfileMiniAppLink = (telegramId: string | number): string =
   return miniAppStartAppLink(`user_${telegramId}`);
 };
 
+/** Deep link на відгуки бізнес-профілю в Mini App. */
+export const getBusinessReviewsMiniAppLink = (telegramId: string | number): string => {
+  return miniAppStartAppLink(`user_${telegramId}_reviews`);
+};
+
+/** Deep link у власний кабінет (профіль / реклама) в Mini App. */
+export const getBusinessCabinetMiniAppLink = (): string => {
+  return miniAppStartAppLink('business');
+};
+
+/** Cold-open Mini App home — t.me/Bot/app. */
+export const getMiniAppHomeLink = (): string => {
+  const botUsername = (
+    process.env.NEXT_PUBLIC_BOT_USERNAME ||
+    process.env.BOT_USERNAME ||
+    ''
+  ).replace(/^@/, '');
+  if (botUsername) {
+    return `https://t.me/${botUsername}/app`;
+  }
+  return getBotBaseUrl().replace(/\/$/, '') + '/app';
+};
+
 /** Публічний base URL Mini App (для коротких /p/{id} тощо). */
 export const getWebappPublicBaseUrl = (): string => {
   const base =

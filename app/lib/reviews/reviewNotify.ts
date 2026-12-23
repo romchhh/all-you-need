@@ -1,5 +1,6 @@
 import { sendTelegramMessage } from '@/lib/telegram/telegramNotifications';
 import { getUserLanguage } from '@/utils/userHelpers';
+import { getBusinessReviewsMiniAppLink } from '@/utils/botLinks';
 
 function escapeHtml(value: string): string {
   return value
@@ -17,11 +18,8 @@ export async function notifyBusinessOwnerNewReview(params: {
   rating: number;
   sellerTelegramId: string;
 }): Promise<void> {
-  const webappUrl = process.env.WEBAPP_URL || 'https://tradeground.app';
   const lang = await getUserLanguage(params.ownerTelegramId);
-  const profileUrl = `${webappUrl}/${lang}/bazaar?user=${encodeURIComponent(
-    params.sellerTelegramId
-  )}&tab=reviews&telegramId=${params.ownerTelegramId}`;
+  const profileUrl = getBusinessReviewsMiniAppLink(params.sellerTelegramId);
 
   const stars = '★'.repeat(Math.min(5, Math.max(1, params.rating)));
   const name = escapeHtml(params.businessName || 'Business');
@@ -37,7 +35,7 @@ export async function notifyBusinessOwnerNewReview(params: {
   await sendTelegramMessage(String(params.ownerTelegramId), message, {
     disable_web_page_preview: true,
     reply_markup: {
-      inline_keyboard: [[{ text: btn, web_app: { url: profileUrl } }]],
+      inline_keyboard: [[{ text: btn, url: profileUrl }]],
     },
   }).catch((err) => console.error('[notifyBusinessOwnerNewReview]', err));
 }
@@ -49,11 +47,8 @@ export async function notifyReviewAuthorCompanyReply(params: {
   sellerTelegramId: string;
   reply: string;
 }): Promise<void> {
-  const webappUrl = process.env.WEBAPP_URL || 'https://tradeground.app';
   const lang = await getUserLanguage(params.authorTelegramId);
-  const profileUrl = `${webappUrl}/${lang}/bazaar?user=${encodeURIComponent(
-    params.sellerTelegramId
-  )}&tab=reviews&telegramId=${params.authorTelegramId}`;
+  const profileUrl = getBusinessReviewsMiniAppLink(params.sellerTelegramId);
 
   const name = escapeHtml(params.businessName || 'Business');
   const text = escapeHtml(params.reply.trim().slice(0, 700));
@@ -66,7 +61,7 @@ export async function notifyReviewAuthorCompanyReply(params: {
   await sendTelegramMessage(String(params.authorTelegramId), message, {
     disable_web_page_preview: true,
     reply_markup: {
-      inline_keyboard: [[{ text: btn, web_app: { url: profileUrl } }]],
+      inline_keyboard: [[{ text: btn, url: profileUrl }]],
     },
   }).catch((err) => console.error('[notifyReviewAuthorCompanyReply]', err));
 }
@@ -78,11 +73,8 @@ export async function notifyUserReviewInvite(params: {
   sellerTelegramId: string;
   inviteId: number;
 }): Promise<boolean> {
-  const webappUrl = process.env.WEBAPP_URL || 'https://tradeground.app';
   const lang = await getUserLanguage(params.viewerTelegramId);
-  const reviewUrl = `${webappUrl}/${lang}/bazaar?user=${encodeURIComponent(
-    params.sellerTelegramId
-  )}&tab=reviews&telegramId=${params.viewerTelegramId}`;
+  const reviewUrl = getBusinessReviewsMiniAppLink(params.sellerTelegramId);
 
   const name = escapeHtml(params.businessName || 'Business');
   const message =
@@ -97,7 +89,7 @@ export async function notifyUserReviewInvite(params: {
     disable_web_page_preview: true,
     reply_markup: {
       inline_keyboard: [
-        [{ text: leaveBtn, web_app: { url: reviewUrl } }],
+        [{ text: leaveBtn, url: reviewUrl }],
         [{ text: skipBtn, callback_data: `review_invite_skip:${params.inviteId}` }],
       ],
     },

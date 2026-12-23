@@ -82,6 +82,14 @@ export function sqlListingAutoRenewEnabled(listingAlias = 'l'): string {
   return `COALESCE(${listingAlias}.autoRenew, 0) = 1`;
 }
 
+/** WHERE: listing auto-renew is off. */
+export function sqlListingAutoRenewDisabled(listingAlias = 'l'): string {
+  if (isPostgres()) {
+    return `COALESCE(${listingAlias}.autoRenew, false) = false`;
+  }
+  return `COALESCE(${listingAlias}.autoRenew, 0) = 0`;
+}
+
 /** Truthy flag: PG boolean або INTEGER 0/1 (ShareChatCatalog.isActive тощо). */
 export function sqlBooleanIsTrue(expr: string): string {
   if (isPostgres()) {
@@ -393,6 +401,10 @@ const PRISMA_PG_COLUMNS = [
   'activeListings',
   'totalListings',
   'soldListings',
+  'pendingListings',
+  'inactiveListings',
+  'favoritesTotal',
+  'movedFromPersonal',
   'subscriptionStatus',
   'serviceRadiusKm',
   'workingHours',
@@ -519,6 +531,7 @@ function quotePgIdentifiers(sql: string): string {
     'agreementAccepted',
     'autoRenew',
     'isPublished',
+    'movedFromPersonal',
   ];
   for (const col of BOOLEAN_PG_COLUMNS) {
     s = s.replace(new RegExp(`"${col}"\\s*=\\s*1\\b`, 'gi'), `"${col}" = true`);

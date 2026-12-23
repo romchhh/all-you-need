@@ -27,7 +27,7 @@ export function readTelegramStartParam(): string | null {
 
 export type StartParamAction =
   | { type: 'listing'; id: number }
-  | { type: 'user'; telegramId: string }
+  | { type: 'user'; telegramId: string; tab?: 'reviews' }
   | { type: 'business' }
   | { type: 'create' }
   | { type: 'unknown'; raw: string };
@@ -37,6 +37,8 @@ export function parseStartParam(raw: string | null | undefined): StartParamActio
   if (!sp) return null;
   const listing = sp.match(/^listing_(\d+)$/i);
   if (listing) return { type: 'listing', id: Number(listing[1]) };
+  const userReviews = sp.match(/^user_(\d+)_reviews$/i);
+  if (userReviews) return { type: 'user', telegramId: userReviews[1], tab: 'reviews' };
   const user = sp.match(/^user_(\d+)$/i);
   if (user) return { type: 'user', telegramId: user[1] };
   if (sp.toLowerCase() === 'business') return { type: 'business' };

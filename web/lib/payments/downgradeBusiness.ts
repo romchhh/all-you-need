@@ -10,6 +10,10 @@ export async function downgradeWebProToFreeBusiness(
   endedAt?: Date | null,
 ): Promise<void> {
   const now = new Date();
+  const current = await prisma.businessProfile.findUnique({
+    where: { id: businessProfileId },
+    select: { isPublished: true },
+  });
   await prisma.businessProfile.update({
     where: { id: businessProfileId },
     data: {
@@ -17,7 +21,7 @@ export async function downgradeWebProToFreeBusiness(
       subscriptionStatus: 'active',
       subscriptionEndsAt: endedAt ?? null,
       subscriptionAutoRenew: true,
-      isPublished: true,
+      isPublished: current?.isPublished ?? false,
       highlightCreditsRemaining: 0,
       topCreditsRemaining: 0,
       updatedAt: now,

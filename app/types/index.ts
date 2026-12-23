@@ -59,6 +59,8 @@ export interface Listing {
   autoRenew?: boolean;
   favoritesCount?: number;
   profileType?: 'personal' | 'business';
+  /** true, якщо оголошення перенесли з особистого профілю на Business-вітрину. */
+  movedFromPersonal?: boolean;
   businessSeller?: BusinessSeller | null;
   /** Оголошення з парсера — контакт «Написати» веде на @ автора з джерела. */
   fromParser?: boolean;

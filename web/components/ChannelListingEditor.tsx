@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ListingPhotoGrid, type PhotoItem } from '@/components/ListingPhotoGrid';
-import { HEADER_CITIES } from '@/lib/cities';
+import { CitySearchField } from '@/components/CitySearchField';
 import {
   compressImageOnClient,
   fileToDataUrl,
@@ -35,13 +35,19 @@ const TARIFF_META: Record<
   story: { uk: 'Сторіс', ru: 'Сторис' },
 };
 
-export function ChannelListingEditor({ lang }: { lang: string }) {
+export function ChannelListingEditor({
+  lang,
+  defaultCity,
+}: {
+  lang: string;
+  defaultCity?: string;
+}) {
   const router = useRouter();
   const uk = lang === 'uk';
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
-  const [location, setLocation] = useState('Hamburg');
+  const [location, setLocation] = useState(defaultCity || 'Berlin');
   const [photos, setPhotos] = useState<PhotoItem[]>([]);
   const [tariffs, setTariffs] = useState<ChannelTariff[]>(['standard']);
   const [paymentMethod, setPaymentMethod] = useState<'balance' | 'direct'>('direct');
@@ -221,20 +227,13 @@ export function ChannelListingEditor({ lang }: { lang: string }) {
               className="tg-field"
             />
           </label>
-          <label className="block">
-            <span className="tg-field-label">{uk ? 'Місто' : 'Город'}</span>
-            <select
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-              className="tg-field"
-            >
-              {HEADER_CITIES.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {uk ? c.uk : c.ru}
-                </option>
-              ))}
-            </select>
-          </label>
+          <CitySearchField
+            value={location}
+            onChange={setLocation}
+            lang={lang}
+            label={uk ? 'Місто' : 'Город'}
+            required
+          />
         </div>
       </section>
 

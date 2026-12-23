@@ -3,22 +3,29 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Clock3, Heart, MapPin } from 'lucide-react';
+import { Clock3, Eye, Heart, MapPin } from 'lucide-react';
 import { ListingAutoCover } from '@/components/ListingAutoCover';
 import { useLang } from '@/components/LocaleProvider';
 import type { WebListingCard } from '@/lib/home';
 import { withLang } from '@/lib/locale-path';
+import { formatListingStatus, formatPromotionLabel } from '@/lib/listing-status';
+import { isGuestFavorited, toggleGuestFavorite } from '@/lib/guest-favorites';
 
 type Props = {
   card: WebListingCard;
   className?: string;
   initialFavorited?: boolean;
-  /** Slightly smaller body text (homepage feed). */
   compact?: boolean;
+  hidePublicStatus?: boolean;
 };
 
-/** One card: photo + text flush; text panel has rounded top corners over the image. */
-export function ProductCard({ card, className = '', initialFavorited, compact = false }: Props) {
+export function ProductCard({
+  card,
+  className = '',
+  initialFavorited,
+  compact = false,
+  hidePublicStatus = false,
+}: Props) {
   const router = useRouter();
   const lang = useLang();
   const href = withLang(card.href, lang);
@@ -26,10 +33,21 @@ export function ProductCard({ card, className = '', initialFavorited, compact = 
   const [busy, setBusy] = useState(false);
   const [imageError, setImageError] = useState(false);
   const showPhoto = Boolean(card.imageUrl) && !imageError;
+  const promo = formatPromotionLabel(card.promotionType, lang, card.promotionEnds);
+  const showStatus =
+    !hidePublicStatus && card.status && card.status !== 'active' && card.status !== 'approved';
 
   useEffect(() => {
     setImageError(false);
   }, [card.id, card.imageUrl]);
+
+  useEffect(() => {
+    if (initialFavorited ?? card.favorited) {
+      setFavorited(true);
+      return;
+    }
+    setFavorited(isGuestFavorited(card.id));
+  }, [card.id, card.favorited, initialFavorited]);
 
   async function onFavorite(e: React.MouseEvent) {
     e.preventDefault();
@@ -45,8 +63,7 @@ export function ProductCard({ card, className = '', initialFavorited, compact = 
         body: JSON.stringify({ listingId: card.id }),
       });
       if (res.status === 401) {
-        setFavorited(prev);
-        router.push(`${withLang('/login', lang)}?callbackUrl=${encodeURIComponent(href)}`);
+        setFavorited(toggleGuestFavorite(card.id));
         return;
       }
       const data = await res.json();
@@ -66,7 +83,7 @@ export function ProductCard({ card, className = '', initialFavorited, compact = 
   return (
     <Link
       href={href}
-      className={`group flex w-full min-w-0 flex-col overflow-hidden rounded-[18px] border border-[#E5E5E5] bg-white sm:rounded-[24px] ${className}`}
+      className={`group flex w-full min-w-0 flex-col overflow-hidden rounded-[18px] border border-[#E5E5E5] bg-white transition duration-200 hover:-translate-y-0.5 hover:border-[var(--tg-olive)]/25 hover:shadow-[0_10px_28px_rgba(30,32,29,0.08)] sm:rounded-[24px] ${className}`}
     >
       <div className="relative aspect-square w-full overflow-hidden bg-[#F2F2F2]">
         {showPhoto ? (
@@ -74,7 +91,7 @@ export function ProductCard({ card, className = '', initialFavorited, compact = 
           <img
             src={card.imageUrl!}
             alt=""
-            className="absolute inset-0 h-full w-full object-cover"
+            className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
             loading="lazy"
             onError={() => setImageError(true)}
           />
@@ -93,8 +110,9 @@ export function ProductCard({ card, className = '', initialFavorited, compact = 
           type="button"
           onClick={onFavorite}
           disabled={busy}
-          className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-[#E5E5E5] bg-white text-black shadow-sm disabled:opacity-60 sm:right-3 sm:top-3 sm:h-9 sm:w-9"
-          aria-label="Favorite"
+          className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-[#E5E5E5] bg-white text-black shadow-sm transition hover:bg-[var(--tg-lime-soft)] disabled:opacity-60 sm:right-3 sm:top-3 sm:h-9 sm:w-9"
+          aria-label={lang === 'uk' ? 'Обране' : 'Избранное'}
+          aria-pressed={favorited}
         >
           <Heart
             size={14}
@@ -102,9 +120,17 @@ export function ProductCard({ card, className = '', initialFavorited, compact = 
             className={favorited ? 'fill-red-500 text-red-500' : ''}
           />
         </button>
-        {card.status && card.status !== 'active' && card.status !== 'approved' ? (
+        {showStatus ? (
           <span className="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-white sm:left-3 sm:top-3">
-            {card.status}
+            {formatListingStatus(card.status, lang)}
+          </span>
+        ) : promo ? (
+          <span className="absolute left-2 top-2 rounded-full bg-[var(--tg-lime)] px-2 py-0.5 text-[10px] font-semibold text-[var(--tg-ink)] sm:left-3 sm:top-3">
+            {promo}
+          </span>
+        ) : card.profileType === 'business' ? (
+          <span className="absolute left-2 top-2 rounded-full bg-[var(--tg-header)] px-2 py-0.5 text-[10px] font-semibold text-[var(--tg-lime)] sm:left-3 sm:top-3">
+            Business
           </span>
         ) : null}
       </div>
@@ -118,7 +144,7 @@ export function ProductCard({ card, className = '', initialFavorited, compact = 
           {card.priceLabel}
         </p>
         <p
-          className={`mt-1.5 truncate font-semibold leading-snug text-black sm:mt-2 ${
+          className={`mt-1.5 line-clamp-2 min-h-[2.4em] font-semibold leading-snug text-black sm:mt-2 ${
             compact ? 'text-[13px] sm:text-[14px]' : 'text-[13px] sm:text-[14px]'
           }`}
         >
@@ -137,6 +163,12 @@ export function ProductCard({ card, className = '', initialFavorited, compact = 
             <span className="inline-flex min-w-0 flex-1 items-center gap-0.5 sm:gap-1">
               <Clock3 size={11} strokeWidth={1.7} className="shrink-0 sm:h-[13px] sm:w-[13px]" aria-hidden />
               <span className="truncate">{card.timeAgo}</span>
+            </span>
+          ) : null}
+          {card.views != null && card.views > 0 ? (
+            <span className="inline-flex shrink-0 items-center gap-0.5">
+              <Eye size={11} strokeWidth={1.7} aria-hidden />
+              {card.views}
             </span>
           ) : null}
         </div>

@@ -13,6 +13,7 @@ const nextConfig: NextConfig = {
   agentRules: false,
   poweredByHeader: false,
   compress: true,
+  allowedDevOrigins: ['127.0.0.1', 'localhost'],
   experimental: {
     optimizePackageImports: ['lucide-react'],
   },

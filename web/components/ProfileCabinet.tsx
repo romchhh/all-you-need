@@ -31,6 +31,7 @@ import { BusinessOwnerReviews } from '@/components/BusinessOwnerReviews';
 import type { WebListingCard } from '@/lib/home';
 import type { BusinessProfileStatsPayload } from '@/lib/business-stats';
 import { withLang } from '@/lib/locale-path';
+import { reviewsCountLabel } from '@/lib/catalog-filters';
 import type { WebLocale } from '@/locales/ru';
 
 type ListingStats = {
@@ -39,6 +40,9 @@ type ListingStats = {
   pending: number;
   sold: number;
   inactive?: number;
+  rejected?: number;
+  expired?: number;
+  deactivated?: number;
   views: number;
 };
 
@@ -172,9 +176,9 @@ export function ProfileCabinet(props: Props) {
     { key: 'active', value: personalStats.active },
     { key: 'pending_moderation', value: personalStats.pending },
     { key: 'sold', value: personalStats.sold },
-    { key: 'deactivated', value: null as number | null },
-    { key: 'rejected', value: null as number | null },
-    { key: 'expired', value: null as number | null },
+    { key: 'deactivated', value: personalStats.deactivated ?? null },
+    { key: 'rejected', value: personalStats.rejected ?? null },
+    { key: 'expired', value: personalStats.expired ?? null },
   ];
 
   const bizStatsForCabinet: BusinessProfileStatsPayload = {
@@ -231,14 +235,20 @@ export function ProfileCabinet(props: Props) {
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-white/75">
                     <span className="inline-flex items-center gap-1.5">
-                      <Star
-                        size={14}
-                        className="fill-[var(--tg-star)] text-[var(--tg-star)]"
-                        aria-hidden
-                      />
-                      {Number(props.rating || 5).toFixed(1)}
-                      <span className="text-white/40">·</span>
-                      {props.reviewsCount} {t.reviews}
+                      {props.reviewsCount > 0 ? (
+                        <>
+                          <Star
+                            size={14}
+                            className="fill-[var(--tg-star)] text-[var(--tg-star)]"
+                            aria-hidden
+                          />
+                          {Number(props.rating || 0).toFixed(1)}
+                          <span className="text-white/40">·</span>
+                          {props.reviewsCount} {reviewsCountLabel(props.reviewsCount, lang)}
+                        </>
+                      ) : (
+                        <span>{uk ? 'Поки немає відгуків' : 'Пока нет отзывов'}</span>
+                      )}
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                       <Wallet size={14} className="text-[#C8E6A0]" />
@@ -360,7 +370,19 @@ export function ProfileCabinet(props: Props) {
               )
             }
           />
-        ) : (
+        ) : null}
+
+        {isBusinessView && businessProfile ? (
+          <div id="wallet" className="mt-5">
+            <ProfileWallet
+              lang={lang}
+              balance={props.balance}
+              packagesBalance={props.packagesBalance}
+            />
+          </div>
+        ) : null}
+
+        {!isBusinessView ? (
           <>
             <div id="wallet">
               <ProfileWallet
@@ -443,6 +465,10 @@ export function ProfileCabinet(props: Props) {
               </div>
             )}
 
+            <div className="mt-10">
+              <BusinessOwnerReviews lang={lang} />
+            </div>
+
             <div id="channel-listings">
               <ProfileChannelListings lang={lang} />
             </div>
@@ -454,7 +480,7 @@ export function ProfileCabinet(props: Props) {
               />
             ) : null}
           </>
-        )}
+        ) : null}
 
         {isBusinessView ? (
           <>

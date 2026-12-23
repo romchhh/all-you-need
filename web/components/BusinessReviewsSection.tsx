@@ -54,6 +54,7 @@ export function BusinessReviewsSection({
   isLoggedIn,
   isOwnProfile,
   businessName,
+  replyLabel,
 }: {
   lang: string;
   targetUserId: number;
@@ -62,6 +63,7 @@ export function BusinessReviewsSection({
   isLoggedIn: boolean;
   isOwnProfile: boolean;
   businessName: string;
+  replyLabel?: string;
 }) {
   const uk = lang === 'uk';
   const [reviews, setReviews] = useState(initialReviews);
@@ -143,17 +145,17 @@ export function BusinessReviewsSection({
         <div className="mt-4 rounded-[22px] border border-[var(--tg-border)] bg-white p-4 sm:p-5">
           {hasReviewed ? (
             <p className="text-[14px] text-[var(--tg-muted)]">
-              {info || (uk ? 'Ви вже оцінили цей бізнес' : 'Вы уже оценили этот бизнес')}
+              {info || (uk ? 'Ви вже залишили відгук' : 'Вы уже оставили отзыв')}
             </p>
           ) : !isLoggedIn ? (
             <p className="text-[14px] text-[var(--tg-muted)]">
               <Link
-                href={withLang('/login', lang)}
+                href={`${withLang('/login', lang)}?callbackUrl=${encodeURIComponent(typeof window === 'undefined' ? '/' : window.location.pathname + window.location.search)}`}
                 className="font-semibold text-[var(--tg-olive)] underline"
               >
                 {uk ? 'Увійдіть' : 'Войдите'}
-              </Link>
-              {uk ? ', щоб залишити відгук' : ', чтобы оставить отзыв'}
+              </Link>{' '}
+              {uk ? 'щоб залишити відгук' : 'чтобы оставить отзыв'}
             </p>
           ) : (
             <div className="space-y-3">
@@ -216,7 +218,7 @@ export function BusinessReviewsSection({
               {r.ownerReply ? (
                 <div className="mt-3 rounded-2xl bg-[var(--tg-surface)] px-3 py-2.5">
                   <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--tg-olive)]">
-                    {uk ? 'Відповідь бізнесу' : 'Ответ бизнеса'}
+                    {replyLabel || (uk ? 'Відповідь' : 'Ответ')}
                   </p>
                   <p className="mt-1 text-[13px] leading-relaxed text-[var(--tg-ink)]">
                     {r.ownerReply}

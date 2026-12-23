@@ -13,13 +13,15 @@ import { pageMetadata } from '@/lib/seo';
 import { getSellerPublicProfile } from '@/lib/sellers';
 import { parseSellerParam, sellerHref } from '@/lib/urls';
 import { listPublicReviews } from '@/lib/reviews';
+import { reviewsCountLabel } from '@/lib/catalog-filters';
 import { requireSessionUserId } from '@/lib/session-user';
 import { prisma } from '@/lib/prisma';
 import { BusinessReviewsSection } from '@/components/BusinessReviewsSection';
+import { hydrateFavoriteFlags } from '@/lib/hydrate-favorites';
 
 type PageProps = {
   params?: Promise<{ slug: string }> | { slug: string };
-  searchParams?: Promise<{ lang?: string }> | { lang?: string };
+  searchParams?: Promise<{ lang?: string; page?: string }> | { lang?: string; page?: string };
 };
 
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
@@ -58,8 +60,17 @@ export default async function SellerPage({ params, searchParams }: PageProps) {
   const id = parseSellerParam(raw);
   if (id == null) notFound();
 
-  const seller = await getSellerPublicProfile(id, lang);
-  if (!seller) notFound();
+  const page = Math.max(1, Number(sp?.page || 1) || 1);
+  const pageSize = 24;
+  const sellerRaw = await getSellerPublicProfile(id, lang, {
+    limit: pageSize,
+    offset: (page - 1) * pageSize,
+  });
+  if (!sellerRaw) notFound();
+  const seller = {
+    ...sellerRaw,
+    listings: await hydrateFavoriteFlags(sellerRaw.listings),
+  };
 
   const canonical = sellerHref(seller.id, seller.name);
   if (raw !== canonical.replace(/^\/seller\//, '')) {
@@ -68,7 +79,13 @@ export default async function SellerPage({ params, searchParams }: PageProps) {
 
   const onPlatform = formatOnPlatform(seller.memberSince, lang);
   const sinceMonth = formatMemberSinceMonth(seller.memberSince, lang);
-  const telegramHref = seller.username ? `https://t.me/${seller.username}` : null;
+  const telegramHref = seller.username
+    ? `https://t.me/${seller.username}?text=${encodeURIComponent(
+        lang === 'uk'
+          ? `👋 Вітаю! Пишу вам з профілю TradeGround: ${seller.name}`
+          : `👋 Здравствуйте! Пишу вам из профиля TradeGround: ${seller.name}`,
+      )}`
+    : null;
 
   const viewerId = await requireSessionUserId();
   const reviews = await listPublicReviews(seller.id, 30);
@@ -115,17 +132,23 @@ export default async function SellerPage({ params, searchParams }: PageProps) {
                       {seller.city}
                     </span>
                   ) : null}
-                  <span className="inline-flex items-center gap-1.5 text-white">
-                    <Star
-                      size={14}
-                      className="fill-[var(--tg-star)] text-[var(--tg-star)]"
-                      aria-hidden
-                    />
-                    <span className="font-semibold">{seller.rating.toFixed(1)}</span>
-                    <span className="text-white/55">
-                      ({seller.reviewsCount} {t.reviews})
+                  {seller.reviewsCount > 0 ? (
+                    <span className="inline-flex items-center gap-1.5 text-white">
+                      <Star
+                        size={14}
+                        className="fill-[var(--tg-star)] text-[var(--tg-star)]"
+                        aria-hidden
+                      />
+                      <span className="font-semibold">{seller.rating.toFixed(1)}</span>
+                      <span className="text-white/55">
+                        ({seller.reviewsCount} {reviewsCountLabel(seller.reviewsCount, lang)})
+                      </span>
                     </span>
-                  </span>
+                  ) : (
+                    <span className="text-white/55">
+                      {lang === 'uk' ? 'Поки немає відгуків' : 'Пока нет отзывов'}
+                    </span>
+                  )}
                 </div>
                 {onPlatform ? (
                   <p className="mt-2 text-[13px] text-white/70">{onPlatform}</p>
@@ -205,6 +228,26 @@ export default async function SellerPage({ params, searchParams }: PageProps) {
               ))}
             </div>
           )}
+          {page > 1 || seller.activeCount > page * pageSize ? (
+            <div className="mt-6 flex justify-center gap-2">
+              {page > 1 ? (
+                <Link
+                  href={page === 2 ? withLang(canonical, lang) : `${withLang(canonical, lang)}?page=${page - 1}`}
+                  className="rounded-full border border-[var(--tg-border)] bg-white px-5 py-2.5 text-[13px] font-semibold text-[var(--tg-ink)] hover:bg-[var(--tg-surface)]"
+                >
+                  {lang === 'uk' ? 'Назад' : 'Назад'}
+                </Link>
+              ) : null}
+              {seller.activeCount > page * pageSize ? (
+                <Link
+                  href={`${withLang(canonical, lang)}?page=${page + 1}`}
+                  className="rounded-full border border-[var(--tg-border)] bg-white px-5 py-2.5 text-[13px] font-semibold text-[var(--tg-ink)] hover:bg-[var(--tg-surface)]"
+                >
+                  {lang === 'uk' ? 'Далі' : 'Дальше'}
+                </Link>
+              ) : null}
+            </div>
+          ) : null}
         </section>
 
         <BusinessReviewsSection
@@ -215,6 +258,7 @@ export default async function SellerPage({ params, searchParams }: PageProps) {
           isLoggedIn={viewerId != null}
           isOwnProfile={viewerId != null && viewerId === seller.id}
           businessName={seller.name}
+          replyLabel={lang === 'uk' ? 'Відповідь продавця' : 'Ответ продавца'}
         />
       </div>
     </article>

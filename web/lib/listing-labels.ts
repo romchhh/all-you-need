@@ -7,9 +7,18 @@ export function formatConditionLabel(
 ): string | null {
   if (!raw?.trim()) return null;
   const key = raw.trim().toLowerCase();
-  const isNew = key === 'new';
-  if (lang === 'uk') return isNew ? 'Нове' : 'Б/в';
-  return isNew ? 'Новое' : 'Б/у';
+  if (lang === 'uk') {
+    if (key === 'new') return 'Нове';
+    if (key === 'like_new') return 'Як нове';
+    if (key === 'good') return 'Добрий стан';
+    if (key === 'fair') return 'Задовільний стан';
+    return 'Б/в';
+  }
+  if (key === 'new') return 'Новое';
+  if (key === 'like_new') return 'Как новое';
+  if (key === 'good') return 'Хорошее состояние';
+  if (key === 'fair') return 'Удовлетворительное';
+  return 'Б/у';
 }
 
 const SUBCATEGORY_RU: Record<string, string> = {

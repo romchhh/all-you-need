@@ -82,8 +82,6 @@ export function categoryListingWhere(slug: string): Record<string, unknown> {
   };
 }
 
-const ACTIVE_LISTING = { in: ['active', 'approved'] };
-
 export type CategoryShowcase = {
   id: (typeof WEB_CATEGORIES)[number]['id'];
   slug: string;
@@ -107,15 +105,15 @@ export async function listCategoryCounts(): Promise<
 }
 
 /** Counts + cover photos for the categories mosaic. */
-export async function listCategoryShowcases(): Promise<CategoryShowcase[]> {
+export async function listCategoryShowcases(city?: string | null): Promise<CategoryShowcase[]> {
   const { prisma } = await import('@/lib/prisma');
   const { firstPhotoUrl } = await import('@/lib/media');
+  const { publicListingWhere } = await import('@/lib/catalog-filters');
   try {
     return await Promise.all(
       WEB_CATEGORIES.map(async (cat) => {
         const where = {
-          status: ACTIVE_LISTING,
-          ...categoryListingWhere(cat.slug),
+          AND: [publicListingWhere(city), categoryListingWhere(cat.slug)],
         };
         const [count, rows] = await Promise.all([
           prisma.listing.count({ where }),

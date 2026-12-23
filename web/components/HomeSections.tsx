@@ -16,6 +16,7 @@ export function HomeSections({
   popular,
   realty,
   feed,
+  city,
 }: {
   t: WebLocale;
   lang: Lang;
@@ -23,7 +24,9 @@ export function HomeSections({
   popular: PopularBlock[];
   realty: RealtySectionData;
   feed: { forYou: WebListingCard[]; newest: WebListingCard[] };
+  city?: string;
 }) {
+  const allGermany = !city;
   return (
     <div className="tg-container pb-8 pt-5 sm:pb-9 sm:pt-7">
       <section>
@@ -42,11 +45,11 @@ export function HomeSections({
             </Link>
           </div>
           <p className="mt-2.5 max-w-[280px] text-[13px] leading-snug text-[var(--tg-muted)]">
-            {t.businessesSubtitle}
+            {city ? t.businessesSubtitle : t.businessesSubtitleAll}
           </p>
 
           <div className="mt-5">
-            <BusinessStrip cards={businesses} reviewsWord={t.reviews} />
+            <BusinessStrip cards={businesses} lang={lang} allGermany={allGermany} />
           </div>
 
           <div className="mt-6">
@@ -74,7 +77,7 @@ export function HomeSections({
                 {t.businesses}
               </h1>
               <p className="mt-2 max-w-[260px] text-[14px] leading-snug text-[var(--tg-muted)]">
-                {t.businessesSubtitle}
+                {city ? t.businessesSubtitle : t.businessesSubtitleAll}
               </p>
             </div>
             <Link
@@ -87,7 +90,7 @@ export function HomeSections({
           </div>
 
           <div className="min-w-0 lg:pl-12 xl:pl-16">
-            <BusinessStrip cards={businesses} reviewsWord={t.reviews} />
+            <BusinessStrip cards={businesses} lang={lang} allGermany={allGermany} />
             <div className="mt-3 border-t border-[var(--tg-border)] pt-3">
               <div className="flex flex-row items-center justify-between gap-5">
                 <div className="max-w-lg">
@@ -118,23 +121,16 @@ export function HomeSections({
           {t.popularCategories}
         </h2>
         <p className="mt-2 text-[13px] leading-snug text-[var(--tg-muted)] sm:mt-2 sm:text-[15px]">
-          {t.popularSubtitle}
+            {city
+              ? lang === 'uk'
+                ? 'Цікаві пропозиції у вибраному місті.'
+                : 'Интересные предложения в выбранном городе.'
+              : t.popularSubtitle}
         </p>
 
         <div className="mt-5 grid gap-6 sm:mt-5 sm:gap-5 md:grid-cols-2 lg:grid-cols-3 lg:gap-6">
           {popular.map((block) => {
-            const tiles = [...block.tiles];
-            while (tiles.length < 4) {
-              tiles.push({
-                id: -tiles.length - 1,
-                href: block.href,
-                title: '',
-                priceLabel: '',
-                city: '',
-                imageUrl: null,
-                timeAgo: '',
-              });
-            }
+            const tiles = block.tiles.filter((tile) => tile.id > 0).slice(0, 4);
             return (
               <div key={block.key}>
                 <div className="mb-3 flex items-center justify-between gap-3">
@@ -149,19 +145,20 @@ export function HomeSections({
                     <ArrowDownLeft size={12} className="text-current sm:h-[13px] sm:w-[13px]" aria-hidden />
                   </Link>
                 </div>
-                <div className="grid grid-cols-2 gap-2.5 sm:gap-2">
-                  {tiles.slice(0, 4).map((tile, index) =>
-                    tile.id > 0 ? (
+                {tiles.length === 0 ? (
+                  <Link
+                    href={withLang(block.href, lang)}
+                    className="flex min-h-[132px] items-center justify-center rounded-[20px] border border-dashed border-[var(--tg-border)] bg-[var(--tg-surface)] px-4 text-center text-[13px] text-[var(--tg-muted)]"
+                  >
+                    {lang === 'uk' ? 'Поки немає оголошень у цій категорії' : 'Пока нет объявлений в этой категории'}
+                  </Link>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2.5 sm:gap-2">
+                    {tiles.map((tile) => (
                       <ListingOverlayCard key={tile.id} card={tile} className="aspect-square" />
-                    ) : (
-                      <Link
-                        key={`${block.key}-empty-${index}`}
-                        href={withLang(block.href, lang)}
-                        className="aspect-square overflow-hidden rounded-2xl bg-[var(--tg-surface)]"
-                      />
-                    ),
-                  )}
-                </div>
+                    ))}
+                  </div>
+                )}
               </div>
             );
           })}
@@ -177,6 +174,7 @@ export function HomeSections({
         forYouLabel={t.feedForYou}
         newLabel={t.feedNew}
         viewAll={t.viewAll}
+        cityScoped={Boolean(city)}
       />
     </div>
   );

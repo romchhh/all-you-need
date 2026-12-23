@@ -3,6 +3,11 @@
  */
 
 import type { PromotionType } from '@/lib/payments/paymentConstants';
+import {
+  getBusinessCabinetMiniAppLink,
+  getListingMiniAppLink,
+  getMiniAppHomeLink,
+} from '@/utils/botLinks';
 
 function escapeHtmlTelegram(text: string): string {
   return text
@@ -211,15 +216,13 @@ export async function sendBusinessProEndedNotification(
   telegramId: number | string,
   endedAt: Date | null
 ): Promise<boolean> {
-  const webappUrl = process.env.WEBAPP_URL || 'http://localhost:3000';
   const { getUserLanguage } = await import('@/utils/userHelpers');
   const lang = await getUserLanguage(telegramId);
-  const tid = typeof telegramId === 'string' ? telegramId : String(telegramId);
-  const profileUrl = `${webappUrl}/${lang}/profile?telegramId=${tid}`;
   const locale = lang === 'ru' ? 'ru-RU' : 'uk-UA';
   const endedLabel = endedAt
     ? endedAt.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })
     : '';
+  const profileUrl = getBusinessCabinetMiniAppLink();
 
   const message =
     lang === 'ru'
@@ -237,7 +240,7 @@ export async function sendBusinessProEndedNotification(
         [
           {
             text: lang === 'ru' ? 'Открыть профиль' : 'Відкрити профіль',
-            web_app: { url: profileUrl },
+            url: profileUrl,
           },
         ],
       ],
@@ -254,10 +257,9 @@ export async function sendListingApprovedNotification(
   listingId: number,
   expiresAt: Date
 ): Promise<boolean> {
-  const webappUrl = process.env.WEBAPP_URL || 'http://localhost:3000';
   const { getUserLanguage } = await import('@/utils/userHelpers');
   const lang = await getUserLanguage(telegramId);
-  const listingUrl = `${webappUrl}/${lang}/bazaar?listing=${listingId}&telegramId=${telegramId}`;
+  const listingUrl = getListingMiniAppLink(listingId);
   const locale = lang === 'ru' ? 'ru-RU' : 'uk-UA';
   const expiresDate = expiresAt.toLocaleDateString(locale, {
     year: 'numeric',
@@ -280,7 +282,7 @@ export async function sendListingApprovedNotification(
         [
           {
             text: '🛒 Відкрити в Marketplace',
-            web_app: { url: listingUrl }
+            url: listingUrl
           }
         ]
       ]
@@ -330,37 +332,52 @@ ${refundText}
   return await sendTelegramMessage(telegramId, message);
 }
 
+export type ListingExpiryNotifyContext = {
+  profileType?: string | null;
+  businessName?: string | null;
+};
+
+function isBusinessListingNotify(ctx?: ListingExpiryNotifyContext): boolean {
+  return String(ctx?.profileType || 'personal').toLowerCase() === 'business';
+}
+
+function listingExpiryOpenButton(lang: string, listingId: number) {
+  return {
+    text: lang === 'ru' ? 'Перейти к объявлению' : 'Перейти до оголошення',
+    url: getListingMiniAppLink(listingId),
+  };
+}
+
 /**
  * Повідомлення про закінчення терміну дії оголошення
  */
 export async function sendListingExpiredNotification(
   telegramId: number | string,
   listingTitle: string,
-  listingId: number
+  listingId: number,
+  ctx?: ListingExpiryNotifyContext
 ): Promise<boolean> {
-  const webappUrl = process.env.WEBAPP_URL || 'http://localhost:3000';
   const { getUserLanguage } = await import('@/utils/userHelpers');
   const lang = await getUserLanguage(telegramId);
-  const tid = typeof telegramId === 'string' ? telegramId : String(telegramId);
-  const profileUrl = `${webappUrl}/${lang}/profile?telegramId=${tid}`;
   const safeTitle = escapeHtmlTelegram(listingTitle || '—');
+  const safeBiz = escapeHtmlTelegram((ctx?.businessName || '').trim() || 'Business');
+  const isBusiness = isBusinessListingNotify(ctx);
 
-  const message =
-    lang === 'ru'
-      ? `🕐 <b>Объявление деактивировано</b>\n\n«<b>${safeTitle}</b>» больше не показывается: закончился срок размещения.\n\nЭто касается и личного профиля, и Business-витрины. Откройте «Мои объявления» и нажмите «Активировать», чтобы вернуть его на 30 дней.`
-      : `🕐 <b>Оголошення деактивовано</b>\n\n«<b>${safeTitle}</b>» більше не показується: закінчився термін розміщення.\n\nЦе стосується і особистого профілю, і Business-вітрини. Відкрийте «Мої оголошення» і натисніть «Активувати», щоб повернути його на 30 днів.`;
+  let message: string;
+  if (lang === 'ru') {
+    message = isBusiness
+      ? `🕒 <b>Срок размещения объявления истёк</b>\n\nОбъявление «<b>${safeTitle}</b>», размещённое от имени бизнеса «<b>${safeBiz}</b>», больше не отображается в маркетплейсе и бизнес-профиле.\n\nАктивируйте его повторно, чтобы возобновить размещение на 30 дней.`
+      : `🕒 <b>Срок размещения объявления истёк</b>\n\nВаше объявление «<b>${safeTitle}</b>» больше не отображается в маркетплейсе.\n\nАктивируйте его повторно, чтобы возобновить размещение на 30 дней.`;
+  } else {
+    message = isBusiness
+      ? `🕒 <b>Термін розміщення оголошення закінчився</b>\n\nОголошення «<b>${safeTitle}</b>», розміщене від імені бізнесу «<b>${safeBiz}</b>», більше не відображається в маркетплейсі та бізнес-профілі.\n\nАктивуйте його повторно, щоб відновити розміщення на 30 днів.`
+      : `🕒 <b>Термін розміщення оголошення закінчився</b>\n\nВаше оголошення «<b>${safeTitle}</b>» більше не відображається в маркетплейсі.\n\nАктивуйте його повторно, щоб відновити розміщення на 30 днів.`;
+  }
 
   return sendTelegramMessage(telegramId, message, {
     disable_web_page_preview: true,
     reply_markup: {
-      inline_keyboard: [
-        [
-          {
-            text: lang === 'ru' ? 'Открыть объявление' : 'Відкрити оголошення',
-            web_app: { url: profileUrl },
-          },
-        ],
-      ],
+      inline_keyboard: [[listingExpiryOpenButton(lang, listingId)]],
     },
   });
 }
@@ -374,12 +391,10 @@ export async function sendListingAutoRenewedNotification(
   listingId: number,
   newExpiresAt: Date
 ): Promise<boolean> {
-  const webappUrl = process.env.WEBAPP_URL || 'http://localhost:3000';
   const { getUserLanguage } = await import('@/utils/userHelpers');
   const lang = await getUserLanguage(telegramId);
-  const tid = typeof telegramId === 'string' ? telegramId : String(telegramId);
-  const listingUrl = `${webappUrl}/${lang}/bazaar?listing=${listingId}&telegramId=${tid}`;
-  const profileUrl = `${webappUrl}/${lang}/profile?telegramId=${tid}`;
+  const listingUrl = getListingMiniAppLink(listingId);
+  const profileUrl = getBusinessCabinetMiniAppLink() || getMiniAppHomeLink();
   const locale = lang === 'ru' ? 'ru-RU' : 'uk-UA';
   const until = newExpiresAt.toLocaleDateString(locale, {
     year: 'numeric',
@@ -411,32 +426,45 @@ export async function sendListingAutoRenewedNotification(
     disable_web_page_preview: true,
     reply_markup: {
       inline_keyboard: [
-        [{ text: btnListing, web_app: { url: listingUrl } }],
-        [{ text: btnPromo, web_app: { url: profileUrl } }],
+        [{ text: btnListing, url: listingUrl }],
+        [{ text: btnPromo, url: profileUrl }],
       ],
     },
   });
 }
 
 /**
- * Попередження про закінчення терміну дії
+ * Попередження за 3 дні до закінчення терміну дії.
+ * Якщо автопродовження увімкнене — не викликати.
  */
 export async function sendListingExpiringWarning(
   telegramId: number | string,
   listingTitle: string,
-  daysLeft: number
+  listingId: number,
+  ctx?: ListingExpiryNotifyContext
 ): Promise<boolean> {
-  const dayWord =
-    daysLeft === 1 ? 'день' : daysLeft <= 4 ? 'дні' : 'днів';
+  const { getUserLanguage } = await import('@/utils/userHelpers');
+  const lang = await getUserLanguage(telegramId);
+  const safeTitle = escapeHtmlTelegram(listingTitle || '—');
+  const safeBiz = escapeHtmlTelegram((ctx?.businessName || '').trim() || 'Business');
+  const isBusiness = isBusinessListingNotify(ctx);
 
-  const message = `⚠️ <b>Оголошення скоро закінчується</b>
-
-Ваше оголошення "<b>${listingTitle}</b>" закінчується через ${daysLeft} ${dayWord}.
-
-Після закінчення терміну оголошення стане неактивним. Ви зможете поновити його за додаткову оплату.`;
+  let message: string;
+  if (lang === 'ru') {
+    message = isBusiness
+      ? `⏳ <b>Срок размещения объявления скоро истечёт</b>\n\nЧерез 3 дня закончится срок размещения объявления «<b>${safeTitle}</b>», размещённого от имени бизнеса «<b>${safeBiz}</b>».\n\nВключите автопродление, чтобы объявление оставалось активным и доступным для клиентов.`
+      : `⏳ <b>Срок размещения объявления скоро истечёт</b>\n\nЧерез 3 дня закончится срок размещения вашего объявления «<b>${safeTitle}</b>».\n\nВключите автопродление, чтобы объявление оставалось активным и доступным для покупателей.`;
+  } else {
+    message = isBusiness
+      ? `⏳ <b>Термін розміщення оголошення скоро закінчиться</b>\n\nЧерез 3 дні закінчиться термін розміщення оголошення «<b>${safeTitle}</b>», розміщеного від імені бізнесу «<b>${safeBiz}</b>».\n\nУвімкніть автопродовження, щоб оголошення залишалося активним і доступним для клієнтів.`
+      : `⏳ <b>Термін розміщення оголошення скоро закінчиться</b>\n\nЧерез 3 дні закінчиться термін розміщення вашого оголошення «<b>${safeTitle}</b>».\n\nУвімкніть автопродовження, щоб оголошення залишалося активним і доступним для покупців.`;
+  }
 
   return await sendTelegramMessage(telegramId, message, {
-    disable_notification: true, // Не шумимо
+    disable_web_page_preview: true,
+    reply_markup: {
+      inline_keyboard: [[listingExpiryOpenButton(lang, listingId)]],
+    },
   });
 }
 
@@ -508,10 +536,7 @@ export async function sendAdminPromotionGrantedNotification(
     }
   }
 
-  const webappUrl = process.env.WEBAPP_URL || 'http://localhost:3000';
-  const tid =
-    typeof telegramId === 'string' ? telegramId : String(telegramId);
-  const listingUrl = `${webappUrl}/${lang}/bazaar?listing=${listingId}&telegramId=${tid}`;
+  const listingUrl = getListingMiniAppLink(listingId);
 
   return await sendTelegramMessage(telegramId, message, {
     disable_web_page_preview: true,
@@ -520,7 +545,7 @@ export async function sendAdminPromotionGrantedNotification(
         [
           {
             text: lang === 'ru' ? '🔗 Открыть в приложении' : '🔗 Відкрити в застосунку',
-            web_app: { url: listingUrl },
+            url: listingUrl,
           },
         ],
       ],
@@ -580,18 +605,16 @@ export async function sendBusinessNewFollowerNotification(params: {
         `На ваш Business-профіль «<b>${safeBiz}</b>» підписався ${who}.\n\n` +
         `Зараз підписників: <b>${count}</b>`;
 
-  const webappUrl = process.env.WEBAPP_URL || process.env.NEXT_PUBLIC_BASE_URL || '';
   const options: Partial<{
     disable_web_page_preview: boolean;
-    reply_markup: { inline_keyboard: { text: string; web_app: { url: string } }[][] };
+    reply_markup: { inline_keyboard: { text: string; url: string }[][] };
   }> = { disable_web_page_preview: true };
 
-  if (webappUrl.startsWith('https://')) {
-    const tid = String(params.ownerTelegramId);
-    const profileUrl = `${webappUrl.replace(/\/$/, '')}/${lang}/profile?telegramId=${encodeURIComponent(tid)}`;
+  const profileUrl = getBusinessCabinetMiniAppLink();
+  if (profileUrl) {
     const btn = lang === 'ru' ? 'Открыть профиль' : 'Відкрити профіль';
     options.reply_markup = {
-      inline_keyboard: [[{ text: btn, web_app: { url: profileUrl } }]],
+      inline_keyboard: [[{ text: btn, url: profileUrl }]],
     };
   }
 

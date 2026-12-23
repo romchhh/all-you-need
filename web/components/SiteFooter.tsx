@@ -20,7 +20,7 @@ export function SiteFooter({ lang, t }: { lang: Lang; t: WebLocale }) {
   const L = (path: string) => withLang(path, lang);
 
   return (
-    <footer className="mt-8 bg-white sm:mt-12">
+    <footer className="mt-8 bg-white pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:mt-12 md:pb-0">
       <div className="rounded-t-[22px] bg-[var(--tg-footer)] pb-5 pt-6 text-white sm:rounded-t-[28px] sm:pt-7">
         <div className="tg-container">
           <div className="flex flex-col items-center text-center">

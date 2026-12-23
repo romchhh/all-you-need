@@ -19,7 +19,7 @@ import {
   parseBusinessDirections,
   serializeBusinessDirections,
 } from '@/lib/businessSphereConstants';
-import { sqlBooleanIsTrue, sqlNow } from '@/lib/dbSql';
+import { isPostgres, sqlBooleanIsTrue, sqlNow } from '@/lib/dbSql';
 import {
   isBusinessProfileActive as isBusinessProfileActiveCore,
   isBusinessProfilePubliclyVisible,
@@ -283,6 +283,14 @@ export async function assignListingsToProfile(
   }
 
   const nowStr = nowSQLite();
+  const trueLit = isPostgres() ? 'true' : '1';
+
+  try {
+    const { ensureListingApiRawColumns } = await import('@/lib/prisma');
+    await ensureListingApiRawColumns();
+  } catch {
+    // column ensure is best-effort
+  }
 
   if (ids.length === 0) {
     await prisma.$executeRawUnsafe(
@@ -296,15 +304,34 @@ export async function assignListingsToProfile(
   }
 
   const placeholders = ids.map(() => '?').join(',');
-  await prisma.$executeRawUnsafe(
-    `UPDATE Listing
-     SET profileType = CASE WHEN id IN (${placeholders}) THEN 'business' ELSE 'personal' END,
-         updatedAt = ?
-     WHERE userId = ?`,
-    ...ids,
-    nowStr,
-    userId
-  );
+  try {
+    await prisma.$executeRawUnsafe(
+      `UPDATE Listing
+       SET profileType = CASE WHEN id IN (${placeholders}) THEN 'business' ELSE 'personal' END,
+           movedFromPersonal = CASE
+             WHEN id IN (${placeholders})
+               AND COALESCE(profileType, 'personal') = 'personal'
+             THEN ${trueLit}
+             ELSE COALESCE(movedFromPersonal, ${isPostgres() ? 'false' : '0'})
+           END,
+           updatedAt = ?
+       WHERE userId = ?`,
+      ...ids,
+      ...ids,
+      nowStr,
+      userId
+    );
+  } catch {
+    await prisma.$executeRawUnsafe(
+      `UPDATE Listing
+       SET profileType = CASE WHEN id IN (${placeholders}) THEN 'business' ELSE 'personal' END,
+           updatedAt = ?
+       WHERE userId = ?`,
+      ...ids,
+      nowStr,
+      userId
+    );
+  }
   return { assignedBusinessIds: ids, forcedLockedIds };
 }
 
@@ -1032,31 +1059,46 @@ async function queryBusinessVitrineListingStats(
 
   const { rawQuery } = await import('@/lib/dbSql');
 
-  return (
-    (await rawQuery<Array<typeof empty>>(
+  const row = (
+    await rawQuery<Array<Record<string, unknown>>>(
       prisma,
       `SELECT
-          COUNT(*) as totalListings,
-          COALESCE(SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END), 0) as activeListings,
+          COUNT(*) as "totalListings",
+          COALESCE(SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END), 0) as "activeListings",
           COALESCE(SUM(CASE
             WHEN status = 'pending_moderation'
               OR status = 'pending'
               OR moderationStatus = 'pending'
-            THEN 1 ELSE 0 END), 0) as pendingListings,
-          COALESCE(SUM(CASE WHEN status IN ('deactivated', 'hidden', 'expired', 'sold', 'rejected') THEN 1 ELSE 0 END), 0) as inactiveListings,
+            THEN 1 ELSE 0 END), 0) as "pendingListings",
+          COALESCE(SUM(CASE WHEN status IN ('deactivated', 'hidden', 'expired', 'sold', 'rejected') THEN 1 ELSE 0 END), 0) as "inactiveListings",
           COALESCE((
             SELECT COUNT(*)
             FROM Favorite f
             INNER JOIN Listing lf ON lf.id = f.listingId
             WHERE lf.userId = ?
               AND COALESCE(lf.profileType, 'personal') = 'business'
-          ), 0) as favoritesTotal
+          ), 0) as "favoritesTotal"
         FROM Listing
         WHERE userId = ?
           AND COALESCE(profileType, 'personal') = 'business'`,
       [userId, userId]
-    ))[0] ?? empty
-  );
+    )
+  )[0];
+
+  const read = (key: string) => {
+    if (!row) return 0;
+    const raw = row[key] ?? row[key.toLowerCase()];
+    const n = Number(raw ?? 0);
+    return Number.isFinite(n) ? n : 0;
+  };
+
+  return {
+    totalListings: read('totalListings'),
+    activeListings: read('activeListings'),
+    pendingListings: read('pendingListings'),
+    inactiveListings: read('inactiveListings'),
+    favoritesTotal: read('favoritesTotal'),
+  };
 }
 
 export async function getBusinessProfileStatsForUserId(

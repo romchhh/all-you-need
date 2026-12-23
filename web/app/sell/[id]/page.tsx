@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { ListingEditor } from '@/components/ListingEditor';
 import { requireSessionUserId } from '@/lib/session-user';
+import { userHasPublishedBusiness } from '@/lib/listings';
 import { prisma } from '@/lib/prisma';
 import { parseImageList, toPublicUrl } from '@/lib/media';
 import { getLocale, type Lang } from '@/lib/i18n';
@@ -47,13 +48,15 @@ export default async function EditSellPage({ params, searchParams }: PageProps) 
   });
   if (!listing) redirect(withLang('/profile', lang));
 
-  const images = Array.from(
-    new Set(
-      [...parseImageList(listing.optimizedImages), ...parseImageList(listing.images)]
+  const originalImages = parseImageList(listing.images)
+    .map((p) => toPublicUrl(p))
+    .filter((u): u is string => !!u);
+  const images = originalImages.length
+    ? originalImages
+    : parseImageList(listing.optimizedImages)
         .map((p) => toPublicUrl(p))
-        .filter((u): u is string => !!u),
-    ),
-  );
+        .filter((u): u is string => !!u);
+  const canUseBusiness = await userHasPublishedBusiness(userId);
 
   return (
     <div className="tg-container py-8 sm:py-10">
@@ -61,6 +64,7 @@ export default async function EditSellPage({ params, searchParams }: PageProps) 
         t={t}
         lang={lang}
         ownerKey={`user:${userId}`}
+        canUseBusiness={canUseBusiness}
         initial={{
           id: listing.id,
           title: listing.title,

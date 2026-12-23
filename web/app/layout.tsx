@@ -30,7 +30,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body>
         <Providers>
-          <BootSplash />
+          <BootSplash lang={htmlLang} />
           <SiteShell>{children}</SiteShell>
         </Providers>
       </body>

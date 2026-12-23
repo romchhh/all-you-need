@@ -37,8 +37,8 @@ export function ProfileMenu({
     },
     {
       href: withLang('/subscriptions', lang),
-      label: uk ? 'Підписки на міста' : 'Подписки на города',
-      hint: uk ? 'Сповіщення про нові оголошення' : 'Уведомления о новых объявлениях',
+      label: uk ? 'Підписки' : 'Подписки',
+      hint: uk ? 'Міста, пошук і бізнеси' : 'Города, поиск и бизнесы',
       icon: Bell,
       emphasize: true,
     },

@@ -1,15 +1,38 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { MapPin, Star } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { getLocale, type Lang } from '@/lib/i18n';
-import { listAllBusinesses } from '@/lib/home';
+import { countAllBusinesses, listAllBusinesses, type BusinessCatalogFilters } from '@/lib/home';
 import { pageMetadata } from '@/lib/seo';
-import { businessHref } from '@/lib/urls';
 import { getRequestLang } from '@/lib/request-lang';
+import { getRequestCity } from '@/lib/request-city';
+import { EmptyState } from '@/components/EmptyState';
 import { withLang } from '@/lib/locale-path';
+import { BusinessCatalogGrid } from '@/components/BusinessCatalogGrid';
+import { SearchFiltersBar } from '@/components/SearchFiltersBar';
 
 type PageProps = {
-  searchParams?: Promise<{ lang?: string; city?: string }> | { lang?: string; city?: string };
+  searchParams?:
+    | Promise<{
+        lang?: string;
+        city?: string;
+        q?: string;
+        sphere?: string;
+        direction?: string;
+        area?: string;
+        minRating?: string;
+        bizSort?: string;
+      }>
+    | {
+        lang?: string;
+        city?: string;
+        q?: string;
+        sphere?: string;
+        direction?: string;
+        area?: string;
+        minRating?: string;
+        bizSort?: string;
+      };
 };
 
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
@@ -27,76 +50,114 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
 export default async function BusinessesPage({ searchParams }: PageProps) {
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
   const lang: Lang = await getRequestLang(sp?.lang);
+  const city = await getRequestCity(sp?.city);
+  const q = (sp?.q || '').trim();
   const t = getLocale(lang);
-  const cards = await listAllBusinesses(lang, 60);
+  const filters: BusinessCatalogFilters = {
+    sphere: (sp?.sphere || '').trim() || undefined,
+    direction: (sp?.direction || '').trim() || undefined,
+    serviceArea:
+      sp?.area === 'city_only' || sp?.area === 'city_radius' || sp?.area === 'all_germany'
+        ? sp.area
+        : undefined,
+    minRating: Number(sp?.minRating) > 0 ? Number(sp?.minRating) : undefined,
+    sort:
+      sp?.bizSort === 'rating' || sp?.bizSort === 'newest' || sp?.bizSort === 'followers'
+        ? sp.bizSort
+        : 'followers',
+  };
+  const [cards, total] = await Promise.all([
+    listAllBusinesses(lang, 24, city, q || undefined, 0, filters),
+    countAllBusinesses(city, q || undefined, filters),
+  ]);
 
   return (
-    <div className="tg-container py-8 sm:py-12">
-      <div className="max-w-3xl">
-        <h1 className="text-[28px] font-bold tracking-tight text-[var(--tg-ink)] sm:text-[36px]">
-          {t.allBusinesses}
-        </h1>
-        <p className="mt-3 text-[15px] text-[var(--tg-muted)]">{t.businessesSubtitle}</p>
+    <div className="tg-container py-8 pb-24 sm:py-12 md:pb-12">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="max-w-3xl">
+          <h1 className="text-[28px] font-bold tracking-tight text-[var(--tg-ink)] sm:text-[36px]">
+            {t.allBusinesses}
+          </h1>
+          <p className="mt-3 text-[15px] text-[var(--tg-muted)]">
+            {city ? t.businessesSubtitle : t.businessesSubtitleAll}
+          </p>
+        </div>
+        <form
+          action={withLang('/businesses', lang)}
+          className="flex h-11 w-full max-w-md items-center gap-2 rounded-full border border-[var(--tg-border)] bg-white px-4"
+        >
+          <Search size={16} className="shrink-0 text-[var(--tg-muted)]" aria-hidden />
+          <input
+            name="q"
+            defaultValue={q}
+            placeholder={lang === 'uk' ? 'Пошук бізнесу' : 'Поиск бизнеса'}
+            className="min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-[var(--tg-muted)]"
+          />
+          {city ? <input type="hidden" name="city" value={city} /> : null}
+          {sp?.sphere ? <input type="hidden" name="sphere" value={sp.sphere} /> : null}
+          {sp?.direction ? <input type="hidden" name="direction" value={sp.direction} /> : null}
+          {sp?.area ? <input type="hidden" name="area" value={sp.area} /> : null}
+          {sp?.minRating ? <input type="hidden" name="minRating" value={sp.minRating} /> : null}
+          {sp?.bizSort ? <input type="hidden" name="bizSort" value={sp.bizSort} /> : null}
+        </form>
+      </div>
+
+      <div className="mt-6">
+        <SearchFiltersBar
+          lang={lang}
+          t={t}
+          showEntityToggle={false}
+          businessesOnly
+          filters={{
+            q,
+            city,
+            entity: 'businesses',
+            sphere: filters.sphere,
+            direction: filters.direction,
+            serviceArea: filters.serviceArea,
+            minRating: sp?.minRating,
+            bizSort: filters.sort,
+          }}
+        />
       </div>
 
       {cards.length === 0 ? (
-        <p className="mt-10 text-[14px] text-[var(--tg-muted)]">{t.noListings}</p>
+        <div className="mt-10">
+          <EmptyState
+            title={
+              q
+                ? lang === 'uk'
+                  ? 'Нічого не знайдено'
+                  : 'Ничего не найдено'
+                  : city
+                    ? lang === 'uk'
+                      ? 'Немає бізнесів у цьому місті'
+                      : 'Нет бизнесов в этом городе'
+                    : lang === 'uk'
+                      ? 'Поки немає бізнес-профілів'
+                      : 'Пока нет бизнес-профилей'
+            }
+            hint={city ? t.businessesSubtitle : t.businessesSubtitleAll}
+            href={withLang('/business/new', lang)}
+            cta={t.createBusiness}
+          />
+        </div>
       ) : (
-        <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {cards.map((card) => (
-            <Link
-              key={card.id}
-              href={withLang(businessHref(card.id, card.name), lang)}
-              className="group"
-            >
-              <div className="relative">
-                {card.coverUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={card.coverUrl}
-                    alt=""
-                    className="h-[160px] w-full rounded-[20px] object-cover sm:h-[176px]"
-                    loading="lazy"
-                  />
-                ) : (
-                  <div className="h-[160px] w-full rounded-[20px] bg-gradient-to-br from-[var(--tg-olive)] to-[var(--tg-lime)] sm:h-[176px]" />
-                )}
-                <span className="absolute bottom-0 left-5 flex h-12 w-12 translate-y-1/2 items-center justify-center overflow-hidden rounded-full bg-[var(--tg-header)] text-[13px] font-semibold text-[var(--tg-lime)] ring-[3px] ring-white">
-                  {card.logoUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={card.logoUrl} alt="" className="h-full w-full object-cover" />
-                  ) : (
-                    card.initials
-                  )}
-                </span>
-              </div>
-              <div className="px-0.5 pt-8">
-                <h2 className="truncate text-[16px] font-bold text-[var(--tg-ink)] group-hover:underline">
-                  {card.name}
-                </h2>
-                <p className="mt-1 line-clamp-2 text-[13px] text-[var(--tg-muted)]">
-                  {card.description || '—'}
-                </p>
-                <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]">
-                  <span className="inline-flex items-center gap-1 text-[var(--tg-ink)]">
-                    <MapPin size={13} className="text-[var(--tg-muted)]" aria-hidden />
-                    {card.city}
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-[var(--tg-ink)]">
-                    <Star
-                      size={13}
-                      className="fill-[var(--tg-star)] text-[var(--tg-star)]"
-                      aria-hidden
-                    />
-                    <span className="font-medium">{card.rating.toFixed(1)}</span>
-                    <span className="text-[var(--tg-muted)]">
-                      ({card.reviewsCount} {t.reviews})
-                    </span>
-                  </span>
-                </div>
-              </div>
-            </Link>
-          ))}
+        <div className="mt-8">
+          <BusinessCatalogGrid
+            initialCards={cards}
+            total={total}
+            lang={lang}
+            query={{
+              q,
+              city,
+              sphere: filters.sphere,
+              direction: filters.direction,
+              area: filters.serviceArea,
+              minRating: sp?.minRating,
+              bizSort: filters.sort,
+            }}
+          />
         </div>
       )}
 

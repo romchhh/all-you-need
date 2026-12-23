@@ -5,11 +5,11 @@ from datetime import datetime, timedelta
 from aiogram import Router, types, F
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
+from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 
 from main import bot
 from utils.moderation_manager import ModerationManager
-from utils.translations import t, get_user_lang
+from utils.translations import t
 from database_functions.telegram_listing_db import get_telegram_listing_by_id
 
 router = Router()
@@ -211,9 +211,6 @@ async def send_approval_notification(
         title = listing_data.get('title', '')
         if not title:
             title = t(telegram_id, 'my_listings.listing_default_title')
-        webapp_url = os.getenv('WEBAPP_URL', 'https://your-domain.com')
-        user_lang = get_user_lang(telegram_id)
-
         if source == 'telegram':
             listing = get_telegram_listing_by_id(listing_id)
 
@@ -254,11 +251,14 @@ async def send_approval_notification(
                     url=channel_link
                 )])
             else:
-                webapp_url_with_params = f"{webapp_url}/{user_lang}/profile?telegramId={telegram_id}"
-                keyboard_buttons.append([InlineKeyboardButton(
-                    text=t(telegram_id, 'my_listings.view_profile_button'),
-                    web_app=WebAppInfo(url=webapp_url_with_params)
-                )])
+                from parser.moderation.formatting import business_cabinet_miniapp_url, miniapp_home_url
+
+                profile_url = business_cabinet_miniapp_url() or miniapp_home_url()
+                if profile_url:
+                    keyboard_buttons.append([InlineKeyboardButton(
+                        text=t(telegram_id, 'my_listings.view_profile_button'),
+                        url=profile_url,
+                    )])
 
             keyboard = InlineKeyboardMarkup(inline_keyboard=keyboard_buttons)
         else:
@@ -272,11 +272,13 @@ async def send_approval_notification(
             msg_active = t(telegram_id, 'my_listings.approval_active_days')
             message_text = f"{msg_title}\n\n{msg_body}\n\n{msg_platform_soon}{msg_expires}\n\n{msg_active}"
 
-            webapp_url_with_params = f"{webapp_url}/{user_lang}/bazaar?listing={listing_id}&telegramId={telegram_id}"
+            from parser.moderation.formatting import listing_miniapp_url
+
+            listing_url = listing_miniapp_url(listing_id)
             keyboard = InlineKeyboardMarkup(inline_keyboard=[
                 [InlineKeyboardButton(
                     text=t(telegram_id, 'my_listings.view_listing_button'),
-                    web_app=WebAppInfo(url=webapp_url_with_params)
+                    url=listing_url,
                 )]
             ])
 

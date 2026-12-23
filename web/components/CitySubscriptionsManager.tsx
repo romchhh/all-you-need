@@ -1,13 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { HEADER_CITIES } from '@/lib/cities';
+import { HEADER_CITIES, cityLabel } from '@/lib/cities';
+import { CitySearchField } from '@/components/CitySearchField';
 
 export function CitySubscriptionsManager({ lang }: { lang: string }) {
   const uk = lang === 'uk';
   const [cities, setCities] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [extraCity, setExtraCity] = useState('');
 
   async function load() {
     const res = await fetch('/api/city-subscriptions');
@@ -58,22 +60,43 @@ export function CitySubscriptionsManager({ lang }: { lang: string }) {
       {error ? (
         <p className="mb-4 rounded-2xl bg-red-50 px-4 py-3 text-[13px] text-red-600">{error}</p>
       ) : null}
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end">
+        <div className="min-w-0 flex-1">
+          <CitySearchField
+            value={extraCity}
+            onChange={setExtraCity}
+            lang={lang}
+            label={uk ? 'Інше місто' : 'Другой город'}
+          />
+        </div>
+        <button
+          type="button"
+          disabled={!extraCity || busy === extraCity}
+          onClick={() => void toggle(extraCity)}
+          className="h-11 rounded-full bg-[var(--tg-lime)] px-4 text-[13px] font-semibold text-[var(--tg-ink)] disabled:opacity-50"
+        >
+          {cities.includes(extraCity) ? (uk ? 'Прибрати' : 'Убрать') : uk ? 'Додати місто' : 'Добавить город'}
+        </button>
+      </div>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {HEADER_CITIES.map((city) => {
-          const on = cities.includes(city.id);
+        {Array.from(new Set([...HEADER_CITIES.map((city) => city.id), ...cities])).map((cityId) => {
+          const known = HEADER_CITIES.find((city) => city.id === cityId);
+          const on = cities.includes(cityId);
           return (
             <button
-              key={city.id}
+              key={cityId}
               type="button"
-              disabled={busy === city.id}
-              onClick={() => void toggle(city.id)}
+              disabled={busy === cityId}
+              onClick={() => void toggle(cityId)}
               className={`flex items-center justify-between rounded-2xl border px-4 py-3 text-left text-[14px] transition-colors disabled:opacity-50 ${
                 on
                   ? 'border-[var(--tg-olive)] bg-[var(--tg-lime-soft)] text-[var(--tg-ink)]'
                   : 'border-[var(--tg-border)] bg-white text-[var(--tg-ink)] hover:border-[var(--tg-olive)]/40'
               }`}
             >
-              <span className="font-semibold">{uk ? city.uk : city.ru}</span>
+              <span className="font-semibold">
+                {known ? (uk ? known.uk : known.ru) : cityLabel(cityId, uk ? 'uk' : 'ru')}
+              </span>
               <span className="text-[12px] font-medium text-[var(--tg-muted)]">
                 {on ? (uk ? 'Увімкнено' : 'Вкл') : uk ? 'Додати' : 'Добавить'}
               </span>

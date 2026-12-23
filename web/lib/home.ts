@@ -4,6 +4,7 @@ import { formatPriceLabel, formatRelativeTime } from '@/lib/listing-format';
 import { firstPhotoUrl, toPublicUrl } from '@/lib/media';
 import { listingHref } from '@/lib/urls';
 import type { Lang } from '@/lib/i18n';
+import { businessCityWhere, publicListingWhere } from '@/lib/catalog-filters';
 
 export type WebBusinessCard = {
   id: number;
@@ -33,6 +34,10 @@ export type WebListingCard = {
   subcategory?: string | null;
   description?: string | null;
   profileType?: 'personal' | 'business' | string | null;
+  promotionType?: string | null;
+  promotionEnds?: string | null;
+  autoRenew?: boolean;
+  expiresAt?: string | null;
 };
 
 export type PopularTile = WebListingCard;
@@ -54,8 +59,6 @@ const POPULAR_SOURCES: Array<{ key: PopularBlock['key']; href: string; categorie
   { key: 'fashion', href: '/c/fashion', categories: ['fashion'] },
   { key: 'hobby', href: '/c/hobby', categories: ['hobby_sports', 'hobby'] },
 ];
-
-const ACTIVE = { in: ['active', 'approved'] };
 
 const publishedBusinessWhere = {
   OR: [{ isPublished: true }, { subscriptionStatus: 'active' as const }],
@@ -89,6 +92,10 @@ function mapListing(
     createdAt: Date;
     category?: string | null;
     subcategory?: string | null;
+    promotionType?: string | null;
+    promotionEnds?: Date | null;
+    views?: number;
+    profileType?: string | null;
   },
   lang: Lang,
 ): WebListingCard {
@@ -104,6 +111,10 @@ function mapListing(
     category: row.category ?? null,
     subcategory: row.subcategory ?? null,
     description: row.description ?? null,
+    promotionType: row.promotionType ?? null,
+    promotionEnds: row.promotionEnds ? new Date(row.promotionEnds).toISOString() : null,
+    views: row.views,
+    profileType: row.profileType === 'business' ? 'business' : 'personal',
   };
 }
 
@@ -121,7 +132,11 @@ const listingSelect = {
   createdAt: true,
   category: true,
   subcategory: true,
-} as const;
+  promotionType: true,
+  promotionEnds: true,
+  views: true,
+  profileType: true,
+} as const
 
 const businessCardSelect = {
   id: true,
@@ -160,10 +175,15 @@ function mapBusinessCard(
   };
 }
 
-export async function listFeaturedBusinesses(lang: Lang, limit = 12): Promise<WebBusinessCard[]> {
+export async function listFeaturedBusinesses(
+  lang: Lang,
+  limit = 12,
+  city?: string | null,
+): Promise<WebBusinessCard[]> {
   try {
+    const cityWhere = businessCityWhere(city);
     const rows = await prisma.businessProfile.findMany({
-      where: publishedBusinessWhere,
+      where: cityWhere ? { AND: [publishedBusinessWhere, cityWhere] } : publishedBusinessWhere,
       orderBy: [{ followersCount: 'desc' }, { id: 'desc' }],
       take: limit,
       select: businessCardSelect,
@@ -175,12 +195,65 @@ export async function listFeaturedBusinesses(lang: Lang, limit = 12): Promise<We
   }
 }
 
-export async function listAllBusinesses(lang: Lang, limit = 48): Promise<WebBusinessCard[]> {
+export type BusinessCatalogFilters = {
+  sphere?: string;
+  direction?: string;
+  serviceArea?: string;
+  minRating?: number;
+  sort?: 'followers' | 'rating' | 'newest';
+};
+
+function businessCatalogWhere(
+  city?: string | null,
+  search?: string | null,
+  filters?: BusinessCatalogFilters,
+) {
+  const and: Record<string, unknown>[] = [publishedBusinessWhere];
+  const cityWhere = businessCityWhere(city);
+  if (cityWhere) and.push(cityWhere);
+  const q = (search || '').trim();
+  if (q) {
+    and.push({
+      OR: [
+        { businessName: { contains: q, mode: 'insensitive' } },
+        { description: { contains: q, mode: 'insensitive' } },
+        { city: { contains: q, mode: 'insensitive' } },
+        { category: { contains: q, mode: 'insensitive' } },
+        { subcategory: { contains: q, mode: 'insensitive' } },
+      ],
+    });
+  }
+  if (filters?.sphere) and.push({ category: filters.sphere });
+  if (filters?.direction) {
+    and.push({ subcategory: { contains: filters.direction, mode: 'insensitive' } });
+  }
+  if (filters?.serviceArea) and.push({ serviceArea: filters.serviceArea });
+  if (filters?.minRating && filters.minRating > 0) {
+    and.push({ user: { rating: { gte: filters.minRating } } });
+  }
+  return and.length === 1 ? and[0] : { AND: and };
+}
+
+function businessCatalogOrder(sort?: BusinessCatalogFilters['sort']) {
+  if (sort === 'rating') return [{ user: { rating: 'desc' as const } }, { id: 'desc' as const }];
+  if (sort === 'newest') return [{ createdAt: 'desc' as const }, { id: 'desc' as const }];
+  return [{ followersCount: 'desc' as const }, { id: 'desc' as const }];
+}
+
+export async function listAllBusinesses(
+  lang: Lang,
+  limit = 48,
+  city?: string | null,
+  search?: string | null,
+  offset = 0,
+  filters?: BusinessCatalogFilters,
+): Promise<WebBusinessCard[]> {
   try {
     const rows = await prisma.businessProfile.findMany({
-      where: publishedBusinessWhere,
-      orderBy: [{ followersCount: 'desc' }, { id: 'desc' }],
+      where: businessCatalogWhere(city, search, filters),
+      orderBy: businessCatalogOrder(filters?.sort),
       take: limit,
+      skip: offset,
       select: businessCardSelect,
     });
     return rows.map((b) => mapBusinessCard(b, lang));
@@ -190,10 +263,29 @@ export async function listAllBusinesses(lang: Lang, limit = 48): Promise<WebBusi
   }
 }
 
+export async function countAllBusinesses(
+  city?: string | null,
+  search?: string | null,
+  filters?: BusinessCatalogFilters,
+): Promise<number> {
+  try {
+    return await prisma.businessProfile.count({ where: businessCatalogWhere(city, search, filters) });
+  } catch (error) {
+    console.error('[countAllBusinesses]', error);
+    return 0;
+  }
+}
+
 export type WebBusinessDetail = WebBusinessCard & {
   userId: number;
+  isPublished: boolean;
+  subscriptionStatus: string | null;
+  followersCount: number;
   linkedListingIds: string | null;
   category: string;
+  subcategory: string | null;
+  serviceArea: string;
+  serviceRadiusKm: number | null;
   address: string | null;
   phone: string | null;
   telegram: string | null;
@@ -204,18 +296,30 @@ export type WebBusinessDetail = WebBusinessCard & {
   fullDescription: string;
 };
 
-export async function getBusinessById(id: number, lang: Lang): Promise<WebBusinessDetail | null> {
+export async function getBusinessById(
+  id: number,
+  lang: Lang,
+  viewerUserId?: number | null,
+): Promise<WebBusinessDetail | null> {
   try {
     const b = await prisma.businessProfile.findFirst({
       where: {
         id,
-        ...publishedBusinessWhere,
+        ...(viewerUserId
+          ? { OR: [publishedBusinessWhere, { userId: viewerUserId }] }
+          : publishedBusinessWhere),
       },
       select: {
         ...businessCardSelect,
         userId: true,
+        isPublished: true,
+        subscriptionStatus: true,
+        followersCount: true,
         linkedListingIds: true,
         category: true,
+        subcategory: true,
+        serviceArea: true,
+        serviceRadiusKm: true,
         address: true,
         phone: true,
         telegram: true,
@@ -230,8 +334,14 @@ export async function getBusinessById(id: number, lang: Lang): Promise<WebBusine
     return {
       ...card,
       userId: b.userId,
+      isPublished: !!b.isPublished,
+      subscriptionStatus: b.subscriptionStatus || null,
+      followersCount: Number(b.followersCount || 0),
       linkedListingIds: b.linkedListingIds,
       category: b.category || '',
+      subcategory: b.subcategory || null,
+      serviceArea: b.serviceArea || 'city_only',
+      serviceRadiusKm: b.serviceRadiusKm ?? null,
       address: b.address,
       phone: b.phone,
       telegram: b.telegram,
@@ -247,11 +357,14 @@ export async function getBusinessById(id: number, lang: Lang): Promise<WebBusine
   }
 }
 
-async function tilesForCategories(categories: string[], lang: Lang): Promise<PopularTile[]> {
+async function tilesForCategories(
+  categories: string[],
+  lang: Lang,
+  city?: string | null,
+): Promise<PopularTile[]> {
   const rows = await prisma.listing.findMany({
     where: {
-      category: { in: categories },
-      status: ACTIVE,
+      AND: [publicListingWhere(city), { category: { in: categories } }],
     },
     orderBy: [{ views: 'desc' }, { id: 'desc' }],
     take: 24,
@@ -267,13 +380,16 @@ async function tilesForCategories(categories: string[], lang: Lang): Promise<Pop
   return tiles;
 }
 
-export async function listPopularCategoryPhotos(lang: Lang): Promise<PopularBlock[]> {
+export async function listPopularCategoryPhotos(
+  lang: Lang,
+  city?: string | null,
+): Promise<PopularBlock[]> {
   try {
     return await Promise.all(
       POPULAR_SOURCES.map(async (source) => ({
         key: source.key,
         href: source.href,
-        tiles: await tilesForCategories(source.categories, lang),
+        tiles: await tilesForCategories(source.categories, lang, city),
       })),
     );
   } catch (error) {
@@ -286,13 +402,15 @@ export async function listPopularCategoryPhotos(lang: Lang): Promise<PopularBloc
   }
 }
 
-export async function listRealtySection(lang: Lang): Promise<RealtySectionData> {
+export async function listRealtySection(
+  lang: Lang,
+  city?: string | null,
+): Promise<RealtySectionData> {
   const href = '/c/realty';
   try {
     const rows = await prisma.listing.findMany({
       where: {
-        category: { in: ['realestate', 'realty'] },
-        status: ACTIVE,
+        AND: [publicListingWhere(city), { category: { in: ['realestate', 'realty'] } }],
       },
       orderBy: [{ views: 'desc' }, { id: 'desc' }],
       take: 8,
@@ -314,17 +432,19 @@ export async function listRealtySection(lang: Lang): Promise<RealtySectionData> 
 export async function listFeedListings(
   lang: Lang,
   limit = 12,
+  city?: string | null,
 ): Promise<{ forYou: WebListingCard[]; newest: WebListingCard[] }> {
   try {
+    const where = publicListingWhere(city);
     const [popular, newest] = await Promise.all([
       prisma.listing.findMany({
-        where: { status: ACTIVE },
+        where,
         orderBy: [{ views: 'desc' }, { id: 'desc' }],
         take: limit,
         select: listingSelect,
       }),
       prisma.listing.findMany({
-        where: { status: ACTIVE },
+        where,
         orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
         take: limit,
         select: listingSelect,

@@ -96,7 +96,10 @@ export function CategoriesNav({ lang, t }: { lang: Lang; t: WebLocale }) {
 
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/categories/menu')
+    const city =
+      new URLSearchParams(window.location.search).get('city') ||
+      decodeURIComponent((document.cookie.match(/(?:^|; )tg_city=([^;]*)/) || [])[1] || '');
+    fetch(city ? `/api/categories/menu?city=${encodeURIComponent(city)}` : '/api/categories/menu')
       .then((r) => r.json())
       .then((data) => {
         if (!cancelled && data?.byId) setStats(data as MenuStats);

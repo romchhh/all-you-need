@@ -5,9 +5,10 @@ import { useEffect, useState } from 'react';
 const MIN_VISIBLE_MS = 420;
 
 /** Cold-start splash — React-owned, never remove() from the DOM manually. */
-export function BootSplash() {
+export function BootSplash({ lang = 'ru' }: { lang?: string }) {
   const [visible, setVisible] = useState(true);
   const [fading, setFading] = useState(false);
+  const uk = lang === 'uk';
 
   useEffect(() => {
     const fadeTimer = window.setTimeout(() => {
@@ -32,6 +33,7 @@ export function BootSplash() {
       aria-live="polite"
       aria-busy="true"
       className={fading ? 'is-done' : undefined}
+      suppressHydrationWarning
     >
       <div className="app-boot-splash-inner">
         <div className="app-boot-splash-logo-wrap">
@@ -45,7 +47,7 @@ export function BootSplash() {
             draggable={false}
           />
         </div>
-        <p className="app-boot-splash-text">Завантаження...</p>
+        <p className="app-boot-splash-text">{uk ? 'Завантаження...' : 'Загрузка...'}</p>
       </div>
     </div>
   );

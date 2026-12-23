@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { ProfileCabinet } from '@/components/ProfileCabinet';
 import { getSessionUser } from '@/lib/session-user';
 import { getUserListingStats, listCatalog } from '@/lib/listings';
-import { listFavoriteIds } from '@/lib/favorites';
+import { countPublicFavorites } from '@/lib/favorites';
 import { getLocale, type Lang } from '@/lib/i18n';
 import { logout } from '@/lib/auth-actions';
 import { formatMemberSinceMonth, formatOnPlatform } from '@/lib/member-since';
@@ -81,7 +81,7 @@ export default async function ProfilePage({ searchParams }: PageProps) {
       lang,
       userId: user.id,
       status: statusFilter,
-      limit: 60,
+      limit: 120,
       profileType: hasBusiness ? 'personal' : undefined,
     }),
     hasBusiness
@@ -89,7 +89,7 @@ export default async function ProfilePage({ searchParams }: PageProps) {
           lang,
           userId: user.id,
           status: 'all',
-          limit: 80,
+          limit: 120,
           profileType: 'business',
         })
       : Promise.resolve([]),
@@ -102,10 +102,13 @@ export default async function ProfilePage({ searchParams }: PageProps) {
           pending: 0,
           sold: 0,
           inactive: 0,
+          rejected: 0,
+          expired: 0,
+          deactivated: 0,
           views: 0,
         }),
     hasBusiness ? getWebBusinessStats(user.id) : Promise.resolve(null),
-    listFavoriteIds(user.id),
+    countPublicFavorites(user.id),
   ]);
 
   const displayName =
@@ -177,7 +180,7 @@ export default async function ProfilePage({ searchParams }: PageProps) {
             }
           : null
       }
-      favoritesCount={favoriteIds.length}
+      favoritesCount={favoriteIds}
       statusFilter={statusFilter}
     />
   );

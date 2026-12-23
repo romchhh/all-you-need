@@ -21,6 +21,9 @@ export async function POST(request: NextRequest) {
     const result = await toggleFavorite(userId, listingId);
     return NextResponse.json({ ok: true, ...result });
   } catch (error) {
+    if (error instanceof Error && error.message === 'LISTING_NOT_PUBLIC') {
+      return NextResponse.json({ error: 'Listing is not available' }, { status: 404 });
+    }
     console.error('[POST /api/favorites]', error);
     return NextResponse.json({ error: 'Failed' }, { status: 500 });
   }

@@ -17,8 +17,10 @@ import {
   type ProfileViewMode,
 } from '@/components/ProfileModeSwitcherRich';
 import { withLang } from '@/lib/locale-path';
+import { reviewsCountLabel } from '@/lib/catalog-filters';
 import { BUSINESS_PLAN_MONTHLY_CREDITS } from '@/lib/payments/businessConstants';
 import type { BusinessProfileStatsPayload } from '@/lib/business-stats';
+import { BusinessVisibilityButton } from '@/components/BusinessVisibilityButton';
 
 export type BusinessListingTab = 'active' | 'moderation' | 'inactive';
 
@@ -184,7 +186,7 @@ export function BusinessOwnerCabinet({
               <div className="mb-1 flex items-center gap-1 text-sm text-[var(--tg-muted)]">
                 <Star size={14} className="fill-amber-400 text-amber-400" />
                 <span>
-                  {rating.toFixed(1)} · {reviewsCount} {uk ? 'відгуків' : 'отзывов'}
+                  {rating.toFixed(1)} · {reviewsCount} {reviewsCountLabel(reviewsCount, uk ? 'uk' : 'ru')}
                 </span>
               </div>
             ) : null}
@@ -220,6 +222,10 @@ export function BusinessOwnerCabinet({
               {uk ? 'Переглянути профіль' : 'Смотреть профиль'}
             </Link>
           ) : null}
+          <BusinessVisibilityButton
+            published={businessProfile.isPublished !== false}
+            lang={lang}
+          />
           <Link
             href={withLang('/business/edit', lang)}
             aria-label={uk ? 'Налаштування' : 'Настройки'}

@@ -44,6 +44,23 @@ function normalizeCondition(condition: string | null): 'new' | 'used' | null {
   return 'used';
 }
 
+function listingRowValue(listing: Record<string, unknown> | any, key: string): unknown {
+  if (!listing) return undefined;
+  if (listing[key] !== undefined && listing[key] !== null) return listing[key];
+  const lower = key.toLowerCase();
+  if (listing[lower] !== undefined && listing[lower] !== null) return listing[lower];
+  return listing[key];
+}
+
+function listingProfileTypeFromRow(listing: any): 'personal' | 'business' {
+  return String(listingRowValue(listing, 'profileType') || '') === 'business' ? 'business' : 'personal';
+}
+
+function listingMovedFromPersonalFromRow(listing: any): boolean {
+  const raw = listingRowValue(listing, 'movedFromPersonal');
+  return raw === true || raw === 1 || raw === '1' || raw === 't' || raw === 'true';
+}
+
 // SQLite може повертати COUNT як number, bigint або string
 function normalizeFavoritesCount(value: number | bigint | string | undefined): number {
   if (value === undefined || value === null) return 0;
@@ -191,6 +208,7 @@ export async function GET(request: NextRequest) {
           l.createdAt,
           l.publishedAt,
           COALESCE(l.profileType, 'personal') as profileType,
+          l.movedFromPersonal,
           u.username as sellerUsername,
           u.firstName as sellerFirstName,
           u.lastName as sellerLastName,
@@ -257,7 +275,10 @@ export async function GET(request: NextRequest) {
           msg.includes('autoRenew') ||
           msg.includes('COALESCE types boolean') ||
           msg.includes('DatatypeMismatch');
-        if (!favBroken && !arBroken) {
+        const movedBroken =
+          msg.toLowerCase().includes('movedfrompersonal') ||
+          msg.includes('movedFromPersonal');
+        if (!favBroken && !arBroken && !movedBroken) {
           throw error;
         }
         let queryFallback = query;
@@ -267,6 +288,9 @@ export async function GET(request: NextRequest) {
         if (arBroken) {
           const autoRenewFrag = sqlListingAutoRenewSelect('l');
           queryFallback = queryFallback.replace(`, ${autoRenewFrag}`, '');
+        }
+        if (movedBroken) {
+          queryFallback = queryFallback.replace(/\s*l\.movedFromPersonal,/, '');
         }
         userListings = await prisma.$queryRawUnsafe(queryFallback, ...queryParams) as any[];
         userListings = userListings.map((listing: any) => ({
@@ -380,17 +404,48 @@ export async function GET(request: NextRequest) {
               userExpiredIds
             );
             const expiredIdSet = new Set(userExpiredIds);
+            const expiredDue = dueListings.filter((listing: any) => expiredIdSet.has(listing.id));
+            const businessUserIds = [
+              ...new Set(
+                expiredDue
+                  .filter(
+                    (listing: any) =>
+                      String(listing.profileType || listing.profiletype || '') === 'business'
+                  )
+                  .map((listing: any) => Number(listing.userId))
+                  .filter((id: number) => Number.isFinite(id) && id > 0)
+              ),
+            ];
+            const businessNameByUserId = new Map<number, string>();
+            if (businessUserIds.length) {
+              const profiles = (await prisma.$queryRawUnsafe(
+                `SELECT userId, businessName FROM BusinessProfile WHERE userId IN (${businessUserIds
+                  .map(() => '?')
+                  .join(',')})`,
+                ...businessUserIds
+              )) as Array<{ userId: number; businessName: string | null }>;
+              for (const profile of profiles) {
+                const name = String(profile.businessName || '').trim();
+                if (name) businessNameByUserId.set(Number(profile.userId), name);
+              }
+            }
             await Promise.allSettled(
-              dueListings
-                .filter((listing: any) => expiredIdSet.has(listing.id))
-                .map(async (listing: any) => {
-                  if (!listing.sellerTelegramId) return;
-                  await sendListingExpiredNotification(
-                    listing.sellerTelegramId,
-                    listing.title,
-                    listing.id
-                  );
-                })
+              expiredDue.map(async (listing: any) => {
+                if (!listing.sellerTelegramId) return;
+                const profileType =
+                  String(listing.profileType || listing.profiletype || '') === 'business'
+                    ? 'business'
+                    : 'personal';
+                await sendListingExpiredNotification(
+                  listing.sellerTelegramId,
+                  listing.title,
+                  listing.id,
+                  {
+                    profileType,
+                    businessName: businessNameByUserId.get(Number(listing.userId)) || null,
+                  }
+                );
+              })
             );
           }
         } catch (e) {
@@ -453,6 +508,8 @@ export async function GET(request: NextRequest) {
           autoRenew:
             (listing as any).autoRenew === true || Number((listing as any).autoRenew) === 1,
           favoritesCount: normalizeFavoritesCount(listing.favoritesCount),
+          profileType: listingProfileTypeFromRow(listing),
+          movedFromPersonal: listingMovedFromPersonalFromRow(listing),
         };
       });
       total = Number(totalCount[0]?.count || 0);
@@ -768,8 +825,8 @@ export async function GET(request: NextRequest) {
                autoRenew:
                  (listing as any).autoRenew === true || Number((listing as any).autoRenew) === 1,
                favoritesCount: normalizeFavoritesCount((listing as any).favoritesCount),
-               profileType:
-                 (listing as any).profileType === 'business' ? 'business' : 'personal',
+               profileType: listingProfileTypeFromRow(listing),
+               movedFromPersonal: listingMovedFromPersonalFromRow(listing),
              };
     });
 

@@ -65,6 +65,20 @@ def listing_miniapp_url(listing_id: int) -> str:
     return listing_url(listing_id)
 
 
+def miniapp_home_url() -> str:
+    """Cold-open Mini App: t.me/Bot/app."""
+    if BOT_USERNAME:
+        return f"https://t.me/{BOT_USERNAME.lstrip('@')}/app"
+    return ""
+
+
+def business_cabinet_miniapp_url() -> str:
+    """Deep-link у власний кабінет: t.me/Bot/app?startapp=business."""
+    if BOT_USERNAME:
+        return f"https://t.me/{BOT_USERNAME.lstrip('@')}/app?startapp=business"
+    return miniapp_home_url()
+
+
 def listing_bot_url(listing_id: int) -> str:
     """Deep-link у чат бота (/start listing_X) — картка оголошення в боті."""
     if not BOT_USERNAME:

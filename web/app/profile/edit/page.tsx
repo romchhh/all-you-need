@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { EditProfileForm } from '@/components/EditProfileForm';
+import { ChangePasswordForm } from '@/components/ChangePasswordForm';
 import { getSessionUser } from '@/lib/session-user';
 import { toPublicUrl } from '@/lib/media';
 import { pageMetadata } from '@/lib/seo';
@@ -51,6 +52,9 @@ export default async function EditProfilePage({ searchParams }: PageProps) {
           telegramLinked: Boolean(user.telegramId),
         }}
       />
+      <div className="mx-auto max-w-xl">
+        <ChangePasswordForm lang={lang} />
+      </div>
     </div>
   );
 }

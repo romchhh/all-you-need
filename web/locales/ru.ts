@@ -15,6 +15,7 @@ export type WebLocale = {
   openShort: string;
   businesses: string;
   businessesSubtitle: string;
+  businessesSubtitleAll: string;
   allBusinesses: string;
   businessCtaTitle: string;
   businessCtaSubtitle: string;
@@ -146,6 +147,7 @@ export const ru: WebLocale = {
   openShort: 'Открыть',
   businesses: 'Бизнесы',
   businessesSubtitle: 'Находите компании и специалистов в вашем городе.',
+  businessesSubtitleAll: 'Находите компании и специалистов по всей Германии.',
   allBusinesses: 'Все бизнесы',
   businessCtaTitle: 'Ваш бизнес тоже может быть здесь.',
   businessCtaSubtitle: 'Создайте бесплатный Business-профиль и привлекайте новых клиентов.',
@@ -160,7 +162,7 @@ export const ru: WebLocale = {
   feedNew: 'Новые',
   login: 'Войти',
   loginTitle: 'Вход',
-  loginHint: 'Войдите через Google, чтобы размещать объявления и сохранять избранное.',
+  loginHint: 'Войдите через Google или email, чтобы размещать объявления и сохранять избранное.',
   loginSubtitle: '',
   loginBenefit1: '',
   loginBenefit2: '',

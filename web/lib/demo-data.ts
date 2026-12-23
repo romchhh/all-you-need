@@ -9,7 +9,7 @@ const DEMO_IMAGES = [
   'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=800&q=80',
   'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80',
   'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1517649763962-0c623066027b?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?auto=format&fit=crop&w=800&q=80',
   'https://images.unsplash.com/photo-1575537302964-96cd47c06b1b?auto=format&fit=crop&w=800&q=80',
   'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=800&q=80',
   'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=800&q=80',
@@ -160,7 +160,7 @@ export function demoFeed(lang: Lang): { forYou: WebListingCard[]; newest: WebLis
     card(9302, 'Отдам вещи', 'Віддам речі', copy(lang, 'Бесплатно', 'Безкоштовно'), 'Hamburg', DEMO_IMAGES[11], '1 ч назад', '1 год тому', lang),
     card(9303, 'Ёлочка 230 см', 'Ялинка 230 см', '50 €', 'Essen', DEMO_IMAGES[8], '2 ч назад', '2 год тому', lang),
     card(9304, 'Диван угловой серый', 'Диван кутовий сірий', '280 €', 'Berlin', DEMO_IMAGES[1], '4 ч назад', '4 год тому', lang),
-    card(9305, 'MacBook Air M1', 'MacBook Air M1', '650 €', 'Köln', DEMO_IMAGES[2], '6 ч назад', '6 год тому', lang),
+    card(9305, 'MacBook Air M1', 'MacBook Air M1', '650 €', 'Köln', 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=800&q=80', '6 ч назад', '6 год тому', lang),
     card(9306, 'Детская коляска', 'Дитячий візок', '120 €', 'Frankfurt', DEMO_IMAGES[9], '8 ч назад', '8 год тому', lang),
   ];
   const newest = [...forYou].reverse();

@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { BusinessEditor } from '@/components/BusinessEditor';
 import { BusinessOwnerReviews } from '@/components/BusinessOwnerReviews';
@@ -7,10 +8,26 @@ import { prisma } from '@/lib/prisma';
 import { getLocale, type Lang } from '@/lib/i18n';
 import { getRequestLang } from '@/lib/request-lang';
 import { withLang } from '@/lib/locale-path';
+import { pageMetadata } from '@/lib/seo';
 
 type PageProps = {
   searchParams?: Promise<{ lang?: string; city?: string }> | { lang?: string; city?: string };
 };
+
+export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
+  const sp = searchParams instanceof Promise ? await searchParams : searchParams;
+  const lang: Lang = await getRequestLang(sp?.lang);
+  return pageMetadata({
+    title: lang === 'uk' ? 'Бізнес-профіль' : 'Бизнес-профиль',
+    description:
+      lang === 'uk'
+        ? 'Створення та редагування бізнес-профілю на TradeGround'
+        : 'Создание и редактирование бизнес-профиля на TradeGround',
+    path: '/business/edit',
+    noIndex: true,
+    lang,
+  });
+}
 
 export default async function BusinessEditPage({ searchParams }: PageProps) {
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;
@@ -41,7 +58,7 @@ export default async function BusinessEditPage({ searchParams }: PageProps) {
     (profile!.subscriptionStatus === 'active' || profile!.subscriptionStatus === 'expired');
 
   return (
-    <div className="px-2 py-8 sm:px-3 sm:py-10">
+    <div className="tg-container py-8 sm:py-10">
       <BusinessEditor
         t={t}
         lang={lang}
@@ -60,6 +77,7 @@ export default async function BusinessEditPage({ searchParams }: PageProps) {
                 instagram: profile.instagram,
                 website: profile.website,
                 serviceArea: profile.serviceArea,
+                serviceRadiusKm: profile.serviceRadiusKm,
                 logo: profile.logo,
                 coverImage: profile.coverImage,
                 subscriptionStatus: profile.subscriptionStatus,

@@ -15,7 +15,6 @@ const googleRedirectUri = resolveGoogleRedirectUri();
 function isProtectedPath(barePath: string): boolean {
   return (
     barePath.startsWith('/sell') ||
-    barePath.startsWith('/favorites') ||
     barePath.startsWith('/profile') ||
     barePath.startsWith('/subscriptions') ||
     barePath.startsWith('/cabinet') ||

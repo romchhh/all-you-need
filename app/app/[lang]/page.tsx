@@ -31,7 +31,8 @@ const AYNMarketplace = () => {
         return true;
       }
       if (action.type === 'user') {
-        router.replace(`/${lang}/bazaar?user=${encodeURIComponent(action.telegramId)}`);
+        const tab = action.tab === 'reviews' ? '&tab=reviews' : '';
+        router.replace(`/${lang}/bazaar?user=${encodeURIComponent(action.telegramId)}${tab}`);
         return true;
       }
       if (action.type === 'business') {

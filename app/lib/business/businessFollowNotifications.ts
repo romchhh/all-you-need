@@ -10,6 +10,7 @@ import { listingCityKeyFromLocation } from '@/lib/city/cityNormalization';
 import { nowSQLite } from '@/utils/dateHelpers';
 import { isBusinessProfilePubliclyVisible } from '@/lib/businessCabinetState';
 import { sqlBooleanIsTrue } from '@/lib/dbSql';
+import { getListingMiniAppLink, getUserProfileMiniAppLink } from '@/utils/botLinks';
 
 function escapeHtmlTelegram(text: string): string {
   return text
@@ -40,57 +41,44 @@ function formatPriceLine(params: {
   return `${raw}${symbol}`;
 }
 
-function webappHttpsBase(): string {
-  const base = (
-    process.env.WEBAPP_URL ||
-    process.env.NEXT_PUBLIC_BASE_URL ||
-    process.env.NEXT_PUBLIC_WEBAPP_URL ||
-    ''
-  ).replace(/\/$/, '');
-  return base.startsWith('https://') ? base : '';
-}
-
-/** Mini App HTTPS buttons — same pattern as approve/follower notifs (reliable taps). */
-function buildWebAppButtons(params: {
+/** Cold-open Mini App buttons — t.me/Bot/app?startapp=… (same as working listing DMs). */
+function buildMiniAppButtons(params: {
   lang: 'ru' | 'uk';
   listingId: number;
   sellerTelegramId: string;
-  followerTelegramId: string;
 }): {
   disable_web_page_preview: true;
   reply_markup?: {
-    inline_keyboard: Array<Array<{ text: string; web_app: { url: string } }>>;
+    inline_keyboard: Array<Array<{ text: string; url: string }>>;
   };
 } {
-  const base = webappHttpsBase();
-  if (!base) {
+  const listingUrl = getListingMiniAppLink(params.listingId);
+  const businessUrl = getUserProfileMiniAppLink(params.sellerTelegramId);
+  if (!listingUrl && !businessUrl) {
     return { disable_web_page_preview: true };
   }
 
-  const listingUrl =
-    `${base}/${params.lang}/bazaar?listing=${params.listingId}` +
-    `&telegramId=${encodeURIComponent(params.followerTelegramId)}`;
-  const businessUrl =
-    `${base}/${params.lang}/profile?telegramId=${encodeURIComponent(params.sellerTelegramId)}`;
+  const rows: Array<Array<{ text: string; url: string }>> = [];
+  if (listingUrl) {
+    rows.push([
+      {
+        text: params.lang === 'ru' ? 'Открыть объявление' : 'Відкрити оголошення',
+        url: listingUrl,
+      },
+    ]);
+  }
+  if (businessUrl) {
+    rows.push([
+      {
+        text: params.lang === 'ru' ? 'Перейти к бизнесу' : 'Перейти до бізнесу',
+        url: businessUrl,
+      },
+    ]);
+  }
 
   return {
     disable_web_page_preview: true,
-    reply_markup: {
-      inline_keyboard: [
-        [
-          {
-            text: params.lang === 'ru' ? 'Открыть объявление' : 'Відкрити оголошення',
-            web_app: { url: listingUrl },
-          },
-        ],
-        [
-          {
-            text: params.lang === 'ru' ? 'Перейти к бизнесу' : 'Перейти до бізнесу',
-            web_app: { url: businessUrl },
-          },
-        ],
-      ],
-    },
+    reply_markup: { inline_keyboard: rows },
   };
 }
 
@@ -125,7 +113,7 @@ async function sendFollowerNotice(
   telegramId: string,
   photoUrls: string[],
   message: string,
-  options: ReturnType<typeof buildWebAppButtons>,
+  options: ReturnType<typeof buildMiniAppButtons>,
 ): Promise<boolean> {
   if (photoUrls.length > 0) {
     const photoOk = await sendTelegramPhotoWithFallbacks(telegramId, photoUrls, message, options);
@@ -248,11 +236,10 @@ export async function notifyBusinessFollowersOfNewListing(params: {
             `📍 ${safeCity}\n\n` +
             `Ви підписані на цей Business-профіль.`;
 
-      const options = buildWebAppButtons({
+      const options = buildMiniAppButtons({
         lang,
         listingId: params.listingId,
         sellerTelegramId,
-        followerTelegramId: tid,
       });
 
       const ok = await sendFollowerNotice(tid, photoUrls, message, options);

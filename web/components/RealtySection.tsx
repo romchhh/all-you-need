@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowDownLeft, Plus } from 'lucide-react';
+import { ArrowDownLeft } from 'lucide-react';
 import { ListingOverlayCard } from '@/components/ListingOverlayCard';
 import type { Lang } from '@/lib/i18n';
 import type { RealtySectionData } from '@/lib/home';
@@ -16,18 +16,7 @@ export function RealtySection({
   data: RealtySectionData;
 }) {
   const sectionHref = withLang(data.href, lang);
-  const cards = [...data.cards];
-  while (cards.length < 4) {
-    cards.push({
-      id: -cards.length - 1,
-      href: data.href,
-      title: '',
-      priceLabel: '',
-      city: '',
-      imageUrl: null,
-      timeAgo: '',
-    });
-  }
+  const cards = data.cards.filter((card) => card.id > 0).slice(0, 4);
 
   return (
     <section className="mt-8 sm:mt-11">
@@ -76,20 +65,17 @@ export function RealtySection({
         </Link>
 
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-          {cards.slice(0, 4).map((card, index) =>
-            card.id > 0 ? (
+          {cards.length === 0 ? (
+            <Link
+              href={sectionHref}
+              className="col-span-2 flex min-h-[180px] items-center justify-center rounded-2xl border border-dashed border-[var(--tg-border)] bg-[var(--tg-surface)] px-4 text-center text-[13px] text-[var(--tg-muted)]"
+            >
+              {lang === 'uk' ? 'Поки немає оголошень нерухомості' : 'Пока нет объявлений недвижимости'}
+            </Link>
+          ) : (
+            cards.map((card) => (
               <ListingOverlayCard key={card.id} card={card} className="aspect-square" />
-            ) : (
-              <Link
-                key={`empty-${index}`}
-                href={sectionHref}
-                className="relative flex aspect-square items-center justify-center overflow-hidden rounded-2xl bg-[#eceee8]"
-              >
-                <span className="absolute right-2.5 top-2.5 inline-flex h-8 w-8 items-center justify-center rounded-full bg-white text-[var(--tg-ink)] shadow-sm sm:right-3 sm:top-3">
-                  <Plus size={16} />
-                </span>
-              </Link>
-            ),
+            ))
           )}
         </div>
       </div>
