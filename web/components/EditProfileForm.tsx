@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Camera, User } from 'lucide-react';
+import { Upload, X } from 'lucide-react';
 import { validatePhoneInput } from '@/lib/profile-client';
 import { withLang } from '@/lib/locale-path';
 
@@ -61,6 +61,10 @@ export function EditProfileForm({
   const [telegramLinked, setTelegramLinked] = useState(!!initial.telegramLinked);
   const [linkBusy, setLinkBusy] = useState(false);
   const [linkInfo, setLinkInfo] = useState('');
+  const initials =
+    `${firstName || ''} ${lastName || ''}`.trim()
+      ? `${firstName.charAt(0)}${lastName?.charAt(0) || ''}`.toUpperCase()
+      : 'U';
 
   function onPhoneChange(value: string) {
     const cleaned = value.replace(/[^\d+]/g, '');
@@ -110,192 +114,186 @@ export function EditProfileForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="mx-auto max-w-xl">
-      <div className="mb-7">
-        <Link
-          href={withLang('/profile', lang)}
-          className="text-[13px] font-medium text-[var(--tg-muted)] transition-colors hover:text-[var(--tg-ink)]"
-        >
-          ← {uk ? 'До профілю' : 'К профилю'}
-        </Link>
-        <h1 className="mt-2 text-[28px] font-bold tracking-tight text-[var(--tg-ink)] text-balance sm:text-[34px]">
+    <form
+      onSubmit={onSubmit}
+      className="mx-auto flex w-full max-w-lg flex-col overflow-hidden rounded-3xl border-2 border-[var(--tg-border)] bg-white shadow-xl"
+    >
+      <div className="flex items-center justify-between border-b border-[var(--tg-border)] px-6 py-4">
+        <h1 className="text-xl font-bold text-[var(--tg-ink)]">
           {uk ? 'Редагувати профіль' : 'Редактировать профиль'}
         </h1>
-        <p className="mt-1.5 max-w-md text-[13px] leading-relaxed text-[var(--tg-muted)]">
-          {uk
-            ? 'Імʼя, телефон і фото — як у мініапі TradeGround'
-            : 'Имя, телефон и фото — как в мини-приложении TradeGround'}
-        </p>
+        <Link
+          href={withLang('/profile', lang)}
+          aria-label={uk ? 'Закрити' : 'Закрыть'}
+          className="text-[var(--tg-muted)] hover:text-[var(--tg-ink)]"
+        >
+          <X size={24} />
+        </Link>
       </div>
 
-      <div className="tg-section-card">
-        <div className="flex flex-col items-center gap-3">
-          <div className="relative">
-            <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full bg-[var(--tg-header)] text-3xl font-bold text-white ring-2 ring-[var(--tg-lime)]/55 shadow-[0_10px_28px_rgba(30,32,29,0.18)]">
-              {avatarPreview ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={avatarPreview}
-                  alt=""
-                  className="h-full w-full object-cover"
-                  referrerPolicy="no-referrer"
-                />
-              ) : (
-                <User size={36} />
-              )}
-            </div>
-            <label className="absolute bottom-0 right-0 inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-[var(--tg-lime)] text-[var(--tg-ink)] shadow-md ring-2 ring-white transition hover:bg-[var(--tg-lime-hover)]">
-              <Camera size={16} />
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  setAvatarFile(file);
-                  const reader = new FileReader();
-                  reader.onloadend = () => setAvatarPreview(String(reader.result || ''));
-                  reader.readAsDataURL(file);
-                }}
-              />
-            </label>
+      <div className="px-6 py-4">
+        <div className="mb-6 flex flex-col items-center">
+          <label className="mb-2 block text-sm font-medium text-[var(--tg-ink)]">
+            {uk ? 'Фото' : 'Фото'}
+          </label>
+          <div className="relative mb-4 h-24 w-24 overflow-hidden rounded-full border-2 border-[var(--tg-border)] bg-[var(--tg-surface)]">
+            {avatarPreview ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={avatarPreview} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center bg-[var(--tg-header)] text-3xl font-bold text-white">
+                {initials}
+              </div>
+            )}
           </div>
-          <p className="text-[12px] text-[var(--tg-muted)]">
-            {uk ? 'До 5 МБ · JPG, PNG, WEBP' : 'До 5 МБ · JPG, PNG, WEBP'}
+          <label className="flex cursor-pointer items-center gap-2 rounded-xl border-2 border-[var(--tg-border)] px-4 py-2 text-sm font-medium text-[var(--tg-ink)] hover:bg-[var(--tg-surface)]">
+            <Upload size={18} />
+            <span>{uk ? 'Змінити фото' : 'Изменить фото'}</span>
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                setAvatarFile(file);
+                const reader = new FileReader();
+                reader.onloadend = () => setAvatarPreview(String(reader.result || ''));
+                reader.readAsDataURL(file);
+              }}
+            />
+          </label>
+        </div>
+
+        <div className="mb-4">
+          <label className="mb-2 block text-sm font-medium text-[var(--tg-ink)]">
+            {uk ? 'Імʼя' : 'Имя'}
+          </label>
+          <input
+            value={firstName}
+            onChange={(e) => setFirstName(e.target.value)}
+            required
+            className="w-full rounded-xl border border-[var(--tg-border)] bg-white px-4 py-3 text-[var(--tg-ink)] outline-none focus:border-[var(--tg-olive)] focus:ring-2 focus:ring-[var(--tg-olive)]/20"
+          />
+        </div>
+
+        <div className="mb-4">
+          <label className="mb-2 block text-sm font-medium text-[var(--tg-ink)]">
+            {uk ? 'Прізвище' : 'Фамилия'}
+          </label>
+          <input
+            value={lastName}
+            onChange={(e) => setLastName(e.target.value)}
+            className="w-full rounded-xl border border-[var(--tg-border)] bg-white px-4 py-3 text-[var(--tg-ink)] outline-none focus:border-[var(--tg-olive)] focus:ring-2 focus:ring-[var(--tg-olive)]/20"
+          />
+        </div>
+
+        <div className="mb-4">
+          <label className="mb-2 block text-sm font-medium text-[var(--tg-ink)]">
+            {uk ? 'Телефон' : 'Телефон'}
+          </label>
+          <input
+            type="tel"
+            value={phone}
+            onChange={(e) => onPhoneChange(e.target.value)}
+            placeholder="+49…"
+            className={`w-full rounded-xl border px-4 py-3 text-[var(--tg-ink)] outline-none focus:ring-2 ${
+              phoneError
+                ? 'border-red-500 focus:ring-red-500/40'
+                : 'border-[var(--tg-border)] focus:border-[var(--tg-olive)] focus:ring-[var(--tg-olive)]/20'
+            }`}
+          />
+          {phoneError ? <p className="mt-1 text-sm text-red-500">{phoneError}</p> : null}
+          <p className="mt-1 text-xs text-[var(--tg-muted)]">
+            {uk ? 'Необовʼязково' : 'Необязательно'}
           </p>
         </div>
 
-        <div className="mt-7 space-y-4">
-          <label className="block">
-            <span className="tg-field-label">{uk ? 'Імʼя *' : 'Имя *'}</span>
-            <input
-              value={firstName}
-              onChange={(e) => setFirstName(e.target.value)}
-              required
-              className="tg-field"
-            />
-          </label>
-          <label className="block">
-            <span className="tg-field-label">{uk ? 'Прізвище' : 'Фамилия'}</span>
-            <input
-              value={lastName}
-              onChange={(e) => setLastName(e.target.value)}
-              className="tg-field"
-            />
-          </label>
-          <label className="block">
-            <span className="tg-field-label">{uk ? 'Телефон' : 'Телефон'}</span>
-            <input
-              value={phone}
-              onChange={(e) => onPhoneChange(e.target.value)}
-              placeholder="+49…"
-              className="tg-field"
-            />
-            {phoneError ? <p className="tg-field-hint text-red-600">{phoneError}</p> : null}
-          </label>
-
-          {initial.email ? (
-            <div>
-              <span className="tg-field-label">Email</span>
-              <p className="rounded-2xl bg-[var(--tg-surface)] px-4 py-3 text-[14px] text-[var(--tg-muted)]">
-                {initial.email}
-              </p>
-            </div>
-          ) : null}
-          {telegramLinked || initial.username ? (
-            <div>
-              <span className="tg-field-label">Telegram</span>
-              <p className="rounded-2xl bg-emerald-50 px-4 py-3 text-[14px] font-medium text-emerald-800 ring-1 ring-emerald-100">
-                {initial.username
-                  ? `@${initial.username}`
-                  : uk
-                    ? 'Привʼязано'
-                    : 'Привязан'}
-              </p>
-            </div>
-          ) : (
-            <div className="rounded-2xl border border-dashed border-[var(--tg-border)] bg-[var(--tg-surface)]/40 p-4">
-              <p className="text-[13px] font-semibold text-[var(--tg-ink)]">
-                {uk ? 'Привʼязати Telegram' : 'Привязать Telegram'}
-              </p>
-              <p className="mt-1 text-[12px] leading-relaxed text-[var(--tg-muted)]">
-                {uk
-                  ? 'Потрібно для сповіщень і єдиного гаманця з Mini App.'
-                  : 'Нужно для уведомлений и единого кошелька с Mini App.'}
-              </p>
-              {linkInfo ? (
-                <p className="mt-2 text-[12px] text-[#3F5331]">{linkInfo}</p>
-              ) : null}
-              <button
-                type="button"
-                disabled={linkBusy}
-                onClick={() => {
-                  void (async () => {
-                    setLinkBusy(true);
-                    setLinkInfo('');
-                    try {
-                      const res = await fetch('/api/auth/link-telegram', { method: 'POST' });
-                      const data = await res.json();
-                      if (!res.ok) {
-                        setError(data.error || (uk ? 'Помилка' : 'Ошибка'));
-                        return;
-                      }
-                      if (data.alreadyLinked) {
-                        setTelegramLinked(true);
-                        setLinkInfo(uk ? 'Вже привʼязано' : 'Уже привязано');
-                        return;
-                      }
-                      if (data.deepLink) {
-                        setLinkInfo(
-                          uk
-                            ? 'Відкрийте бота й натисніть Start — потім поверніться сюди.'
-                            : 'Откройте бота и нажмите Start — затем вернитесь сюда.',
-                        );
-                        window.open(data.deepLink, '_blank', 'noopener,noreferrer');
-                      }
-                    } catch {
-                      setError(uk ? 'Помилка мережі' : 'Ошибка сети');
-                    } finally {
-                      setLinkBusy(false);
-                    }
-                  })();
-                }}
-                className="mt-3 rounded-full bg-[var(--tg-header)] px-4 py-2.5 text-[13px] font-semibold text-white disabled:opacity-60"
-              >
-                {linkBusy
-                  ? uk
-                    ? 'Готуємо…'
-                    : 'Готовим…'
-                  : uk
-                    ? 'Відкрити бота'
-                    : 'Открыть бота'}
-              </button>
-            </div>
-          )}
-        </div>
-
-        {error ? (
-          <p className="mt-4 rounded-2xl bg-red-50 px-4 py-3 text-[13px] text-red-600">{error}</p>
+        {initial.email ? (
+          <div className="mb-4">
+            <label className="mb-2 block text-sm font-medium text-[var(--tg-ink)]">Email</label>
+            <p className="rounded-xl bg-[var(--tg-surface)] px-4 py-3 text-sm text-[var(--tg-muted)]">
+              {initial.email}
+            </p>
+          </div>
         ) : null}
 
-        <div className="mt-7 flex flex-col gap-2.5 sm:flex-row">
-          <button
-            type="submit"
-            disabled={loading}
-            className="tg-btn-lime h-12 flex-1 justify-center px-5 text-[14px] disabled:opacity-60"
-          >
-            <span className="text-[var(--tg-ink)]">
-              {loading ? (uk ? 'Зберігаємо…' : 'Сохраняем…') : uk ? 'Зберегти' : 'Сохранить'}
-            </span>
-          </button>
-          <Link
-            href={withLang('/profile', lang)}
-            className="inline-flex h-12 flex-1 items-center justify-center rounded-full border border-[var(--tg-border)] px-5 text-[14px] font-semibold text-[var(--tg-ink)] transition-colors hover:bg-[var(--tg-surface)]"
-          >
-            {uk ? 'Скасувати' : 'Отмена'}
-          </Link>
-        </div>
+        {telegramLinked || initial.username ? (
+          <div className="mb-4">
+            <label className="mb-2 block text-sm font-medium text-[var(--tg-ink)]">Telegram</label>
+            <p className="rounded-xl bg-[var(--tg-lime-soft)] px-4 py-3 text-sm font-medium text-[var(--tg-olive)]">
+              {initial.username ? `@${initial.username}` : uk ? 'Привʼязано' : 'Привязан'}
+            </p>
+          </div>
+        ) : (
+          <div className="mb-4 rounded-2xl border border-dashed border-[var(--tg-border)] p-4">
+            <p className="text-sm font-semibold text-[var(--tg-ink)]">
+              {uk ? 'Привʼязати Telegram' : 'Привязать Telegram'}
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--tg-muted)]">
+              {uk
+                ? 'Потрібно для сповіщень і єдиного гаманця з Mini App.'
+                : 'Нужно для уведомлений и единого кошелька с Mini App.'}
+            </p>
+            {linkInfo ? <p className="mt-2 text-xs text-[var(--tg-olive)]">{linkInfo}</p> : null}
+            <button
+              type="button"
+              disabled={linkBusy}
+              onClick={() => {
+                void (async () => {
+                  setLinkBusy(true);
+                  setLinkInfo('');
+                  try {
+                    const res = await fetch('/api/auth/link-telegram', { method: 'POST' });
+                    const data = await res.json();
+                    if (!res.ok) {
+                      setError(data.error || (uk ? 'Помилка' : 'Ошибка'));
+                      return;
+                    }
+                    if (data.alreadyLinked) {
+                      setTelegramLinked(true);
+                      setLinkInfo(uk ? 'Вже привʼязано' : 'Уже привязано');
+                      return;
+                    }
+                    if (data.deepLink) {
+                      setLinkInfo(
+                        uk
+                          ? 'Відкрийте бота й натисніть Start — потім поверніться сюди.'
+                          : 'Откройте бота и нажмите Start — затем вернитесь сюда.',
+                      );
+                      window.open(data.deepLink, '_blank', 'noopener,noreferrer');
+                    }
+                  } catch {
+                    setError(uk ? 'Помилка мережі' : 'Ошибка сети');
+                  } finally {
+                    setLinkBusy(false);
+                  }
+                })();
+              }}
+              className="mt-3 rounded-xl bg-[var(--tg-header)] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+            >
+              {linkBusy ? (uk ? 'Готуємо…' : 'Готовим…') : uk ? 'Відкрити бота' : 'Открыть бота'}
+            </button>
+          </div>
+        )}
+
+        {error ? <p className="mb-2 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600">{error}</p> : null}
+      </div>
+
+      <div className="flex gap-3 border-t border-[var(--tg-border)] px-6 py-4">
+        <Link
+          href={withLang('/profile', lang)}
+          className="flex flex-1 items-center justify-center rounded-xl border border-[var(--tg-border)] px-4 py-3 text-sm font-medium text-[var(--tg-ink)] hover:bg-[var(--tg-surface)]"
+        >
+          {uk ? 'Скасувати' : 'Отмена'}
+        </Link>
+        <button
+          type="submit"
+          disabled={loading || !firstName.trim()}
+          className="flex-1 rounded-xl bg-[var(--tg-lime)] px-4 py-3 text-sm font-medium text-[var(--tg-ink)] disabled:opacity-50"
+        >
+          {loading ? (uk ? 'Збереження...' : 'Сохранение...') : uk ? 'Зберегти' : 'Сохранить'}
+        </button>
       </div>
     </form>
   );

@@ -16,6 +16,7 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ['127.0.0.1', 'localhost'],
   experimental: {
     optimizePackageImports: ['lucide-react'],
+    proxyClientMaxBodySize: '25mb',
   },
   // Google callback lives at app/api/v1/auth/google/callback (Auth.js URL rewrite there).
   images: {

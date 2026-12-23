@@ -6,11 +6,11 @@ import { useRouter } from 'next/navigation';
 import { ListingPhotoGrid, type PhotoItem } from '@/components/ListingPhotoGrid';
 import { CitySearchField } from '@/components/CitySearchField';
 import {
-  compressImageOnClient,
   fileToDataUrl,
   LISTING_DESCRIPTION_MAX,
   LISTING_MAX_PHOTOS,
   LISTING_TITLE_MAX,
+  prepareListingPhotos,
 } from '@/lib/image-client';
 import {
   CHANNEL_TARIFF_PRICES,
@@ -71,21 +71,21 @@ export function ChannelListingEditor({
     });
   }
 
-  async function addPhotos(fileList: FileList | null) {
-    if (!fileList?.length) return;
+  async function addPhotos(files: File[]) {
+    if (!files.length) return;
     const slots = LISTING_MAX_PHOTOS - photos.length;
-    const files = Array.from(fileList).slice(0, slots);
-    const next: PhotoItem[] = [];
-    for (const file of files) {
-      try {
-        const compressed = await compressImageOnClient(file);
-        const dataUrl = await fileToDataUrl(compressed);
-        next.push({ id: nextPhotoId('ch'), preview: dataUrl, file: compressed });
-      } catch {
-        /* skip */
-      }
-    }
-    if (next.length) setPhotos((prev) => [...prev, ...next].slice(0, LISTING_MAX_PHOTOS));
+    const prepared = await prepareListingPhotos(files, slots);
+    if (!prepared.length) return;
+    setPhotos((prev) =>
+      [
+        ...prev,
+        ...prepared.map((item) => ({
+          id: nextPhotoId('ch'),
+          preview: item.preview,
+          file: item.file,
+        })),
+      ].slice(0, LISTING_MAX_PHOTOS),
+    );
   }
 
   async function onSubmit(e: React.FormEvent) {
@@ -106,7 +106,12 @@ export function ChannelListingEditor({
           price: Number(price) || 0,
           location,
           category: 'services_work',
-          images: photos.map((p) => p.preview),
+          images: await Promise.all(
+            photos.map(async (p) => {
+              if (p.file) return fileToDataUrl(p.file);
+              return p.existingUrl || p.preview;
+            }),
+          ),
           tariffs,
           paymentMethod: total > 0 ? paymentMethod : 'balance',
           lang,
@@ -174,7 +179,8 @@ export function ChannelListingEditor({
               });
             }}
             coverLabel={uk ? 'Обкладинка' : 'Обложка'}
-            addLabel={uk ? 'Додати' : 'Добавить'}
+            addLabel={uk ? 'Додати фото' : 'Добавить фото'}
+            addMoreLabel={uk ? 'Додати ще фото' : 'Добавить ещё фото'}
             emptyHint={
               uk
                 ? 'Перетягніть фото сюди або натисніть «Додати»'

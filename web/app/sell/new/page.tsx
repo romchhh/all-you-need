@@ -47,7 +47,7 @@ export default async function NewListingPage({ searchParams }: PageProps) {
       : undefined;
 
   return (
-    <div className="tg-container py-8 sm:py-10">
+    <div className="mx-auto w-full max-w-lg px-4 py-6 sm:py-8">
       <ListingEditor
         t={t}
         lang={lang}

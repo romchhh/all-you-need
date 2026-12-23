@@ -3,13 +3,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
-  ExternalLink,
-  Eye,
-  Heart,
   LogOut,
+  Megaphone,
   Pencil,
   Plus,
-  Star,
   Wallet,
 } from 'lucide-react';
 import { ProfileListingsManager } from '@/components/ProfileListingsManager';
@@ -31,7 +28,6 @@ import { BusinessOwnerReviews } from '@/components/BusinessOwnerReviews';
 import type { WebListingCard } from '@/lib/home';
 import type { BusinessProfileStatsPayload } from '@/lib/business-stats';
 import { withLang } from '@/lib/locale-path';
-import { reviewsCountLabel } from '@/lib/catalog-filters';
 import type { WebLocale } from '@/locales/ru';
 
 type ListingStats = {
@@ -126,6 +122,7 @@ export function ProfileCabinet(props: Props) {
   const [mode, setMode] = useState<ProfileViewMode>('personal');
   const [listingTab, setListingTab] = useState<BusinessListingTab>('active');
   const [ready, setReady] = useState(false);
+  const [walletOpen, setWalletOpen] = useState(Boolean(props.paymentSuccess));
 
   useEffect(() => {
     try {
@@ -195,10 +192,10 @@ export function ProfileCabinet(props: Props) {
 
   return (
     <div className="pb-12 sm:pb-16">
-      {!isBusinessView ? (
-        <section className="bg-[var(--tg-header)] text-white">
-          <div className="tg-container py-7 sm:py-10">
-            <div className="mb-5 max-w-xl">
+      <div className="mx-auto w-full max-w-[560px] px-4 pt-4">
+        {!isBusinessView ? (
+          <>
+            <div className="mb-3">
               <ProfileModeSwitcherRich
                 mode={mode}
                 onChange={changeMode}
@@ -213,116 +210,71 @@ export function ProfileCabinet(props: Props) {
               />
             </div>
 
-            <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-              <div className="flex min-w-0 items-start gap-4">
-                <UserAvatar
-                  src={avatarUrl}
-                  name={displayName}
-                  className="h-[72px] w-[72px] shrink-0 rounded-full bg-white/10 text-white ring-2 ring-[#C8E6A0]/45 sm:h-24 sm:w-24"
-                  textClassName="text-2xl sm:text-[26px]"
-                />
-                <div className="min-w-0 pt-1">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#C8E6A0]">
-                    {uk ? 'Особистий кабінет' : 'Личный кабинет'}
-                  </p>
-                  <h1 className="mt-1 truncate text-[28px] font-bold tracking-tight sm:text-[36px]">
-                    {displayName}
-                  </h1>
-                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-white/65">
-                    {props.email ? <span className="truncate">{props.email}</span> : null}
-                    {props.phone ? <span>{props.phone}</span> : null}
-                    {props.username ? <span>@{props.username}</span> : null}
+            <div className="flex items-start gap-4 pb-4 pt-1">
+              <UserAvatar
+                src={avatarUrl}
+                name={displayName}
+                className="h-16 w-16 shrink-0 rounded-full border-2 border-[var(--tg-border)] bg-[var(--tg-surface)] text-[var(--tg-ink)]"
+                textClassName="text-xl"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="mb-2 flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <h1 className="truncate text-lg font-bold text-[var(--tg-ink)]">{displayName}</h1>
+                    {props.username ? (
+                      <p className="truncate text-sm text-[var(--tg-muted)]">@{props.username}</p>
+                    ) : props.email ? (
+                      <p className="truncate text-sm text-[var(--tg-muted)]">{props.email}</p>
+                    ) : null}
                   </div>
-                  <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-white/75">
-                    <span className="inline-flex items-center gap-1.5">
-                      {props.reviewsCount > 0 ? (
-                        <>
-                          <Star
-                            size={14}
-                            className="fill-[var(--tg-star)] text-[var(--tg-star)]"
-                            aria-hidden
-                          />
-                          {Number(props.rating || 0).toFixed(1)}
-                          <span className="text-white/40">·</span>
-                          {props.reviewsCount} {reviewsCountLabel(props.reviewsCount, lang)}
-                        </>
-                      ) : (
-                        <span>{uk ? 'Поки немає відгуків' : 'Пока нет отзывов'}</span>
-                      )}
+                  <Link
+                    href={withLang('/profile/edit', lang)}
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--tg-border)] text-[var(--tg-ink)] hover:bg-[var(--tg-surface)]"
+                    aria-label={uk ? 'Редагувати профіль' : 'Редактировать профиль'}
+                  >
+                    <Pencil size={18} />
+                  </Link>
+                </div>
+                <div className="mt-3 space-y-1.5">
+                  <div className="flex items-center gap-2 text-sm text-[var(--tg-muted)]">
+                    <Megaphone size={16} className="shrink-0" />
+                    <span>
+                      {personalStats.active} {uk ? 'активних' : 'активных'}
                     </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <Wallet size={14} className="text-[#C8E6A0]" />
-                      €{props.balance.toFixed(2)}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <Eye size={14} className="text-white/50" />
-                      {personalStats.views} {t.views.toLowerCase()}
-                    </span>
-                    <Link
-                      href={withLang('/favorites', lang)}
-                      className="inline-flex items-center gap-1.5 text-white/75 hover:text-white"
-                    >
-                      <Heart size={14} className="text-white/50" />
-                      {props.favoritesCount} {t.favorites.toLowerCase()}
-                    </Link>
                   </div>
-                  {props.onPlatform ? (
-                    <p className="mt-2 text-[13px] text-white/70">{props.onPlatform}</p>
-                  ) : null}
-                  {props.sinceMonth ? (
-                    <p className="mt-0.5 text-[12px] text-white/45">
-                      {props.memberSinceLabel} {props.sinceMonth}
-                    </p>
-                  ) : null}
+                  <div className="flex items-center gap-2 text-sm text-[var(--tg-muted)]">
+                    <Wallet size={16} className="shrink-0" />
+                    <span>
+                      {uk ? 'Баланс' : 'Баланс'}: €{props.balance.toFixed(2)}
+                    </span>
+                  </div>
                 </div>
               </div>
-
-              <div className="flex flex-wrap gap-2">
-                <a href="#wallet" className="tg-btn-lime h-11 px-5 text-[13px]">
-                  <Wallet size={15} className="text-[var(--tg-ink)]" />
-                  <span className="text-[var(--tg-ink)]">
-                    {uk ? 'Поповнити баланс' : 'Пополнить баланс'}
-                  </span>
-                </a>
-                <Link
-                  href={`${withLang('/sell', lang)}?profileType=personal`}
-                  className="inline-flex h-11 items-center gap-1.5 rounded-full border-2 border-white/25 bg-transparent px-4 text-[13px] font-semibold text-white hover:bg-white/10"
-                >
-                  <Plus size={15} />
-                  {t.createListing}
-                </Link>
-                <Link
-                  href={withLang('/profile/edit', lang)}
-                  className="inline-flex h-11 items-center gap-1.5 rounded-full bg-white px-4 text-[13px] font-semibold text-[var(--tg-ink)]"
-                >
-                  <Pencil size={14} className="text-[var(--tg-ink)]" />
-                  <span className="text-[var(--tg-ink)]">
-                    {uk ? 'Редагувати' : 'Редактировать'}
-                  </span>
-                </Link>
-                <Link
-                  href={props.publicSellerHref}
-                  className="inline-flex h-11 items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-4 text-[13px] font-semibold text-white hover:bg-white/10"
-                >
-                  <ExternalLink size={14} />
-                  {uk ? 'Як бачать інші' : 'Как видят другие'}
-                </Link>
-                <form action={props.logoutAction}>
-                  <button
-                    type="submit"
-                    className="inline-flex h-11 items-center gap-1.5 rounded-full border border-white/15 px-4 text-[13px] font-medium text-white/70 hover:text-white"
-                  >
-                    <LogOut size={14} />
-                    {t.logout}
-                  </button>
-                </form>
-              </div>
             </div>
-          </div>
-        </section>
-      ) : null}
 
-      <div className="tg-container mt-5 sm:mt-6">
+            <div className="space-y-3 pb-4">
+              <button
+                type="button"
+                onClick={() => setWalletOpen((v) => !v)}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--tg-lime)] py-3 font-semibold text-[var(--tg-ink)]"
+              >
+                <Wallet size={20} />
+                {uk ? 'Поповнити баланс' : 'Пополнить баланс'}
+              </button>
+              <Link
+                href={`${withLang('/sell', lang)}?profileType=personal`}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-[var(--tg-border)] py-3 font-semibold text-[var(--tg-ink)] hover:bg-[var(--tg-surface)]"
+              >
+                <Plus size={20} />
+                {t.createListing}
+              </Link>
+            </div>
+            <div className="border-t border-[var(--tg-border)] pb-4" />
+          </>
+        ) : null}
+      </div>
+
+      <div className={`mx-auto w-full ${isBusinessView ? 'tg-container' : 'max-w-[560px] px-4'}`}>
         {props.paymentSuccess ? (
           <p className="mb-4 rounded-2xl border border-[#C8E6A0]/35 bg-[#E8F0E0] px-4 py-3 text-[13px] text-[#2D3E28]">
             {uk
@@ -384,62 +336,41 @@ export function ProfileCabinet(props: Props) {
 
         {!isBusinessView ? (
           <>
-            <div id="wallet">
-              <ProfileWallet
-                lang={lang}
-                balance={props.balance}
-                packagesBalance={props.packagesBalance}
-              />
-            </div>
-
-            <ProfileMenu
-              lang={lang}
-              favoritesCount={props.favoritesCount}
-              hasBusiness={Boolean(businessProfile)}
-            />
-
-            <div className="mt-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <h2 className="text-[22px] font-bold tracking-tight text-[var(--tg-ink)] sm:text-[26px]">
-                  {t.myListings}
-                </h2>
-                <p className="mt-1 text-[13px] text-[var(--tg-muted)]">
-                  {uk
-                    ? 'Особисті оголошення (не бізнес)'
-                    : 'Личные объявления (не бизнес)'}
-                </p>
+            {walletOpen ? (
+              <div id="wallet">
+                <ProfileWallet
+                  lang={lang}
+                  balance={props.balance}
+                  packagesBalance={props.packagesBalance}
+                />
               </div>
-              <div className="flex flex-wrap gap-2">
-                {personalFilters.map((item) => (
-                  <Link
-                    key={item.key}
-                    href={`${withLang('/profile', lang)}?status=${item.key}`}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[12px] font-semibold transition-colors ${
-                      props.statusFilter === item.key
-                        ? 'bg-[var(--tg-header)] text-white'
-                        : 'border border-[var(--tg-border)] bg-white text-[var(--tg-muted)] hover:text-[var(--tg-ink)]'
-                    }`}
-                  >
-                    {statusLabel(item.key, lang)}
-                    {item.value != null ? (
-                      <span
-                        className={`rounded-full px-1.5 py-0.5 text-[10px] ${
-                          props.statusFilter === item.key
-                            ? 'bg-white/15'
-                            : 'bg-[var(--tg-surface)]'
-                        }`}
-                      >
-                        {item.value}
-                      </span>
-                    ) : null}
-                  </Link>
-                ))}
-              </div>
+            ) : (
+              <div id="wallet" />
+            )}
+
+            <h2 className="mb-3 text-lg font-semibold text-[var(--tg-ink)]">{t.myListings}</h2>
+            <div className="mb-4 flex flex-wrap gap-2">
+              {personalFilters.map((item) => (
+                <Link
+                  key={item.key}
+                  href={`${withLang('/profile', lang)}?status=${item.key}`}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[13px] font-medium ${
+                    props.statusFilter === item.key
+                      ? 'border-[var(--tg-olive)] bg-[var(--tg-lime)] text-[var(--tg-ink)]'
+                      : 'border-[var(--tg-border)] bg-white text-[var(--tg-muted)]'
+                  }`}
+                >
+                  {statusLabel(item.key, lang)}
+                  {item.value != null ? (
+                    <span className="text-[11px] opacity-70">{item.value}</span>
+                  ) : null}
+                </Link>
+              ))}
             </div>
 
             {personalListings.length === 0 ? (
-              <div className="mt-6 rounded-[24px] border border-dashed border-[var(--tg-border)] bg-[var(--tg-surface)] px-6 py-14 text-center">
-                <p className="text-[16px] font-semibold text-[var(--tg-ink)]">
+              <div className="rounded-2xl border border-dashed border-[var(--tg-border)] bg-[var(--tg-surface)] px-6 py-12 text-center">
+                <p className="text-[15px] font-semibold text-[var(--tg-ink)]">
                   {props.statusFilter === 'all'
                     ? t.noListings
                     : uk
@@ -448,26 +379,43 @@ export function ProfileCabinet(props: Props) {
                 </p>
                 <Link
                   href={`${withLang('/sell', lang)}?profileType=personal`}
-                  className="tg-btn-lime mt-5 inline-flex h-11 px-5 text-[14px]"
+                  className="mt-4 inline-flex items-center gap-2 rounded-2xl bg-[var(--tg-lime)] px-5 py-2.5 text-[14px] font-semibold text-[var(--tg-ink)]"
                 >
-                  <Plus size={16} className="text-[var(--tg-ink)]" />
-                  <span className="text-[var(--tg-ink)]">{t.createListing}</span>
+                  <Plus size={16} />
+                  {t.createListing}
                 </Link>
               </div>
             ) : (
-              <div className="mt-6">
-                <ProfileListingsManager
-                  listings={personalListings}
-                  lang={lang}
-                  editLabel={t.editListing}
-                  highlightPromoId={props.promoListingId}
-                />
-              </div>
+              <ProfileListingsManager
+                listings={personalListings}
+                lang={lang}
+                editLabel={t.editListing}
+                highlightPromoId={props.promoListingId}
+              />
             )}
 
-            <div className="mt-10">
+            <div className="mt-8">
               <BusinessOwnerReviews lang={lang} />
             </div>
+
+            <ProfileMenu
+              lang={lang}
+              favoritesCount={props.favoritesCount}
+              hasBusiness={Boolean(businessProfile)}
+              publicSellerHref={props.publicSellerHref}
+            />
+
+            <form action={props.logoutAction} className="mt-3">
+              <button
+                type="submit"
+                className="flex w-full items-center justify-between rounded-xl border border-[var(--tg-border)] px-4 py-3 text-sm font-medium text-[var(--tg-ink)] hover:bg-[var(--tg-surface)]"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <LogOut size={18} />
+                  {t.logout}
+                </span>
+              </button>
+            </form>
 
             <div id="channel-listings">
               <ProfileChannelListings lang={lang} />

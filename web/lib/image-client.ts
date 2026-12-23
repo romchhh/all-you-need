@@ -91,3 +91,33 @@ export function fileToDataUrl(file: File): Promise<string> {
     reader.readAsDataURL(file);
   });
 }
+
+export function isListingImageFile(file: File): boolean {
+  if (file.type.startsWith('image/')) return true;
+  return /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(file.name || '');
+}
+
+/** Mini App style: compress only large files, keep original if compression fails. */
+export async function prepareListingPhoto(
+  file: File,
+): Promise<{ file: File; preview: string } | null> {
+  if (!isListingImageFile(file)) return null;
+  let out = file;
+  try {
+    if (file.size > 2 * 1024 * 1024) {
+      out = await compressImageOnClient(file, 2);
+    }
+  } catch {
+    out = file;
+  }
+  return { file: out, preview: URL.createObjectURL(out) };
+}
+
+export async function prepareListingPhotos(
+  files: File[],
+  slots: number,
+): Promise<Array<{ file: File; preview: string }>> {
+  const slice = files.slice(0, Math.max(0, slots));
+  const prepared = await Promise.all(slice.map((file) => prepareListingPhoto(file)));
+  return prepared.filter((item): item is { file: File; preview: string } => Boolean(item));
+}

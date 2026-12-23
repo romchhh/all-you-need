@@ -35,7 +35,8 @@ export function MobileBottomNav({
     path.startsWith('/business/edit') ||
     path.startsWith('/business/new') ||
     path.startsWith('/login') ||
-    path.startsWith('/payment');
+    path.startsWith('/payment') ||
+    path.startsWith('/profile/edit');
 
   if (hide) return null;
 

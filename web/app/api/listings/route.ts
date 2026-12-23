@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSessionUserId } from '@/lib/session-user';
 import { countCatalog, createListingForUser, listCatalog, listPublicCardsByIds } from '@/lib/listings';
-import { persistListingImages } from '@/lib/listing-images-server';
+import { persistListingImageParts } from '@/lib/listing-images-server';
+import { parseListingWriteRequest } from '@/lib/listing-form-body';
 import { submitWebListingToModeration } from '@/lib/moderation/submit-to-moderation';
 import { getRequestCity } from '@/lib/request-city';
 import { getRequestLang } from '@/lib/request-lang';
@@ -68,15 +69,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await request.json();
-    const title = String(body.title || '').trim();
-    const description = String(body.description || '').trim();
-    const location = String(body.location || '').trim();
-    const category = String(body.category || '').trim();
-    const isFree = !!body.isFree;
-    const isNegotiable = !!body.isNegotiable;
-    const price = isNegotiable ? 'Договір' : String(body.price || '').trim();
-    const rawImages = Array.isArray(body.images) ? body.images.map(String) : [];
+    const body = await parseListingWriteRequest(request);
+    const title = body.title;
+    const description = body.description;
+    const location = body.location;
+    const category = body.category;
+    const isFree = body.isFree;
+    const isNegotiable = body.isNegotiable;
+    const price = body.price;
 
     if (!title || title.length < 3) {
       return NextResponse.json({ error: 'Назва занадто коротка' }, { status: 400 });
@@ -90,23 +90,26 @@ export async function POST(request: NextRequest) {
     if (!isFree && !isNegotiable && !price) {
       return NextResponse.json({ error: 'Вкажіть ціну' }, { status: 400 });
     }
-    if (rawImages.length === 0 && category !== 'services_work') {
+    if (body.imageParts.length === 0 && category !== 'services_work') {
       return NextResponse.json({ error: 'Додайте хоча б одне фото' }, { status: 400 });
     }
 
-    const images = await persistListingImages(userId, rawImages);
+    const images = await persistListingImageParts(userId, body.imageParts);
+    if (images.length === 0 && category !== 'services_work') {
+      return NextResponse.json({ error: 'Не вдалося зберегти фото' }, { status: 400 });
+    }
 
     const listing = await createListingForUser(userId, {
       title,
       description,
       price,
-      currency: String(body.currency || 'EUR'),
+      currency: body.currency || 'EUR',
       isFree,
       category,
-      subcategory: body.subcategory ? String(body.subcategory) : undefined,
+      subcategory: body.subcategory || undefined,
       location,
-      condition: body.condition ? String(body.condition) : undefined,
-      autoRenew: !!body.autoRenew,
+      condition: body.condition || undefined,
+      autoRenew: body.autoRenew,
       profileType: body.profileType === 'business' ? 'business' : 'personal',
       imagesJson: JSON.stringify(images),
     });

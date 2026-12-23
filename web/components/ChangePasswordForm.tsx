@@ -37,11 +37,11 @@ export function ChangePasswordForm({ lang }: { lang: string }) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="mt-6 rounded-[22px] border border-[var(--tg-border)] bg-white p-5">
-      <h2 className="text-[16px] font-bold text-[var(--tg-ink)]">
+    <form onSubmit={onSubmit} className="rounded-3xl border-2 border-[var(--tg-border)] bg-white p-6">
+      <h2 className="text-lg font-bold text-[var(--tg-ink)]">
         {uk ? 'Змінити пароль' : 'Сменить пароль'}
       </h2>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      <div className="mt-4 grid gap-3">
         <input
           type="password"
           value={currentPassword}
@@ -66,7 +66,7 @@ export function ChangePasswordForm({ lang }: { lang: string }) {
       <button
         type="submit"
         disabled={busy}
-        className="mt-4 rounded-full bg-[var(--tg-header)] px-4 py-2.5 text-[13px] font-semibold text-white disabled:opacity-60"
+        className="mt-4 w-full rounded-xl bg-[var(--tg-lime)] px-4 py-3 text-sm font-medium text-[var(--tg-ink)] disabled:opacity-60"
       >
         {busy ? (uk ? 'Зберігаємо…' : 'Сохраняем…') : uk ? 'Оновити пароль' : 'Обновить пароль'}
       </button>

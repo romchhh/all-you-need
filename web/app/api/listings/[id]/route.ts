@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSessionUserId } from '@/lib/session-user';
 import { updateListingForUser } from '@/lib/listings';
-import { persistListingImages } from '@/lib/listing-images-server';
+import { persistListingImageParts } from '@/lib/listing-images-server';
+import { parseListingWriteRequest } from '@/lib/listing-form-body';
 import { prisma } from '@/lib/prisma';
 import { submitWebListingToModeration } from '@/lib/moderation/submit-to-moderation';
 
@@ -18,29 +19,59 @@ export async function PUT(request: NextRequest, context: Ctx) {
       return NextResponse.json({ error: 'Invalid id' }, { status: 400 });
     }
 
-    const body = await request.json();
+    const contentType = request.headers.get('content-type') || '';
     let imagesJson: string | undefined;
-    if (Array.isArray(body.images)) {
-      const images = await persistListingImages(userId, body.images.map(String));
-      imagesJson = JSON.stringify(images);
+    let update: Parameters<typeof updateListingForUser>[2];
+
+    if (contentType.includes('multipart/form-data')) {
+      const body = await parseListingWriteRequest(request);
+      if (body.hasImageField) {
+        const images = await persistListingImageParts(userId, body.imageParts);
+        imagesJson = JSON.stringify(images);
+      }
+      update = {
+        title: body.title || undefined,
+        description: body.description || undefined,
+        price: body.isNegotiable ? 'Договір' : body.price || undefined,
+        currency: body.currency || undefined,
+        isFree: body.isFree,
+        category: body.category || undefined,
+        subcategory: body.subcategory,
+        location: body.location || undefined,
+        condition: body.condition,
+        autoRenew: body.autoRenew,
+        imagesJson,
+        status: body.status,
+        profileType: body.profileType,
+      };
+    } else {
+      const body = (await request.json()) as Record<string, unknown>;
+      if (Array.isArray(body.images)) {
+        const images = await persistListingImageParts(
+          userId,
+          body.images.map((value) => ({ kind: 'url' as const, value: String(value) })),
+        );
+        imagesJson = JSON.stringify(images);
+      }
+      const isNegotiable = !!body.isNegotiable;
+      update = {
+        title: body.title != null ? String(body.title) : undefined,
+        description: body.description != null ? String(body.description) : undefined,
+        price: isNegotiable ? 'Договір' : body.price != null ? String(body.price) : undefined,
+        currency: body.currency != null ? String(body.currency) : undefined,
+        isFree: body.isFree != null ? !!body.isFree : undefined,
+        category: body.category != null ? String(body.category) : undefined,
+        subcategory: body.subcategory !== undefined ? (body.subcategory ? String(body.subcategory) : null) : undefined,
+        location: body.location != null ? String(body.location) : undefined,
+        condition: body.condition !== undefined ? (body.condition ? String(body.condition) : null) : undefined,
+        autoRenew: body.autoRenew != null ? !!body.autoRenew : undefined,
+        imagesJson,
+        status: body.status != null ? String(body.status) : undefined,
+        profileType: body.profileType != null ? String(body.profileType) : undefined,
+      };
     }
 
-    const isNegotiable = !!body.isNegotiable;
-    const updated = await updateListingForUser(userId, listingId, {
-      title: body.title != null ? String(body.title) : undefined,
-      description: body.description != null ? String(body.description) : undefined,
-      price: isNegotiable ? 'Договір' : body.price != null ? String(body.price) : undefined,
-      currency: body.currency != null ? String(body.currency) : undefined,
-      isFree: body.isFree != null ? !!body.isFree : undefined,
-      category: body.category != null ? String(body.category) : undefined,
-      subcategory: body.subcategory !== undefined ? body.subcategory || null : undefined,
-      location: body.location != null ? String(body.location) : undefined,
-      condition: body.condition !== undefined ? body.condition || null : undefined,
-      autoRenew: body.autoRenew != null ? !!body.autoRenew : undefined,
-      imagesJson,
-      status: body.status != null ? String(body.status) : undefined,
-      profileType: body.profileType != null ? String(body.profileType) : undefined,
-    });
+    const updated = await updateListingForUser(userId, listingId, update);
 
     if (!updated) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 

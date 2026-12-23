@@ -31,21 +31,56 @@ function parseDataUrl(dataUrl: string): { buffer: Buffer; ext: string } | null {
   }
 }
 
-/** Persist data-URL images; keep http(s) and relative paths as-is (no re-copy). */
-export async function persistListingImages(
+const MAX_LISTING_IMAGE_BYTES = 8 * 1024 * 1024;
+
+function extFromMime(mime: string, fallbackName = ''): string {
+  const lower = mime.toLowerCase();
+  if (lower.includes('png')) return 'png';
+  if (lower.includes('webp')) return 'webp';
+  if (lower.includes('gif')) return 'gif';
+  const fromName = fallbackName.toLowerCase().match(/\.(png|webp|gif|jpe?g)$/);
+  if (fromName) return fromName[1] === 'jpeg' ? 'jpg' : fromName[1];
+  return 'jpg';
+}
+
+async function writeListingBuffer(
   userId: number,
-  images: string[],
-): Promise<string[]> {
-  if (!images.length) return [];
+  buffer: Buffer,
+  ext: string,
+): Promise<string | null> {
+  if (!buffer.length || buffer.length > MAX_LISTING_IMAGE_BYTES) return null;
   const { absDir, publicPrefix } = resolveListingsRoot();
   const dir = path.join(/* turbopackIgnore: true */ absDir, String(userId));
   await mkdir(dir, { recursive: true });
+  const filename = `${Date.now()}_${randomBytes(4).toString('hex')}.${ext}`;
+  await writeFile(path.join(/* turbopackIgnore: true */ dir, filename), buffer);
+  return `${publicPrefix}/${userId}/${filename}`;
+}
 
+export type ListingImagePart =
+  | { kind: 'url'; value: string }
+  | { kind: 'file'; file: File };
+
+/** Persist ordered photos (existing URLs, data URLs, or uploaded files). */
+export async function persistListingImageParts(
+  userId: number,
+  parts: ListingImagePart[],
+): Promise<string[]> {
+  if (!parts.length) return [];
   const out: string[] = [];
-  for (const raw of images.slice(0, 10)) {
-    const value = String(raw || '').trim();
+  for (const part of parts.slice(0, 10)) {
+    if (part.kind === 'file') {
+      const mime = part.file.type || 'image/jpeg';
+      if (mime && !mime.startsWith('image/') && !/\.(jpe?g|png|webp|gif|heic|heif)$/i.test(part.file.name)) {
+        continue;
+      }
+      const buffer = Buffer.from(await part.file.arrayBuffer());
+      const stored = await writeListingBuffer(userId, buffer, extFromMime(mime, part.file.name));
+      if (stored) out.push(stored);
+      continue;
+    }
+    const value = String(part.value || '').trim();
     if (!value) continue;
-    // Already stored (shared path, absolute URL, or prior upload) — keep one DB pointer
     if (value.startsWith('http://') || value.startsWith('https://') || value.startsWith('/')) {
       out.push(value);
       continue;
@@ -53,10 +88,19 @@ export async function persistListingImages(
     if (!isDataUrl(value)) continue;
     const parsed = parseDataUrl(value);
     if (!parsed) continue;
-    if (parsed.buffer.length > 6 * 1024 * 1024) continue;
-    const filename = `${Date.now()}_${randomBytes(4).toString('hex')}.${parsed.ext}`;
-    await writeFile(path.join(/* turbopackIgnore: true */ dir, filename), parsed.buffer);
-    out.push(`${publicPrefix}/${userId}/${filename}`);
+    const stored = await writeListingBuffer(userId, parsed.buffer, parsed.ext);
+    if (stored) out.push(stored);
   }
   return out;
+}
+
+/** Persist data-URL images; keep http(s) and relative paths as-is (no re-copy). */
+export async function persistListingImages(
+  userId: number,
+  images: string[],
+): Promise<string[]> {
+  return persistListingImageParts(
+    userId,
+    images.map((value) => ({ kind: 'url' as const, value })),
+  );
 }

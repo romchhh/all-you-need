@@ -3,17 +3,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { Briefcase, Check, ChevronDown, Info, User } from 'lucide-react';
 import { ListingPhotoGrid, type PhotoItem } from '@/components/ListingPhotoGrid';
 import { JOB_SUBCATEGORIES, WEB_CATEGORIES } from '@/lib/categories';
 import { findMenuCategory } from '@/lib/category-menu';
 import { formatSubcategoryLabel } from '@/lib/listing-labels';
 import { CitySearchField } from '@/components/CitySearchField';
 import {
-  compressImageOnClient,
   fileToDataUrl,
   LISTING_DESCRIPTION_MAX,
   LISTING_MAX_PHOTOS,
   LISTING_TITLE_MAX,
+  prepareListingPhotos,
 } from '@/lib/image-client';
 import {
   deleteListingDraft,
@@ -52,6 +53,26 @@ function nextPhotoId(prefix: string) {
   return `${prefix}-${photoId}`;
 }
 
+function navIdFor(category: string, subcategory: string) {
+  if (category === 'services_work' && JOB_SUBCATEGORIES.includes(subcategory as (typeof JOB_SUBCATEGORIES)[number])) {
+    return 'jobs';
+  }
+  if (category === 'services_work') return 'services';
+  return WEB_CATEGORIES.find((c) => c.dbIds.includes(category))?.id || category;
+}
+
+function CheckBox({ on }: { on: boolean }) {
+  return (
+    <div
+      className={`flex h-5 w-5 items-center justify-center rounded border-2 ${
+        on ? 'border-[var(--tg-olive)] bg-[var(--tg-olive)]' : 'border-[var(--tg-border)]'
+      }`}
+    >
+      {on ? <Check size={12} className="text-white" strokeWidth={3} /> : null}
+    </div>
+  );
+}
+
 export function ListingEditor({
   t,
   lang,
@@ -80,15 +101,13 @@ export function ListingEditor({
   const [isNegotiable, setIsNegotiable] = useState(
     /договор|договір|negotiable|по договор/i.test(initial?.price || ''),
   );
-  const [category, setCategory] = useState(initial?.category || 'home');
+  const [category, setCategory] = useState(initial?.category || '');
   const [subcategory, setSubcategory] = useState(initial?.subcategory || '');
-  const [location, setLocation] = useState(initial?.location || defaultCity || 'Berlin');
+  const [location, setLocation] = useState(initial?.location || defaultCity || '');
   const [condition, setCondition] = useState(initial?.condition || 'good');
   const [autoRenew, setAutoRenew] = useState(!!initial?.autoRenew);
   const [profileType, setProfileType] = useState(initial?.profileType || 'personal');
-  const [listingStatus, setListingStatus] = useState(
-    initial?.status || 'pending_moderation',
-  );
+  const [listingStatus, setListingStatus] = useState(initial?.status || 'pending_moderation');
   const [photos, setPhotos] = useState<PhotoItem[]>(() =>
     (initial?.images || []).map((url, i) => ({
       id: nextPhotoId(`ex-${i}`),
@@ -99,15 +118,20 @@ export function ListingEditor({
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(false);
+  const [addingPhotos, setAddingPhotos] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [showPackageModal, setShowPackageModal] = useState(false);
   const [buyingPackage, setBuyingPackage] = useState(false);
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
+  const [conditionOpen, setConditionOpen] = useState(false);
+  const [currencyOpen, setCurrencyOpen] = useState(false);
   const hydratedDraft = useRef(false);
+  const photosRef = useRef(photos);
+  photosRef.current = photos;
 
   const uk = lang === 'uk';
+  const selectedNavId = navIdFor(category, subcategory);
 
-  // Resume draft once
   useEffect(() => {
     if (isEdit || hydratedDraft.current || !ownerKey) return;
     hydratedDraft.current = true;
@@ -122,35 +146,36 @@ export function ListingEditor({
       setCurrency(draft.currency);
       setIsFree(draft.isFree);
       setIsNegotiable(!!draft.isNegotiable);
-      setCategory(draft.category || 'home');
+      setCategory(draft.category || '');
       setSubcategory(draft.subcategory || '');
-      setLocation(draft.location || 'Berlin');
+      setLocation(draft.location || defaultCity || '');
       setCondition(draft.condition || 'good');
       setAutoRenew(draft.autoRenew);
       setProfileType(draft.profileType);
-      const { previews } = filesFromListingDraft(draft);
+      const { previews, files } = filesFromListingDraft(draft);
       setPhotos(
         previews.map((preview, i) => ({
           id: nextPhotoId(`draft-${i}`),
           preview,
-          file: undefined,
+          file: files[i],
         })),
       );
       setInfo(uk ? 'Відновлено чернетку' : 'Черновик восстановлен');
     })();
-  }, [isEdit, ownerKey, initialDraftId, initial?.title, uk]);
+  }, [defaultCity, isEdit, ownerKey, initialDraftId, uk]);
 
   const buildDraftPayload = useCallback(async (): Promise<ListingDraft | null> => {
     if (!draftId || isEdit) return null;
     const images = [];
     for (const photo of photos.slice(0, LISTING_MAX_PHOTOS)) {
-      if (photo.preview.startsWith('data:')) {
-        images.push({
-          name: photo.file?.name || `photo-${images.length + 1}.jpg`,
-          type: 'image/jpeg',
-          dataUrl: photo.preview,
-        });
-      }
+      let dataUrl = photo.preview.startsWith('data:') ? photo.preview : '';
+      if (!dataUrl && photo.file) dataUrl = await fileToDataUrl(photo.file);
+      if (!dataUrl.startsWith('data:')) continue;
+      images.push({
+        name: photo.file?.name || `photo-${images.length + 1}.jpg`,
+        type: 'image/jpeg',
+        dataUrl,
+      });
     }
     return {
       id: draftId,
@@ -187,7 +212,6 @@ export function ListingEditor({
     profileType,
   ]);
 
-  // Autosave draft
   useEffect(() => {
     if (isEdit || !ownerKey || !draftId) return;
     const timer = window.setTimeout(() => {
@@ -202,7 +226,7 @@ export function ListingEditor({
         await saveListingDraft(ownerKey, draft);
         setDraftSavedAt(Date.now());
       })();
-    }, 400);
+    }, 700);
     return () => window.clearTimeout(timer);
   }, [buildDraftPayload, draftId, isEdit, ownerKey]);
 
@@ -222,25 +246,42 @@ export function ListingEditor({
     return () => window.removeEventListener('pagehide', flush);
   }, [buildDraftPayload, draftId, isEdit, ownerKey]);
 
-  async function addPhotos(fileList: FileList | null) {
-    if (!fileList?.length) return;
-    const slots = LISTING_MAX_PHOTOS - photos.length;
-    const files = Array.from(fileList).slice(0, slots);
-    const next: PhotoItem[] = [];
-    for (const file of files) {
-      try {
-        const compressed = await compressImageOnClient(file);
-        const dataUrl = await fileToDataUrl(compressed);
-        next.push({
-          id: nextPhotoId('new'),
-          preview: dataUrl,
-          file: compressed,
-        });
-      } catch {
-        /* skip broken */
-      }
+  async function addPhotos(files: File[]) {
+    if (!files.length) return;
+    const slots = LISTING_MAX_PHOTOS - photosRef.current.length;
+    if (slots <= 0) {
+      setError(uk ? 'Можна додати до 10 фото' : 'Можно добавить до 10 фото');
+      return;
     }
-    if (next.length) setPhotos((prev) => [...prev, ...next].slice(0, LISTING_MAX_PHOTOS));
+    setAddingPhotos(true);
+    setError('');
+    try {
+      const prepared = await prepareListingPhotos(files, slots);
+      if (!prepared.length) {
+        setError(uk ? 'Не вдалося додати ці файли' : 'Не удалось добавить эти файлы');
+        return;
+      }
+      setPhotos((prev) =>
+        [
+          ...prev,
+          ...prepared.map((item) => ({
+            id: nextPhotoId('new'),
+            preview: item.preview,
+            file: item.file,
+          })),
+        ].slice(0, LISTING_MAX_PHOTOS),
+      );
+    } finally {
+      setAddingPhotos(false);
+    }
+  }
+
+  function removePhoto(index: number) {
+    setPhotos((prev) => {
+      const item = prev[index];
+      if (item?.preview.startsWith('blob:')) URL.revokeObjectURL(item.preview);
+      return prev.filter((_, i) => i !== index);
+    });
   }
 
   function movePhoto(from: number, to: number) {
@@ -272,31 +313,42 @@ export function ListingEditor({
     }
     setLoading(true);
     try {
-      const images = photos.map((p) => p.existingUrl || p.preview);
-      const payload = {
-        title: title.trim().slice(0, LISTING_TITLE_MAX),
-        description: description.trim().slice(0, LISTING_DESCRIPTION_MAX),
-        currency,
-        isFree,
-        isNegotiable: !isFree && isNegotiable,
-        price: isNegotiable ? 'Договір' : price,
-        category,
-        subcategory: subcategory || null,
-        location,
-        condition,
-        autoRenew,
-        profileType: canUseBusiness && profileType === 'business' ? 'business' : 'personal',
-        images,
-        ...(isEdit && (listingStatus === 'sold' || listingStatus === 'deactivated')
-          ? { status: listingStatus }
-          : {}),
-      };
+      const form = new FormData();
+      form.append('title', title.trim().slice(0, LISTING_TITLE_MAX));
+      form.append('description', description.trim().slice(0, LISTING_DESCRIPTION_MAX));
+      form.append('currency', currency);
+      form.append('isFree', isFree ? 'true' : 'false');
+      form.append('isNegotiable', !isFree && isNegotiable ? 'true' : 'false');
+      form.append('price', isNegotiable ? 'Договір' : price);
+      form.append('category', category);
+      form.append('subcategory', subcategory || '');
+      form.append('location', location);
+      form.append('condition', condition);
+      form.append('autoRenew', autoRenew ? 'true' : 'false');
+      form.append('profileType', canUseBusiness && profileType === 'business' ? 'business' : 'personal');
+      form.append('imageCount', String(photos.length));
+      if (isEdit && (listingStatus === 'sold' || listingStatus === 'deactivated')) {
+        form.append('status', listingStatus);
+      }
+      for (const photo of photos) {
+        if (photo.file) {
+          form.append('image', photo.file, photo.file.name || 'photo.jpg');
+        } else if (photo.existingUrl) {
+          form.append('image', photo.existingUrl);
+        } else if (photo.preview.startsWith('data:') || photo.preview.startsWith('/')) {
+          form.append('image', photo.preview);
+        }
+      }
+
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 45000);
       const res = await fetch(isEdit ? `/api/listings/${initial!.id}` : '/api/listings', {
         method: isEdit ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: form,
+        signal: controller.signal,
       });
-      const data = await res.json();
+      window.clearTimeout(timer);
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (data.needsPackage) {
           setShowPackageModal(true);
@@ -317,42 +369,52 @@ export function ListingEditor({
         router.push(withLang('/profile', lang));
       }
       router.refresh();
-    } catch {
-      setError(t.authError);
+    } catch (err) {
+      setError(
+        err instanceof DOMException && err.name === 'AbortError'
+          ? uk
+            ? 'Публікація зайняла занадто багато часу. Спробуйте ще раз.'
+            : 'Публикация заняла слишком много времени. Попробуйте ещё раз.'
+          : t.authError,
+      );
     } finally {
       setLoading(false);
     }
   }
 
+  const conditions = [
+    { value: 'new', label: uk ? 'Нове' : 'Новое' },
+    { value: 'like_new', label: uk ? 'Як нове' : 'Как новое' },
+    { value: 'good', label: uk ? 'Добрий стан' : 'Хорошее' },
+    { value: 'fair', label: uk ? 'Задовільний' : 'Удовлетворительное' },
+  ];
+  const selectedCondition = conditions.find((c) => c.value === condition) || conditions[2];
+  const menu = findMenuCategory(selectedNavId);
+  const chipIdle =
+    'border-[var(--tg-border)] bg-white text-[var(--tg-ink)] hover:border-[var(--tg-olive)]/40';
+  const chipOn = 'border-[var(--tg-olive)] bg-[var(--tg-lime)] text-[var(--tg-ink)]';
+
   return (
-    <form onSubmit={onSubmit} className="mx-auto max-w-3xl pb-28">
-      <div className="mb-7 flex flex-wrap items-end justify-between gap-3">
+    <form onSubmit={onSubmit} className="mx-auto max-w-lg pb-36">
+      <div className="mb-4 flex items-start justify-between gap-3">
         <div>
           <Link
             href={withLang('/sell', lang)}
-            className="text-[13px] font-medium text-[var(--tg-muted)] transition-colors hover:text-[var(--tg-ink)]"
+            className="text-[13px] font-medium text-[var(--tg-muted)] hover:text-[var(--tg-ink)]"
           >
-            ← {uk ? 'До розміщення' : 'К размещению'}
+            ← {uk ? 'Назад' : 'Назад'}
           </Link>
-          <h1 className="mt-2 text-[28px] font-bold tracking-tight text-[var(--tg-ink)] text-balance sm:text-[34px]">
+          <h1 className="mt-2 text-lg font-bold leading-tight text-[var(--tg-ink)]">
             {isEdit ? t.editListing : t.createListing}
           </h1>
-          <p className="mt-1.5 max-w-md text-[13px] leading-relaxed text-[var(--tg-muted)]">
-            {t.draftHint}
-          </p>
+          <p className="mt-1 text-[12px] text-[var(--tg-muted)]">{t.draftHint}</p>
         </div>
         {!isEdit ? (
-          <span
-            className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold ${
-              draftSavedAt
-                ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100'
-                : 'bg-[var(--tg-lime-soft)] text-[var(--tg-olive)]'
-            }`}
-          >
+          <span className="rounded-full bg-[var(--tg-lime-soft)] px-3 py-1 text-[11px] font-semibold text-[var(--tg-olive)]">
             {draftSavedAt
               ? uk
-                ? 'Чернетку збережено'
-                : 'Черновик сохранён'
+                ? 'Чернетка'
+                : 'Черновик'
               : uk
                 ? 'Автозбереження'
                 : 'Автосохранение'}
@@ -361,360 +423,408 @@ export function ListingEditor({
       </div>
 
       {error ? (
-        <p className="mb-4 rounded-2xl bg-red-50 px-4 py-3 text-[13px] leading-relaxed text-red-600">
-          {error}
-        </p>
+        <p className="mb-4 rounded-2xl bg-red-50 px-4 py-3 text-[13px] leading-relaxed text-red-600">{error}</p>
       ) : null}
       {info ? (
-        <p className="mb-4 rounded-2xl bg-emerald-50 px-4 py-3 text-[13px] leading-relaxed text-emerald-700">
-          {info}
-        </p>
+        <p className="mb-4 rounded-2xl bg-emerald-50 px-4 py-3 text-[13px] leading-relaxed text-emerald-700">{info}</p>
       ) : null}
 
-      <section className="tg-section-card">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 className="tg-section-title">{uk ? '1. Фото' : '1. Фото'}</h2>
-            <p className="tg-section-subtitle">
+      <div className="space-y-4">
+        {canUseBusiness ? (
+          <div className="rounded-2xl border border-[var(--tg-border)] bg-white p-4">
+            <h3 className="text-sm font-semibold text-[var(--tg-ink)]">
+              {uk ? 'Опублікувати як' : 'Опубликовать как'}
+            </h3>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--tg-muted)]">
               {uk
-                ? 'Перше фото — обкладинка. Перетягніть, щоб змінити порядок.'
-                : 'Первое фото — обложка. Перетащите, чтобы изменить порядок.'}
+                ? 'Особисте оголошення або від бізнес-профілю'
+                : 'Личное объявление или от бизнес-профиля'}
             </p>
+            <div className="mt-3 flex gap-1 rounded-xl bg-[var(--tg-surface)] p-1" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={profileType !== 'business'}
+                className={`flex min-h-[2.75rem] flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold ${
+                  profileType !== 'business'
+                    ? 'bg-[var(--tg-lime)] text-[var(--tg-ink)] shadow-sm'
+                    : 'text-[var(--tg-muted)]'
+                }`}
+                onClick={() => setProfileType('personal')}
+              >
+                <User size={14} />
+                {uk ? 'Особисте' : 'Личное'}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={profileType === 'business'}
+                className={`flex min-h-[2.75rem] flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold ${
+                  profileType === 'business'
+                    ? 'bg-[var(--tg-lime)] text-[var(--tg-ink)] shadow-sm'
+                    : 'text-[var(--tg-muted)]'
+                }`}
+                onClick={() => setProfileType('business')}
+              >
+                <Briefcase size={14} />
+                {uk ? 'Бізнес' : 'Бизнес'}
+              </button>
+            </div>
           </div>
-        </div>
-        <div className="mt-4">
+        ) : null}
+
+        <div>
+          <label className="mb-2 block text-sm font-medium text-[var(--tg-ink)]">
+            {category === 'services_work'
+              ? uk
+                ? 'Фото (необовʼязково)'
+                : 'Фото (необязательно)'
+              : uk
+                ? 'Фото *'
+                : 'Фото *'}
+          </label>
           <ListingPhotoGrid
             items={photos}
             onAdd={addPhotos}
-            onRemove={(index) => setPhotos((prev) => prev.filter((_, i) => i !== index))}
+            onRemove={removePhoto}
             onMove={movePhoto}
+            adding={addingPhotos}
             coverLabel={uk ? 'Обкладинка' : 'Обложка'}
-            addLabel={uk ? 'Додати' : 'Добавить'}
+            addLabel={uk ? 'Додати фото' : 'Добавить фото'}
+            addMoreLabel={uk ? 'Додати ще фото' : 'Добавить ещё фото'}
             emptyHint={
               uk
-                ? 'Перетягніть фото сюди або натисніть «Додати»'
-                : 'Перетащите фото сюда или нажмите «Добавить»'
+                ? 'Можна обрати кілька фото одразу'
+                : 'Можно выбрать несколько фото сразу'
             }
             reorderHint={
               uk
-                ? 'Тримайте й пересувайте, щоб змінити порядок'
-                : 'Удерживайте и перемещайте, чтобы изменить порядок'
+                ? 'Перетягніть, щоб змінити порядок'
+                : 'Перетащите, чтобы изменить порядок'
             }
           />
         </div>
-      </section>
 
-      <section className="tg-section-card mt-4">
-        <h2 className="tg-section-title">{uk ? '2. Основне' : '2. Основное'}</h2>
-        <p className="tg-section-subtitle">
-          {uk ? 'Назва, опис і категорія для каталогу' : 'Название, описание и категория для каталога'}
-        </p>
-        <div className="mt-5 space-y-4">
-          <label className="block">
-            <span className="tg-field-label">{uk ? 'Назва' : 'Название'}</span>
-            <input
-              value={title}
-              onChange={(e) => setTitle(e.target.value.slice(0, LISTING_TITLE_MAX))}
-              placeholder={uk ? 'Наприклад: iPhone 13 128GB' : 'Например: iPhone 13 128GB'}
-              required
-              className="tg-field"
-            />
-            <span className="tg-field-counter">
-              {title.length}/{LISTING_TITLE_MAX}
-            </span>
+        <div>
+          <label className="mb-2 block text-sm font-medium text-[var(--tg-ink)]">
+            {uk ? 'Назва *' : 'Название *'}
           </label>
-
-          <label className="block">
-            <span className="tg-field-label">{t.description}</span>
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value.slice(0, LISTING_DESCRIPTION_MAX))}
-              placeholder={
-                uk
-                  ? 'Стан, комплектація, причина продажу…'
-                  : 'Состояние, комплектация, причина продажи…'
-              }
-              required
-              rows={5}
-              className="tg-field"
-            />
-            <span className="tg-field-counter">
-              {description.length}/{LISTING_DESCRIPTION_MAX}
-            </span>
-          </label>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block">
-              <span className="tg-field-label">{uk ? 'Категорія' : 'Категория'}</span>
-              <select
-                value={
-                  category === 'services_work' &&
-                  JOB_SUBCATEGORIES.includes(subcategory as (typeof JOB_SUBCATEGORIES)[number])
-                    ? 'jobs'
-                    : category === 'services_work'
-                      ? 'services'
-                      : WEB_CATEGORIES.find((c) => c.dbIds.includes(category))?.id || category
-                }
-                onChange={(e) => {
-                  const navId = e.target.value;
-                  const found = WEB_CATEGORIES.find((c) => c.id === navId);
-                  if (!found) return;
-                  setCategory(found.dbIds[0]);
-                  if (navId === 'jobs') {
-                    setSubcategory(subcategory && JOB_SUBCATEGORIES.includes(subcategory as (typeof JOB_SUBCATEGORIES)[number]) ? subcategory : 'vacancies');
-                  } else if (navId === 'services') {
-                    setSubcategory(
-                      subcategory && !JOB_SUBCATEGORIES.includes(subcategory as (typeof JOB_SUBCATEGORIES)[number])
-                        ? subcategory
-                        : '',
-                    );
-                  } else {
-                    setSubcategory('');
-                  }
-                }}
-                className="tg-field"
-              >
-                {WEB_CATEGORIES.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {t.categories[c.localeKey]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <CitySearchField
-              value={location}
-              onChange={setLocation}
-              lang={lang}
-              label={uk ? 'Місто' : 'Город'}
-              required
-            />
-          </div>
-
-          {(() => {
-            const navId =
-              category === 'services_work' &&
-              JOB_SUBCATEGORIES.includes(subcategory as (typeof JOB_SUBCATEGORIES)[number])
-                ? 'jobs'
-                : category === 'services_work'
-                  ? 'services'
-                  : WEB_CATEGORIES.find((c) => c.dbIds.includes(category))?.id || category;
-            const menu = findMenuCategory(navId);
-            if (!menu?.subs?.length) return null;
-            return (
-              <label className="mt-4 block">
-                <span className="tg-field-label">{t.subcategory}</span>
-                <select
-                  value={subcategory}
-                  onChange={(e) => setSubcategory(e.target.value)}
-                  className="tg-field"
-                >
-                  <option value="">{uk ? 'Не вказано' : 'Не указано'}</option>
-                  {menu.subs.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {formatSubcategoryLabel(item.id, lang === 'uk' ? 'uk' : 'ru') || item.id}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            );
-          })()}
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value.slice(0, LISTING_TITLE_MAX))}
+            placeholder={uk ? 'Наприклад: iPhone 13 128GB' : 'Например: iPhone 13 128GB'}
+            className="tg-field"
+            maxLength={LISTING_TITLE_MAX}
+          />
         </div>
-      </section>
 
-      <section className="tg-section-card mt-4">
-        <h2 className="tg-section-title">{uk ? '3. Ціна та деталі' : '3. Цена и детали'}</h2>
-        <p className="tg-section-subtitle">
-          {uk ? 'Ціна, стан і тип продавця' : 'Цена, состояние и тип продавца'}
-        </p>
-        <div className="mt-5 space-y-4">
-          <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-[var(--tg-surface)] px-4 py-3.5">
-            <label className="tg-check-row">
-              <input
-                type="checkbox"
-                checked={isFree}
-                onChange={(e) => {
-                  setIsFree(e.target.checked);
-                  if (e.target.checked) setIsNegotiable(false);
-                }}
-              />
-              {uk ? 'Віддам безкоштовно' : 'Отдам бесплатно'}
-            </label>
-            <label className="tg-check-row">
-              <input
-                type="checkbox"
-                checked={isNegotiable}
-                onChange={(e) => {
-                  setIsNegotiable(e.target.checked);
-                  if (e.target.checked) setIsFree(false);
-                }}
-              />
-              {uk ? 'Договірна ціна' : 'Договорная цена'}
-            </label>
+        <div>
+          <label className="mb-2 block text-sm font-medium text-[var(--tg-ink)]">
+            {t.description}
+          </label>
+          <textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value.slice(0, LISTING_DESCRIPTION_MAX))}
+            placeholder={
+              uk ? 'Стан, комплектація, причина продажу…' : 'Состояние, комплектация, причина продажи…'
+            }
+            rows={4}
+            className="tg-field resize-none"
+            maxLength={LISTING_DESCRIPTION_MAX}
+          />
+        </div>
+
+        <div>
+          <div className="mb-2 flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setIsFree(!isFree);
+                if (!isFree) setIsNegotiable(false);
+              }}
+              className={`flex flex-1 items-center justify-center gap-2 rounded-xl border-2 px-4 py-3 text-sm font-semibold ${
+                isFree ? chipOn : chipIdle
+              }`}
+            >
+              <CheckBox on={isFree} />
+              {uk ? 'Безкоштовно' : 'Бесплатно'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setIsNegotiable(!isNegotiable);
+                if (!isNegotiable) setIsFree(false);
+              }}
+              className={`flex flex-1 items-center justify-center gap-2 rounded-xl border-2 px-4 py-3 text-sm font-semibold ${
+                isNegotiable ? chipOn : chipIdle
+              }`}
+            >
+              <CheckBox on={isNegotiable} />
+              {uk ? 'Договірна' : 'Договорная'}
+            </button>
           </div>
-
           {!isFree && !isNegotiable ? (
-            <div className="grid gap-4 sm:grid-cols-[1fr_128px]">
-              <label className="block">
-                <span className="tg-field-label">{uk ? 'Ціна' : 'Цена'}</span>
-                <input
-                  value={price}
-                  onChange={(e) => setPrice(e.target.value)}
-                  placeholder="0"
-                  inputMode="decimal"
-                  className="tg-field"
-                />
-              </label>
-              <label className="block">
-                <span className="tg-field-label">{uk ? 'Валюта' : 'Валюта'}</span>
-                <select
-                  value={currency}
-                  onChange={(e) => setCurrency(e.target.value)}
-                  className="tg-field"
+            <div className="flex items-center gap-2">
+              <input
+                value={price}
+                onChange={(e) => {
+                  const raw = e.target.value.replace(',', '.');
+                  let numeric = raw.replace(/[^0-9.]/g, '');
+                  const parts = numeric.split('.');
+                  if (parts.length > 2) numeric = `${parts[0]}.${parts.slice(1).join('')}`;
+                  setPrice(numeric);
+                }}
+                placeholder={uk ? 'Ціна' : 'Цена'}
+                inputMode="decimal"
+                className="tg-field flex-1"
+              />
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setCurrencyOpen((v) => !v)}
+                  className="tg-field flex min-w-[80px] items-center gap-0.5"
                 >
-                  <option value="EUR">EUR</option>
-                  <option value="USD">USD</option>
-                  <option value="UAH">UAH</option>
-                </select>
-              </label>
+                  <span className="font-medium">
+                    {currency === 'UAH' ? '₴' : currency === 'EUR' ? '€' : '$'}
+                  </span>
+                  <ChevronDown size={16} className={`text-[var(--tg-muted)] ${currencyOpen ? 'rotate-180' : ''}`} />
+                </button>
+                {currencyOpen ? (
+                  <div className="absolute right-0 z-20 mt-2 w-28 overflow-hidden rounded-xl border border-[var(--tg-border)] bg-white shadow-lg">
+                    {(['EUR', 'USD', 'UAH'] as const).map((code) => (
+                      <button
+                        key={code}
+                        type="button"
+                        className="flex w-full items-center justify-between px-3 py-2 text-sm hover:bg-[var(--tg-surface)]"
+                        onClick={() => {
+                          setCurrency(code);
+                          setCurrencyOpen(false);
+                        }}
+                      >
+                        {code}
+                        {currency === code ? <span>✓</span> : null}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
             </div>
           ) : null}
+        </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block">
-              <span className="tg-field-label">{uk ? 'Стан' : 'Состояние'}</span>
-              <select
-                value={condition}
-                onChange={(e) => setCondition(e.target.value)}
-                className="tg-field"
-              >
-                <option value="new">{uk ? 'Нове' : 'Новое'}</option>
-                <option value="like_new">{uk ? 'Як нове' : 'Как новое'}</option>
-                <option value="good">{uk ? 'Добрий стан' : 'Хорошее'}</option>
-                <option value="fair">{uk ? 'Задовільний' : 'Удовлетворительное'}</option>
-              </select>
-            </label>
-            <label className="block">
-              <span className="tg-field-label">{uk ? 'Тип продавця' : 'Тип продавца'}</span>
-              <select
-                value={canUseBusiness ? profileType : 'personal'}
-                onChange={(e) => setProfileType(e.target.value)}
-                className="tg-field"
-                disabled={!canUseBusiness}
-              >
-                <option value="personal">{uk ? 'Особисте' : 'Личное'}</option>
-                {canUseBusiness ? (
-                  <option value="business">{uk ? 'Бізнес' : 'Бизнес'}</option>
-                ) : null}
-              </select>
-            </label>
+        <div>
+          <label className="mb-3 block text-sm font-medium text-[var(--tg-ink)]">
+            {uk ? 'Розділ *' : 'Раздел *'}
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            {WEB_CATEGORIES.map((cat) => {
+              const active = selectedNavId === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => {
+                    setCategory(cat.dbIds[0]);
+                    if (cat.id === 'jobs') {
+                      setSubcategory(
+                        subcategory && JOB_SUBCATEGORIES.includes(subcategory as (typeof JOB_SUBCATEGORIES)[number])
+                          ? subcategory
+                          : 'vacancies',
+                      );
+                    } else {
+                      setSubcategory('');
+                    }
+                  }}
+                  className={`rounded-xl border-2 px-4 py-3 text-left text-sm font-medium ${
+                    active ? chipOn : chipIdle
+                  }`}
+                >
+                  {t.categories[cat.localeKey]}
+                </button>
+              );
+            })}
           </div>
+        </div>
 
-          <label className="tg-check-row text-[var(--tg-muted)]">
+        {menu?.subs?.length ? (
+          <div>
+            <label className="mb-3 block text-sm font-medium text-[var(--tg-ink)]">
+              {t.subcategory}
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {selectedNavId !== 'jobs' ? (
+                <button
+                  type="button"
+                  onClick={() => setSubcategory('')}
+                  className={`rounded-xl border-2 px-4 py-2 text-sm ${
+                    subcategory === '' ? chipOn : chipIdle
+                  }`}
+                >
+                  {uk ? 'Усі типи' : 'Все типы'}
+                </button>
+              ) : null}
+              {menu.subs.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setSubcategory(item.id)}
+                  className={`rounded-xl border-2 px-4 py-2 text-sm ${
+                    subcategory === item.id ? chipOn : chipIdle
+                  }`}
+                >
+                  {formatSubcategoryLabel(item.id, lang === 'uk' ? 'uk' : 'ru') || item.id}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        <div className="relative">
+          <label className="mb-2 block text-sm font-medium text-[var(--tg-ink)]">
+            {uk ? 'Стан' : 'Состояние'}
+          </label>
+          <button
+            type="button"
+            onClick={() => setConditionOpen((v) => !v)}
+            className="tg-field flex items-center justify-between"
+          >
+            <span className="font-medium">{selectedCondition.label}</span>
+            <ChevronDown size={20} className={`text-[var(--tg-muted)] ${conditionOpen ? 'rotate-180' : ''}`} />
+          </button>
+          {conditionOpen ? (
+            <div className="absolute z-20 mt-2 w-full overflow-hidden rounded-xl border border-[var(--tg-border)] bg-white shadow-lg">
+              {conditions.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => {
+                    setCondition(option.value);
+                    setConditionOpen(false);
+                  }}
+                  className={`flex w-full items-center px-4 py-3 text-sm hover:bg-[var(--tg-surface)] ${
+                    condition === option.value ? 'bg-[var(--tg-lime-soft)] font-semibold' : ''
+                  }`}
+                >
+                  {option.label}
+                  {condition === option.value ? <span className="ml-auto">✓</span> : null}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+
+        <CitySearchField
+          value={location}
+          onChange={setLocation}
+          lang={lang}
+          label={uk ? 'Локація *' : 'Локация *'}
+          required
+        />
+
+        <div className="rounded-2xl border border-[var(--tg-border)] bg-white p-4">
+          <div className="mb-3">
+            <h3 className="text-sm font-semibold text-[var(--tg-ink)]">
+              {uk ? 'Автопродовження' : 'Автопродление'}
+            </h3>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--tg-muted)]">
+              {uk
+                ? 'Оголошення автоматично продовжиться на 30 днів'
+                : 'Объявление автоматически продлится на 30 дней'}
+            </p>
+          </div>
+          <label className="flex min-h-[44px] cursor-pointer items-center gap-3">
             <input
               type="checkbox"
+              className="h-4 w-4 rounded border-[var(--tg-border)] accent-[var(--tg-olive)]"
               checked={autoRenew}
               onChange={(e) => setAutoRenew(e.target.checked)}
             />
-            {uk ? 'Автопродовження (+30 днів)' : 'Автопродление (+30 дней)'}
+            <span className="text-sm font-medium text-[var(--tg-ink)]">
+              {uk ? 'Увімкнути автопродовження' : 'Включить автопродление'}
+            </span>
+            <Info className="ml-auto h-5 w-5 text-[var(--tg-muted)]" />
           </label>
         </div>
-      </section>
 
-      {isEdit ? (
-        <section className="tg-section-card mt-4">
-          <h2 className="tg-section-title">
-            {uk ? '4. Статус оголошення' : '4. Статус объявления'}
-          </h2>
-          <p className="tg-section-subtitle">
-            {uk
-              ? 'Щоб знову опублікувати зняте або продане оголошення, скористайтесь «Відновити» в кабінеті. Зміни в тексті чи фото знову відправлять оголошення на модерацію.'
-              : 'Чтобы снова опубликовать снятое или проданное объявление, используйте «Возобновить» в кабинете. Изменения текста или фото снова отправят объявление на модерацию.'}
-          </p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            {(
-              [
-                { id: 'sold', label: uk ? 'Продано' : 'Продано' },
-                { id: 'deactivated', label: uk ? 'Зняте' : 'Снято' },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setListingStatus(opt.id)}
-                className={`rounded-full px-4 py-2 text-[13px] font-semibold transition-colors ${
-                  listingStatus === opt.id
-                    ? 'bg-[var(--tg-header)] text-white'
-                    : 'border border-[var(--tg-border)] text-[var(--tg-muted)] hover:text-[var(--tg-ink)]'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            disabled={deleting}
-            onClick={async () => {
-              if (!initial?.id) return;
-              const ok = window.confirm(
-                uk ? 'Видалити оголошення назавжди?' : 'Удалить объявление навсегда?',
-              );
-              if (!ok) return;
-              setDeleting(true);
-              setError('');
-              try {
-                const res = await fetch(`/api/listings/${initial.id}`, { method: 'DELETE' });
-                if (!res.ok) {
-                  const data = await res.json().catch(() => ({}));
-                  setError(data.error || t.authError);
-                  return;
+        {isEdit ? (
+          <div className="rounded-2xl border border-[var(--tg-border)] bg-white p-4">
+            <h3 className="text-sm font-semibold text-[var(--tg-ink)]">
+              {uk ? 'Статус оголошення' : 'Статус объявления'}
+            </h3>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {(
+                [
+                  { id: 'sold', label: uk ? 'Продано' : 'Продано' },
+                  { id: 'deactivated', label: uk ? 'Зняте' : 'Снято' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setListingStatus(opt.id)}
+                  className={`rounded-full px-4 py-2 text-[13px] font-semibold ${
+                    listingStatus === opt.id
+                      ? 'bg-[var(--tg-header)] text-white'
+                      : 'border border-[var(--tg-border)] text-[var(--tg-muted)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={async () => {
+                if (!initial?.id) return;
+                const ok = window.confirm(
+                  uk ? 'Видалити оголошення назавжди?' : 'Удалить объявление навсегда?',
+                );
+                if (!ok) return;
+                setDeleting(true);
+                try {
+                  const res = await fetch(`/api/listings/${initial.id}`, { method: 'DELETE' });
+                  if (!res.ok) {
+                    const data = await res.json().catch(() => ({}));
+                    setError(data.error || t.authError);
+                    return;
+                  }
+                  router.push(withLang('/profile', lang));
+                  router.refresh();
+                } catch {
+                  setError(t.authError);
+                } finally {
+                  setDeleting(false);
                 }
-                router.push(withLang('/profile', lang));
-                router.refresh();
-              } catch {
-                setError(t.authError);
-              } finally {
-                setDeleting(false);
-              }
-            }}
-            className="mt-4 inline-flex rounded-full border border-red-200 px-4 py-2 text-[13px] font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
-          >
-            {deleting
-              ? uk
-                ? 'Видаляємо…'
-                : 'Удаляем…'
-              : uk
-                ? 'Видалити оголошення'
-                : 'Удалить объявление'}
-          </button>
-        </section>
-      ) : null}
+              }}
+              className="mt-4 inline-flex rounded-full border border-red-200 px-4 py-2 text-[13px] font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+            >
+              {deleting ? (uk ? 'Видаляємо…' : 'Удаляем…') : uk ? 'Видалити оголошення' : 'Удалить объявление'}
+            </button>
+          </div>
+        ) : null}
+      </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--tg-border)] bg-white/95 px-[var(--tg-gutter)] py-3.5 backdrop-blur-md safe-bottom">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
-          <p className="hidden text-[12px] leading-snug text-[var(--tg-muted)] sm:block">
-            {canSubmit
-              ? uk
-                ? 'Готово до публікації'
-                : 'Готово к публикации'
-              : uk
-                ? 'Заповніть обовʼязкові поля'
-                : 'Заполните обязательные поля'}
-          </p>
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--tg-border)] bg-white/95 px-4 py-3 backdrop-blur-md safe-bottom">
+        <div className="mx-auto flex max-w-lg gap-2">
+          <Link
+            href={withLang(isEdit ? '/profile' : '/sell', lang)}
+            className="flex flex-1 items-center justify-center rounded-xl border border-[var(--tg-border)] py-3 text-sm font-medium text-[var(--tg-ink)]"
+          >
+            {uk ? 'Скасувати' : 'Отмена'}
+          </Link>
           <button
             type="submit"
-            disabled={loading || !canSubmit}
-            className="tg-btn-lime ml-auto h-12 w-full justify-center px-7 text-[14px] disabled:opacity-50 sm:w-auto sm:min-w-[210px]"
+            disabled={loading || addingPhotos}
+            className="flex flex-1 items-center justify-center rounded-xl bg-[var(--tg-lime)] py-3 text-sm font-semibold text-[var(--tg-ink)] disabled:opacity-50"
           >
-            <span className="text-[var(--tg-ink)]">
-              {loading
-                ? uk
-                  ? 'Публікуємо…'
-                  : 'Публикуем…'
-                : isEdit
-                  ? t.save
-                  : t.publish}
-            </span>
+            {loading
+              ? uk
+                ? 'Публікуємо…'
+                : 'Публикуем…'
+              : isEdit
+                ? t.save
+                : t.publish}
           </button>
         </div>
       </div>
@@ -774,7 +884,7 @@ export function ListingEditor({
                         }
                       })();
                     }}
-                    className="flex items-center justify-between rounded-2xl border border-[var(--tg-border)] bg-[var(--tg-surface)]/50 px-4 py-3.5 text-left text-[13px] font-semibold transition-colors hover:border-[var(--tg-olive)]/35 hover:bg-white disabled:opacity-50"
+                    className="flex items-center justify-between rounded-2xl border border-[var(--tg-border)] bg-[var(--tg-surface)]/50 px-4 py-3.5 text-left text-[13px] font-semibold"
                   >
                     <span>
                       {pkg.count} {uk ? 'оголошень' : 'объявлений'}
@@ -786,7 +896,7 @@ export function ListingEditor({
             </div>
             <button
               type="button"
-              className="mt-5 w-full text-center text-[13px] font-medium text-[var(--tg-muted)] transition-colors hover:text-[var(--tg-ink)]"
+              className="mt-5 w-full text-center text-[13px] font-medium text-[var(--tg-muted)]"
               onClick={() => setShowPackageModal(false)}
             >
               {uk ? 'Закрити' : 'Закрыть'}

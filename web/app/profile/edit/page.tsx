@@ -39,7 +39,7 @@ export default async function EditProfilePage({ searchParams }: PageProps) {
   }
 
   return (
-    <div className="tg-container py-6 sm:py-10">
+    <div className="mx-auto w-full max-w-lg px-4 py-6 sm:py-10">
       <EditProfileForm
         lang={lang}
         initial={{
@@ -52,7 +52,7 @@ export default async function EditProfilePage({ searchParams }: PageProps) {
           telegramLinked: Boolean(user.telegramId),
         }}
       />
-      <div className="mx-auto max-w-xl">
+      <div className="mx-auto mt-4 max-w-lg">
         <ChangePasswordForm lang={lang} />
       </div>
     </div>
