@@ -7,6 +7,8 @@ import { submitWebListingToModeration } from '@/lib/moderation/submit-to-moderat
 import { getRequestCity } from '@/lib/request-city';
 import { getRequestLang } from '@/lib/request-lang';
 import { hydrateFavoriteFlags } from '@/lib/hydrate-favorites';
+import { listingContactError, userHasListingContact } from '@/lib/seller-contact';
+import { apiError } from '@/lib/api-errors';
 
 export async function GET(request: NextRequest) {
   try {
@@ -63,11 +65,13 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  let lang = 'uk';
   try {
     const userId = await requireSessionUserId();
     if (userId == null) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+    lang = await getRequestLang();
 
     const body = await parseListingWriteRequest(request);
     const title = body.title;
@@ -79,19 +83,41 @@ export async function POST(request: NextRequest) {
     const price = body.price;
 
     if (!title || title.length < 3) {
-      return NextResponse.json({ error: 'Назва занадто коротка' }, { status: 400 });
+      return NextResponse.json(
+        { error: apiError(lang, 'Назва занадто коротка', 'Название слишком короткое') },
+        { status: 400 },
+      );
     }
     if (!description || description.length < 10) {
-      return NextResponse.json({ error: 'Опис занадто короткий' }, { status: 400 });
+      return NextResponse.json(
+        { error: apiError(lang, 'Опис занадто короткий', 'Описание слишком короткое') },
+        { status: 400 },
+      );
     }
     if (!location || !category) {
-      return NextResponse.json({ error: 'Заповніть обовʼязкові поля' }, { status: 400 });
+      return NextResponse.json(
+        { error: apiError(lang, 'Заповніть обовʼязкові поля', 'Заполните обязательные поля') },
+        { status: 400 },
+      );
     }
     if (!isFree && !isNegotiable && !price) {
-      return NextResponse.json({ error: 'Вкажіть ціну' }, { status: 400 });
+      return NextResponse.json(
+        { error: apiError(lang, 'Вкажіть ціну', 'Укажите цену') },
+        { status: 400 },
+      );
     }
     if (body.imageParts.length === 0 && category !== 'services_work') {
-      return NextResponse.json({ error: 'Додайте хоча б одне фото' }, { status: 400 });
+      return NextResponse.json(
+        { error: apiError(lang, 'Додайте хоча б одне фото', 'Добавьте хотя бы одно фото') },
+        { status: 400 },
+      );
+    }
+    const profileType = body.profileType === 'business' ? 'business' : 'personal';
+    if (!(await userHasListingContact(userId, profileType))) {
+      return NextResponse.json(
+        { error: listingContactError(lang), needsContact: true },
+        { status: 400 },
+      );
     }
 
     const images = await persistListingImageParts(userId, body.imageParts);
@@ -110,7 +136,7 @@ export async function POST(request: NextRequest) {
       location,
       condition: body.condition || undefined,
       autoRenew: body.autoRenew,
-      profileType: body.profileType === 'business' ? 'business' : 'personal',
+      profileType,
       imagesJson: JSON.stringify(images),
     });
 
@@ -124,7 +150,7 @@ export async function POST(request: NextRequest) {
     if (error instanceof Error && error.message === 'NEEDS_PACKAGE') {
       return NextResponse.json(
         {
-          error: 'Немає доступних оголошень. Купіть пакет.',
+          error: apiError(lang, 'Немає доступних оголошень. Купіть пакет.', 'Нет доступных объявлений. Купите пакет.'),
           needsPackage: true,
         },
         { status: 402 },
@@ -132,10 +158,19 @@ export async function POST(request: NextRequest) {
     }
     if (error instanceof Error && error.message === 'BUSINESS_REQUIRED') {
       return NextResponse.json(
-        { error: 'Щоб розмістити від бізнесу, спочатку опублікуйте бізнес-профіль.' },
+        {
+          error: apiError(
+            lang,
+            'Щоб розмістити від бізнесу, спочатку опублікуйте бізнес-профіль.',
+            'Чтобы разместить от бизнеса, сначала опубликуйте бизнес-профиль.',
+          ),
+        },
         { status: 400 },
       );
     }
-    return NextResponse.json({ error: 'Не вдалося створити оголошення' }, { status: 500 });
+    return NextResponse.json(
+      { error: apiError(lang, 'Не вдалося створити оголошення', 'Не удалось создать объявление') },
+      { status: 500 },
+    );
   }
 }

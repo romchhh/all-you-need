@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { Star } from 'lucide-react';
 import { withLang } from '@/lib/locale-path';
 
@@ -13,6 +14,7 @@ export type ReviewItem = {
   authorName: string;
   ownerReply: string | null;
   ownerRepliedAt: string | null;
+  hadTradeGroundContact?: boolean;
 };
 
 function StarsInput({
@@ -66,6 +68,9 @@ export function BusinessReviewsSection({
   replyLabel?: string;
 }) {
   const uk = lang === 'uk';
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const callbackUrl = `${pathname}${searchParams.toString() ? `?${searchParams.toString()}` : ''}`;
   const [reviews, setReviews] = useState(initialReviews);
   const [hasReviewed, setHasReviewed] = useState(viewerHasReviewed);
   const [rating, setRating] = useState(5);
@@ -150,7 +155,7 @@ export function BusinessReviewsSection({
           ) : !isLoggedIn ? (
             <p className="text-[14px] text-[var(--tg-muted)]">
               <Link
-                href={`${withLang('/login', lang)}?callbackUrl=${encodeURIComponent(typeof window === 'undefined' ? '/' : window.location.pathname + window.location.search)}`}
+                href={`${withLang('/login', lang)}?callbackUrl=${encodeURIComponent(callbackUrl)}`}
                 className="font-semibold text-[var(--tg-olive)] underline"
               >
                 {uk ? 'Увійдіть' : 'Войдите'}
@@ -209,6 +214,11 @@ export function BusinessReviewsSection({
                   <Star size={13} className="fill-[var(--tg-star)]" aria-hidden />
                   {r.rating}
                 </span>
+                {r.hadTradeGroundContact ? (
+                  <span className="rounded-full bg-[var(--tg-lime-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--tg-olive)]">
+                    TradeGround
+                  </span>
+                ) : null}
               </div>
               {r.comment ? (
                 <p className="mt-1.5 text-[14px] leading-relaxed text-[var(--tg-ink)]">

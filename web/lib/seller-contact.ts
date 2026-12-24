@@ -1,5 +1,6 @@
 import { absoluteUrl } from '@/lib/seo';
 import { listingHref } from '@/lib/urls';
+import { prisma } from '@/lib/prisma';
 
 export function buildSellerContactMessage(opts: {
   listingId: number;
@@ -37,4 +38,42 @@ export function telegramContactHref(opts: {
     return `https://t.me/${handle}?text=${encodeURIComponent(text)}`;
   }
   return `https://t.me/${handle}`;
+}
+
+export async function userHasListingContact(
+  userId: number,
+  profileType: 'personal' | 'business' = 'personal',
+): Promise<boolean> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      phone: true,
+      username: true,
+      businessProfile: { select: { phone: true, telegram: true } },
+    },
+  });
+  if (!user) return false;
+  if (profileType === 'business') {
+    const bizPhone = (user.businessProfile?.phone || '').trim();
+    const bizTg = (user.businessProfile?.telegram || '').trim();
+    if (bizPhone || bizTg) return true;
+  }
+  return Boolean((user.phone || '').trim() || (user.username || '').trim());
+}
+
+export async function listingContactFlags(userId: number): Promise<{
+  personal: boolean;
+  business: boolean;
+}> {
+  const [personal, business] = await Promise.all([
+    userHasListingContact(userId, 'personal'),
+    userHasListingContact(userId, 'business'),
+  ]);
+  return { personal, business };
+}
+
+export function listingContactError(lang: string): string {
+  return lang === 'ru'
+    ? 'Добавьте телефон или Telegram в профиле, чтобы покупатели могли с вами связаться.'
+    : 'Додайте телефон або Telegram у профілі, щоб покупці могли з вами звʼязатися.';
 }

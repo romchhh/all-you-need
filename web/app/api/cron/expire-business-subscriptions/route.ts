@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { downgradeWebProToFreeBusiness } from '@/lib/payments/downgradeBusiness';
+import { notifyWebUser } from '@/lib/web-notifications';
 
 /**
  * Downgrade expired Business Pro → free Business.
@@ -8,10 +9,16 @@ import { downgradeWebProToFreeBusiness } from '@/lib/payments/downgradeBusiness'
  */
 async function handleExpire(request: NextRequest) {
   try {
-    const authHeader = request.headers.get('authorization');
-    const cronSecret = process.env.CRON_SECRET || 'your-secret-key';
-    if (authHeader !== `Bearer ${cronSecret}`) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const secret = process.env.CRON_SECRET;
+    if (!secret) {
+      if (process.env.NODE_ENV === 'production') {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      }
+    } else {
+      const authHeader = request.headers.get('authorization') || request.headers.get('x-cron-secret');
+      if (authHeader !== `Bearer ${secret}` && authHeader !== secret) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      }
     }
 
     const now = new Date();
@@ -22,11 +29,20 @@ async function handleExpire(request: NextRequest) {
         subscriptionEndsAt: { lt: now },
       },
       take: 200,
-      select: { id: true, userId: true, subscriptionEndsAt: true },
+      select: { id: true, userId: true, subscriptionEndsAt: true, businessName: true },
     });
 
     for (const row of due) {
       await downgradeWebProToFreeBusiness(row.userId, row.id, row.subscriptionEndsAt);
+      void notifyWebUser({
+        userId: row.userId,
+        type: 'business_pro_expired',
+        titleUk: 'Business Pro закінчився',
+        titleRu: 'Business Pro закончился',
+        bodyUk: `Тариф Pro для «${row.businessName}» завершився. Профіль лишається на безкоштовному Business.`,
+        bodyRu: `Тариф Pro для «${row.businessName}» закончился. Профиль остаётся на бесплатном Business.`,
+        href: '/profile',
+      }).catch(() => undefined);
     }
 
     return NextResponse.json({ success: true, expired: due.length });

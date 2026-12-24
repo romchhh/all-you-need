@@ -3,6 +3,8 @@ import { requireSessionUserId } from '@/lib/session-user';
 import { prisma } from '@/lib/prisma';
 import { deductListingPackageForUser, refundListingPackageSlot } from '@/lib/listings';
 import { submitWebListingToModeration } from '@/lib/moderation/submit-to-moderation';
+import { listingContactError, userHasListingContact } from '@/lib/seller-contact';
+import { getRequestLang } from '@/lib/request-lang';
 
 const REACTIVATABLE = new Set(['deactivated', 'sold', 'expired', 'rejected']);
 
@@ -23,10 +25,14 @@ export async function POST(
 
     const listing = await prisma.listing.findFirst({
       where: { id: listingId, userId },
-      select: { id: true, status: true },
+      select: { id: true, status: true, profileType: true },
     });
     if (!listing) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
+    const lang = await getRequestLang();
+    if (!(await userHasListingContact(userId, listing.profileType === 'business' ? 'business' : 'personal'))) {
+      return NextResponse.json({ error: listingContactError(lang), needsContact: true }, { status: 400 });
     }
     if (!REACTIVATABLE.has(listing.status)) {
       return NextResponse.json(

@@ -9,6 +9,7 @@ import type { WebListingCard } from '@/lib/home';
 import { isPriceChangeFresh } from '@/lib/price-change';
 import { rankSimilarListings } from '@/lib/similar-listings-rank';
 import { listingCityWhere, publicListingWhere } from '@/lib/catalog-filters';
+import { isBusinessProfilePubliclyVisible } from '@/lib/business-visibility';
 import { catalogPromoRank } from '@/lib/listing-status';
 import {
   expandCyrillicSearchForms,
@@ -92,7 +93,24 @@ const listingCardSelect = {
   promotionEnds: true,
   autoRenew: true,
   expiresAt: true,
+  rejectionReason: true,
+  user: {
+    select: {
+      businessProfile: {
+        select: { isPublished: true, subscriptionStatus: true },
+      },
+    },
+  },
 } as const;
+
+export function effectiveListingProfileType(
+  profileType: string | null | undefined,
+  businessProfile: { isPublished: boolean; subscriptionStatus: string | null } | null | undefined,
+): 'personal' | 'business' {
+  return profileType === 'business' && isBusinessProfilePubliclyVisible(businessProfile)
+    ? 'business'
+    : 'personal';
+}
 
 /**
  * Public business storefront (Mini App parity):
@@ -172,6 +190,10 @@ function mapCard(
     promotionEnds?: Date | null;
     autoRenew?: boolean | null;
     expiresAt?: Date | null;
+    rejectionReason?: string | null;
+    user?: {
+      businessProfile: { isPublished: boolean; subscriptionStatus: string | null } | null;
+    } | null;
   },
   lang: Lang,
 ): WebListingCard {
@@ -190,11 +212,12 @@ function mapCard(
     category: row.category ?? null,
     subcategory: row.subcategory ?? null,
     description: row.description ? stripListingSearchMeta(row.description) : null,
-    profileType: row.profileType === 'business' ? 'business' : 'personal',
+    profileType: effectiveListingProfileType(row.profileType, row.user?.businessProfile),
     promotionType: row.promotionType ?? null,
     promotionEnds: row.promotionEnds ? new Date(row.promotionEnds).toISOString() : null,
     autoRenew: !!row.autoRenew,
     expiresAt: row.expiresAt ? new Date(row.expiresAt).toISOString() : null,
+    rejectionReason: row.rejectionReason ?? null,
   };
 }
 
@@ -233,7 +256,7 @@ function buildCatalogAnd(opts: CatalogQuery): Record<string, unknown>[] {
     if (opts.profileType === 'business') {
       and.push({ profileType: 'business' });
     } else if (opts.profileType === 'personal') {
-      and.push({ OR: [{ profileType: 'personal' }, { profileType: null }] });
+      and.push({ profileType: { not: 'business' } });
     }
   } else {
     and.push(publicListingWhere(opts.city));
@@ -441,7 +464,7 @@ export async function getUserListingStats(
       return {
         userId,
         AND: [
-          { OR: [{ profileType: 'personal' }, { profileType: null }] },
+          { profileType: { not: 'business' } },
           extra,
         ],
       };
@@ -598,8 +621,7 @@ export async function getListingDetail(id: number, lang: Lang): Promise<ListingD
     const user = row.user;
     const personalName = sellerName(user);
     const biz = user.businessProfile;
-    const bizVisible =
-      !!biz && (biz.isPublished || biz.subscriptionStatus === 'active');
+    const bizVisible = isBusinessProfilePubliclyVisible(biz);
     const useBusiness = row.profileType === 'business' && bizVisible;
 
     let seller: ListingSeller;
@@ -709,6 +731,7 @@ export async function listSimilarForListing(
   lang: Lang,
   limit = 12,
   _city?: string | null,
+  offset = 0,
 ): Promise<WebListingCard[]> {
   try {
     const rows = await prisma.listing.findMany({
@@ -725,7 +748,7 @@ export async function listSimilarForListing(
         ],
       },
       orderBy: [{ views: 'desc' }, { id: 'desc' }],
-      take: 80,
+      take: 120,
       select: {
         id: true,
         title: true,
@@ -740,6 +763,14 @@ export async function listSimilarForListing(
         optimizedImages: true,
         publishedAt: true,
         createdAt: true,
+        profileType: true,
+        user: {
+          select: {
+            businessProfile: {
+              select: { isPublished: true, subscriptionStatus: true },
+            },
+          },
+        },
       },
     });
 
@@ -754,13 +785,14 @@ export async function listSimilarForListing(
         isFree: listing.isFree,
       },
       rows,
-      limit,
+      Math.max(limit + offset, limit),
     );
 
     const byId = new Map(rows.map((r) => [r.id, r]));
     return ranked
       .map((c) => byId.get(c.id))
       .filter((r): r is NonNullable<typeof r> => !!r)
+      .slice(offset, offset + limit)
       .map((r) => mapCard(r, lang));
   } catch (error) {
     console.error('[listSimilarForListing]', error);
@@ -773,6 +805,8 @@ export async function listSellerOtherListings(
   excludeId: number,
   lang: Lang,
   limit = 12,
+  sellerKind: 'business' | 'user' = 'user',
+  offset = 0,
 ): Promise<WebListingCard[]> {
   try {
     const rows = await prisma.listing.findMany({
@@ -780,10 +814,15 @@ export async function listSellerOtherListings(
         AND: [publicListingWhere(), { userId, id: { not: excludeId } }],
       },
       orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
-      take: limit,
+      take: Math.max((limit + offset) * 3, 24),
       select: listingCardSelect,
     });
-    return rows.map((row) => mapCard(row, lang));
+    return rows
+      .map((row) => mapCard(row, lang))
+      .filter((card) =>
+        sellerKind === 'business' ? card.profileType === 'business' : card.profileType !== 'business',
+      )
+      .slice(offset, offset + limit);
   } catch (error) {
     console.error('[listSellerOtherListings]', error);
     return [];
@@ -844,7 +883,8 @@ export async function userHasPublishedBusiness(userId: number): Promise<boolean>
     where: { userId },
     select: { isPublished: true, subscriptionStatus: true },
   });
-  return !!biz && (biz.isPublished || biz.subscriptionStatus === 'active');
+  if (!biz || biz.subscriptionStatus === 'draft') return false;
+  return biz.isPublished || biz.subscriptionStatus === 'active' || biz.subscriptionStatus === 'expired';
 }
 
 export async function createListingForUser(

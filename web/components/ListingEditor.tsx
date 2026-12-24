@@ -81,6 +81,8 @@ export function ListingEditor({
   draftId: initialDraftId,
   canUseBusiness = false,
   defaultCity,
+  hasPersonalContact = true,
+  hasBusinessContact = true,
 }: {
   t: WebLocale;
   lang: string;
@@ -89,6 +91,8 @@ export function ListingEditor({
   draftId?: string;
   canUseBusiness?: boolean;
   defaultCity?: string;
+  hasPersonalContact?: boolean;
+  hasBusinessContact?: boolean;
 }) {
   const router = useRouter();
   const isEdit = !!initial?.id;
@@ -395,7 +399,7 @@ export function ListingEditor({
   const chipOn = 'border-[var(--tg-olive)] bg-[var(--tg-lime)] text-[var(--tg-ink)]';
 
   return (
-    <form onSubmit={onSubmit} className="mx-auto max-w-lg pb-36">
+    <form onSubmit={onSubmit} className="mx-auto max-w-lg pb-36 lg:max-w-5xl">
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
           <Link
@@ -422,6 +426,16 @@ export function ListingEditor({
         ) : null}
       </div>
 
+      {!(profileType === 'business' && canUseBusiness ? hasBusinessContact : hasPersonalContact) ? (
+        <p className="mb-4 rounded-2xl border border-[var(--tg-olive)]/20 bg-[var(--tg-lime-soft)] px-4 py-3 text-[13px] leading-relaxed text-[var(--tg-ink)]">
+          {uk
+            ? 'Щоб опублікувати оголошення, додайте телефон або Telegram у профілі.'
+            : 'Чтобы опубликовать объявление, добавьте телефон или Telegram в профиле.'}{' '}
+          <Link href={withLang('/profile/edit', lang)} className="font-semibold text-[var(--tg-olive)] underline">
+            {uk ? 'Редагувати профіль' : 'Редактировать профиль'}
+          </Link>
+        </p>
+      ) : null}
       {error ? (
         <p className="mb-4 rounded-2xl bg-red-50 px-4 py-3 text-[13px] leading-relaxed text-red-600">{error}</p>
       ) : null}
@@ -429,9 +443,9 @@ export function ListingEditor({
         <p className="mb-4 rounded-2xl bg-emerald-50 px-4 py-3 text-[13px] leading-relaxed text-emerald-700">{info}</p>
       ) : null}
 
-      <div className="space-y-4">
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8 lg:gap-y-4">
         {canUseBusiness ? (
-          <div className="rounded-2xl border border-[var(--tg-border)] bg-white p-4">
+          <div className="order-1 rounded-2xl border border-[var(--tg-border)] bg-white p-4 lg:col-span-2 lg:order-none">
             <h3 className="text-sm font-semibold text-[var(--tg-ink)]">
               {uk ? 'Опублікувати як' : 'Опубликовать как'}
             </h3>
@@ -473,7 +487,7 @@ export function ListingEditor({
           </div>
         ) : null}
 
-        <div>
+        <div className="order-2 lg:order-none lg:col-start-1">
           <label className="mb-2 block text-sm font-medium text-[var(--tg-ink)]">
             {category === 'services_work'
               ? uk
@@ -505,7 +519,7 @@ export function ListingEditor({
           />
         </div>
 
-        <div>
+        <div className="order-3 lg:order-none lg:col-start-2">
           <label className="mb-2 block text-sm font-medium text-[var(--tg-ink)]">
             {uk ? 'Назва *' : 'Название *'}
           </label>
@@ -518,7 +532,7 @@ export function ListingEditor({
           />
         </div>
 
-        <div>
+        <div className="order-4 lg:order-none lg:col-start-2">
           <label className="mb-2 block text-sm font-medium text-[var(--tg-ink)]">
             {t.description}
           </label>
@@ -534,7 +548,7 @@ export function ListingEditor({
           />
         </div>
 
-        <div>
+        <div className="order-5 lg:order-none lg:col-start-2">
           <div className="mb-2 flex items-center gap-3">
             <button
               type="button"
@@ -612,7 +626,7 @@ export function ListingEditor({
           ) : null}
         </div>
 
-        <div>
+        <div className="order-6 lg:order-none lg:col-start-1">
           <label className="mb-3 block text-sm font-medium text-[var(--tg-ink)]">
             {uk ? 'Розділ *' : 'Раздел *'}
           </label>
@@ -647,7 +661,7 @@ export function ListingEditor({
         </div>
 
         {menu?.subs?.length ? (
-          <div>
+          <div className="order-7 lg:order-none lg:col-start-1">
             <label className="mb-3 block text-sm font-medium text-[var(--tg-ink)]">
               {t.subcategory}
             </label>
@@ -679,7 +693,7 @@ export function ListingEditor({
           </div>
         ) : null}
 
-        <div className="relative">
+        <div className="relative order-8 lg:order-none lg:col-start-1">
           <label className="mb-2 block text-sm font-medium text-[var(--tg-ink)]">
             {uk ? 'Стан' : 'Состояние'}
           </label>
@@ -713,15 +727,17 @@ export function ListingEditor({
           ) : null}
         </div>
 
-        <CitySearchField
-          value={location}
-          onChange={setLocation}
-          lang={lang}
-          label={uk ? 'Локація *' : 'Локация *'}
-          required
-        />
+        <div className="order-9 lg:order-none lg:col-start-1">
+          <CitySearchField
+            value={location}
+            onChange={setLocation}
+            lang={lang}
+            label={uk ? 'Локація *' : 'Локация *'}
+            required
+          />
+        </div>
 
-        <div className="rounded-2xl border border-[var(--tg-border)] bg-white p-4">
+        <div className="order-10 rounded-2xl border border-[var(--tg-border)] bg-white p-4 lg:order-none lg:col-start-2">
           <div className="mb-3">
             <h3 className="text-sm font-semibold text-[var(--tg-ink)]">
               {uk ? 'Автопродовження' : 'Автопродление'}
@@ -747,7 +763,7 @@ export function ListingEditor({
         </div>
 
         {isEdit ? (
-          <div className="rounded-2xl border border-[var(--tg-border)] bg-white p-4">
+          <div className="order-11 rounded-2xl border border-[var(--tg-border)] bg-white p-4 lg:order-none lg:col-start-2">
             <h3 className="text-sm font-semibold text-[var(--tg-ink)]">
               {uk ? 'Статус оголошення' : 'Статус объявления'}
             </h3>
@@ -806,7 +822,7 @@ export function ListingEditor({
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--tg-border)] bg-white/95 px-4 py-3 backdrop-blur-md safe-bottom">
-        <div className="mx-auto flex max-w-lg gap-2">
+        <div className="mx-auto flex max-w-lg gap-2 lg:max-w-5xl">
           <Link
             href={withLang(isEdit ? '/profile' : '/sell', lang)}
             className="flex flex-1 items-center justify-center rounded-xl border border-[var(--tg-border)] py-3 text-sm font-medium text-[var(--tg-ink)]"

@@ -33,7 +33,10 @@ function toNum(v: unknown): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-export async function getWebBusinessStats(userId: number): Promise<BusinessProfileStatsPayload> {
+export async function getWebBusinessStats(
+  userId: number,
+  periodDays: 7 | 30 | 90 = 30,
+): Promise<BusinessProfileStatsPayload> {
   const profile = await prisma.businessProfile.findUnique({ where: { userId } });
   if (!profile) return EMPTY_BUSINESS_STATS;
 
@@ -99,8 +102,9 @@ export async function getWebBusinessStats(userId: number): Promise<BusinessProfi
        WHERE "eventName" = 'profile_view'
          AND "entityType" = 'business_profile'
          AND "entityId" = ?
-         AND "createdAt" >= NOW() - INTERVAL '30 days'`,
+         AND "createdAt" >= NOW() - (? || ' days')::interval`,
       profileEntityId,
+      String(periodDays),
     )) as Array<{ cnt: unknown }>;
     profileViews = toNum(pv[0]?.cnt);
 
@@ -112,8 +116,9 @@ export async function getWebBusinessStats(userId: number): Promise<BusinessProfi
          AND ae."entityType" = 'listing'
          AND l."userId" = ?
          AND COALESCE(l."profileType", 'personal') = 'business'
-         AND ae."createdAt" >= NOW() - INTERVAL '30 days'`,
+         AND ae."createdAt" >= NOW() - (? || ' days')::interval`,
       userId,
+      String(periodDays),
     )) as Array<{ cnt: unknown }>;
     listingViews = toNum(lv[0]?.cnt);
 
@@ -130,9 +135,10 @@ export async function getWebBusinessStats(userId: number): Promise<BusinessProfi
              )
            )
          )
-         AND "createdAt" >= NOW() - INTERVAL '30 days'`,
+         AND "createdAt" >= NOW() - (? || ' days')::interval`,
       profileEntityId,
       userId,
+      String(periodDays),
     )) as Array<{ cnt: unknown }>;
     contactClicks = toNum(cc[0]?.cnt);
   } catch {
@@ -151,6 +157,92 @@ export async function getWebBusinessStats(userId: number): Promise<BusinessProfi
     favoritesTotal: listingStats.favoritesTotal,
     reviewsCount: user?.reviewsCount ?? 0,
     rating: Number(user?.rating ?? 0),
+  };
+}
+
+export type BusinessProListingRow = {
+  id: number;
+  title: string;
+  views: number;
+  favoritesCount: number;
+  promotionType: string | null;
+};
+
+export type BusinessProPromotionRow = {
+  id: number;
+  promotionType: string;
+  listingTitle: string;
+  startsAt: string | null;
+  endsAt: string | null;
+};
+
+export async function getWebBusinessProAnalytics(userId: number): Promise<{
+  listings: BusinessProListingRow[];
+  promotions: BusinessProPromotionRow[];
+}> {
+  const listings = await prisma.listing.findMany({
+    where: {
+      userId,
+      profileType: 'business',
+      status: { in: ['active', 'approved'] },
+    },
+    orderBy: [{ views: 'desc' }, { id: 'desc' }],
+    take: 20,
+    select: {
+      id: true,
+      title: true,
+      views: true,
+      promotionType: true,
+      promotionEnds: true,
+      _count: { select: { favorites: true } },
+    },
+  });
+
+  const promotions = await prisma.promotionPurchase.findMany({
+    where: {
+      userId,
+      status: { in: ['paid', 'active', 'completed'] },
+    },
+    orderBy: { createdAt: 'desc' },
+    take: 12,
+    select: {
+      id: true,
+      promotionType: true,
+      startsAt: true,
+      endsAt: true,
+      listingId: true,
+    },
+  });
+
+  const listingIds = promotions
+    .map((row) => row.listingId)
+    .filter((id): id is number => typeof id === 'number');
+  const titles = listingIds.length
+    ? await prisma.listing.findMany({
+        where: { id: { in: listingIds } },
+        select: { id: true, title: true },
+      })
+    : [];
+  const titleById = new Map(titles.map((row) => [row.id, row.title]));
+
+  return {
+    listings: listings.map((row) => ({
+      id: row.id,
+      title: row.title,
+      views: row.views || 0,
+      favoritesCount: row._count.favorites,
+      promotionType:
+        row.promotionType && row.promotionEnds && row.promotionEnds > new Date()
+          ? row.promotionType
+          : null,
+    })),
+    promotions: promotions.map((row) => ({
+      id: row.id,
+      promotionType: row.promotionType,
+      listingTitle: (row.listingId && titleById.get(row.listingId)) || '—',
+      startsAt: row.startsAt ? row.startsAt.toISOString() : null,
+      endsAt: row.endsAt ? row.endsAt.toISOString() : null,
+    })),
   };
 }
 

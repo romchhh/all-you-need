@@ -34,6 +34,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           throw new Error('EMAIL_NOT_VERIFIED');
         }
 
+        if (!user.isActive) {
+          throw new Error('ACCOUNT_DISABLED');
+        }
+
         return {
           id: String(user.id),
           email: user.email,
@@ -70,8 +74,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (existingIdentity) {
         const existingUser = await prisma.user.findUnique({
           where: { id: existingIdentity.userId },
-          select: { avatar: true },
+          select: { avatar: true, isActive: true },
         });
+        if (!existingUser?.isActive) return false;
         // Don't clobber a custom /avatars upload with Google picture on every login
         const keepCustomAvatar =
           !!existingUser?.avatar &&
@@ -90,6 +95,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       }
 
       let dbUser = email != null ? await prisma.user.findUnique({ where: { email } }) : null;
+      if (dbUser && !dbUser.isActive) return false;
 
       if (!dbUser) {
         const firstName = name?.split(/\s+/)[0] || null;
@@ -103,7 +109,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             firstName,
             lastName,
             avatar,
-            agreementAccepted: false,
+            agreementAccepted: true,
           },
         });
       } else if (!dbUser.emailVerifiedAt) {

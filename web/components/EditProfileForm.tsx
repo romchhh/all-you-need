@@ -116,7 +116,7 @@ export function EditProfileForm({
   return (
     <form
       onSubmit={onSubmit}
-      className="mx-auto flex w-full max-w-lg flex-col overflow-hidden rounded-3xl border-2 border-[var(--tg-border)] bg-white shadow-xl"
+      className="mx-auto flex w-full max-w-lg flex-col overflow-hidden rounded-3xl border-2 border-[var(--tg-border)] bg-white shadow-xl lg:max-w-3xl"
     >
       <div className="flex items-center justify-between border-b border-[var(--tg-border)] px-6 py-4">
         <h1 className="text-xl font-bold text-[var(--tg-ink)]">
@@ -131,8 +131,8 @@ export function EditProfileForm({
         </Link>
       </div>
 
-      <div className="px-6 py-4">
-        <div className="mb-6 flex flex-col items-center">
+      <div className="px-6 py-4 lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start lg:gap-8">
+        <div className="mb-6 flex flex-col items-center lg:mb-0 lg:rounded-2xl lg:bg-[var(--tg-surface)] lg:px-4 lg:py-6">
           <label className="mb-2 block text-sm font-medium text-[var(--tg-ink)]">
             {uk ? 'Фото' : 'Фото'}
           </label>
@@ -165,6 +165,7 @@ export function EditProfileForm({
           </label>
         </div>
 
+        <div>
         <div className="mb-4">
           <label className="mb-2 block text-sm font-medium text-[var(--tg-ink)]">
             {uk ? 'Імʼя' : 'Имя'}
@@ -278,6 +279,7 @@ export function EditProfileForm({
         )}
 
         {error ? <p className="mb-2 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600">{error}</p> : null}
+        </div>
       </div>
 
       <div className="flex gap-3 border-t border-[var(--tg-border)] px-6 py-4">

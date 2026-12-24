@@ -7,6 +7,7 @@ import { withLang } from '@/lib/locale-path';
 import { pageMetadata } from '@/lib/seo';
 import type { Lang } from '@/lib/i18n';
 import { getRequestCity } from '@/lib/request-city';
+import { userHasListingContact } from '@/lib/seller-contact';
 
 type PageProps = {
   searchParams?: Promise<{ lang?: string }> | { lang?: string };
@@ -34,9 +35,10 @@ export default async function SellChannelPage({ searchParams }: PageProps) {
     );
   }
   const defaultCity = (await getRequestCity()) || 'Berlin';
+  const hasContact = await userHasListingContact(user.id, 'personal');
   return (
     <div className="tg-container py-6 sm:py-10">
-      <ChannelListingEditor lang={lang} defaultCity={defaultCity} />
+      <ChannelListingEditor lang={lang} defaultCity={defaultCity} hasContact={hasContact} />
     </div>
   );
 }

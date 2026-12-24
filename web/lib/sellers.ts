@@ -3,6 +3,7 @@ import { cityLabel } from '@/lib/cities';
 import type { Lang } from '@/lib/i18n';
 import { listCatalog } from '@/lib/listings';
 import { publicListingWhere } from '@/lib/catalog-filters';
+import { isBusinessProfilePubliclyVisible } from '@/lib/business-visibility';
 import { toPublicUrl } from '@/lib/media';
 import { businessHref, sellerHref } from '@/lib/urls';
 import type { WebListingCard } from '@/lib/home';
@@ -74,11 +75,13 @@ export async function getSellerPublicProfile(
     if (!user) return null;
 
     const name = displayName(user);
+    const biz = user.businessProfile;
+    const bizVisible = isBusinessProfilePubliclyVisible(biz);
     const publicWhere = {
       AND: [
         publicListingWhere(),
         { userId: user.id },
-        { OR: [{ profileType: 'personal' }, { profileType: null }] },
+        ...(bizVisible ? [{ profileType: { not: 'business' } }] : []),
       ],
     };
     const [listings, activeCount, sample] = await Promise.all([
@@ -86,7 +89,7 @@ export async function getSellerPublicProfile(
         lang,
         userId: user.id,
         status: 'active',
-        profileType: 'personal',
+        profileType: bizVisible ? 'personal' : undefined,
         limit: opts?.limit ?? 24,
         offset: opts?.offset ?? 0,
       }).then((rows) => rows.filter((row) => !row.expiresAt || new Date(row.expiresAt) > new Date())),
@@ -99,9 +102,6 @@ export async function getSellerPublicProfile(
     ]);
 
     const cityRaw = (sample?.location || '').split(',')[0]?.trim() || '';
-    const biz = user.businessProfile;
-    const bizVisible =
-      !!biz && (biz.isPublished || biz.subscriptionStatus === 'active');
 
     return {
       id: user.id,

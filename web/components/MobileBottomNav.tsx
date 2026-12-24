@@ -55,7 +55,7 @@ export function MobileBottomNav({
         : `${withLang('/login', lang)}?callbackUrl=${encodeURIComponent(withLang('/sell', lang))}`,
       label: lang === 'uk' ? 'Додати' : 'Добавить',
       icon: Plus,
-      active: path.startsWith('/sell'),
+      active: path === '/sell' || path.startsWith('/sell/'),
       emphasize: true,
     },
     {

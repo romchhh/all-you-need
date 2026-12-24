@@ -306,24 +306,24 @@ export function CategoriesNavMobile({
       <div className="relative px-0">
         <div
           ref={navRef}
-          className="flex h-12 items-center gap-1 overflow-x-auto px-4 scrollbar-hide"
+          className="flex h-12 items-center gap-0.5 overflow-x-auto px-4 scrollbar-hide"
         >
-          <div className="relative shrink-0 pb-0.5">
+          <div className="relative mr-1 flex h-12 shrink-0 items-center">
             <button
               type="button"
               onClick={() => onOpenCategories?.()}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--tg-lime)] px-3 text-[12px] font-semibold text-[var(--tg-ink)]"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--tg-cat)] px-3 text-[13px] font-semibold text-[var(--tg-cat-ink)]"
             >
-              <LayoutGrid size={13} aria-hidden />
+              <LayoutGrid size={14} strokeWidth={1.8} aria-hidden />
               {t.allCategories}
             </button>
-            <span className="pointer-events-none absolute -bottom-0.5 left-3 right-3 h-[2.5px] rounded-full bg-[var(--tg-ink)]" />
+            <span className="pointer-events-none absolute inset-x-1 bottom-0 h-[2.5px] rounded-full bg-[var(--tg-ink)]" />
           </div>
           {CATEGORY_MENU.filter((c) => c.id !== 'free').map((item) => (
             <Link
               key={item.id}
               href={withLang(item.href, lang)}
-              className="inline-flex h-8 shrink-0 items-center px-2.5 text-[13px] font-medium text-[var(--tg-ink)]/80"
+              className="inline-flex h-8 shrink-0 items-center px-2.5 text-[14px] font-medium text-[var(--tg-olive)]/80"
             >
               {categoryTitle(item, t)}
             </Link>

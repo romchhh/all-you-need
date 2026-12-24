@@ -21,6 +21,7 @@ import { MobileTelegramBanner } from '@/components/MobileTelegramBanner';
 import { ALL_GERMANY_CITY_ID, cityLabel } from '@/lib/cities';
 import { CITY_COOKIE } from '@/lib/cities';
 import { CityPickerPanel } from '@/components/CityPickerPanel';
+import { HeaderNotifications } from '@/components/HeaderNotifications';
 import type { Lang } from '@/lib/i18n';
 import { withLang } from '@/lib/locale-path';
 import type { WebLocale } from '@/locales/ru';
@@ -64,9 +65,7 @@ export function SiteHeader({
     : `${withLang('/login', lang)}?callbackUrl=${encodeURIComponent(withLang('/profile', lang))}`;
 
   function cityHref(nextCity: string) {
-    const params = new URLSearchParams(
-      typeof window !== 'undefined' ? window.location.search : '',
-    );
+    const params = new URLSearchParams(searchParams.toString());
     params.delete('lang');
     if (nextCity === ALL_GERMANY_CITY_ID) params.delete('city');
     else params.set('city', nextCity);
@@ -117,26 +116,26 @@ export function SiteHeader({
 
       <div className="relative bg-[var(--tg-header)] text-white">
         {/* Mobile top bar — burger / search / logo / fav / profile */}
-        <div className="relative flex h-14 items-center justify-between px-3 md:hidden">
-          <div className="flex items-center gap-0.5">
+        <div className="relative flex h-[60px] items-center justify-between px-2.5 md:hidden">
+          <div className="flex items-center">
             <button
               type="button"
               onClick={() => {
                 setBurgerOpen(true);
                 setMobileSearchOpen(false);
               }}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full"
+              className="inline-flex h-11 w-11 items-center justify-center text-white"
               aria-label="Menu"
             >
-              <Menu size={22} />
+              <Menu size={22} strokeWidth={1.7} />
             </button>
             <button
               type="button"
               onClick={() => setMobileSearchOpen((v) => !v)}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full"
+              className="inline-flex h-11 w-11 items-center justify-center text-white"
               aria-label={t.searchPlaceholder}
             >
-              {mobileSearchOpen ? <X size={20} /> : <Search size={20} />}
+              {mobileSearchOpen ? <X size={21} strokeWidth={1.7} /> : <Search size={21} strokeWidth={1.7} />}
             </button>
           </div>
 
@@ -148,27 +147,24 @@ export function SiteHeader({
             <img
               src="/images/logo-dark.svg"
               alt="TradeGround"
-              className="h-7 w-auto max-w-[8.5rem] object-contain"
+              className="h-8 w-auto max-w-[6.4rem] object-contain"
             />
           </Link>
 
-          <div className="flex items-center gap-0.5">
+          <div className="flex items-center">
             <Link
               href={favoritesHref}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full hover:bg-white/10"
+              className="inline-flex h-11 w-11 items-center justify-center text-white"
               aria-label={t.favorites}
             >
-              <Heart size={20} />
+              <Heart size={22} strokeWidth={1.7} />
             </Link>
             <Link
-              href={
-                signedIn
-                  ? withLang('/sell', lang)
-                  : `${withLang('/login', lang)}?callbackUrl=${encodeURIComponent(withLang('/sell', lang))}`
-              }
-              className="ml-0.5 inline-flex h-9 items-center rounded-full bg-[var(--tg-lime)] px-2.5 text-[12px] font-semibold text-[var(--tg-ink)]"
+              href={profileHref}
+              className="inline-flex h-11 w-11 items-center justify-center text-white"
+              aria-label={t.profile}
             >
-              +
+              <UserIcon size={22} strokeWidth={1.7} />
             </Link>
           </div>
         </div>
@@ -192,21 +188,7 @@ export function SiteHeader({
               ) : null}
             </form>
           </div>
-        ) : (
-          <div className="border-t border-white/10 px-3 py-2 md:hidden">
-            <button
-              type="button"
-              onClick={() => {
-                setCityOpen((v) => !v);
-                setLangOpen(false);
-              }}
-              className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-[12px] text-white"
-            >
-              <MapPin size={12} className="text-[var(--tg-lime)]" />
-              <span className="truncate">{cityName}</span>
-            </button>
-          </div>
-        )}
+        ) : null}
 
         {/* Desktop bar */}
         <div className="tg-container relative hidden h-[72px] items-center justify-between gap-2.5 md:flex">
@@ -295,6 +277,7 @@ export function SiteHeader({
               ) : null}
             </div>
 
+            <HeaderNotifications lang={lang} signedIn={signedIn} />
             <Link
               href={favoritesHref}
               className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--tg-chip-border)] bg-[var(--tg-chip)] text-white hover:bg-white/5"

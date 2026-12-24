@@ -7,12 +7,14 @@ import { withLang } from '@/lib/locale-path';
 export function PaymentSuccessClient({
   lang,
   invoiceId,
+  paymentRef,
   type,
   profileLabel,
   homeLabel,
 }: {
   lang: string;
   invoiceId?: string | null;
+  paymentRef?: string | null;
   type: string;
   profileLabel: string;
   homeLabel: string;
@@ -29,7 +31,8 @@ export function PaymentSuccessClient({
     async function resolveInvoiceId(): Promise<string | null> {
       if (invoiceId) return invoiceId;
       try {
-        const res = await fetch('/api/payments/latest');
+        const qs = paymentRef ? `?ref=${encodeURIComponent(paymentRef)}` : '';
+        const res = await fetch(`/api/payments/latest${qs}`);
         const data = await res.json();
         return data.invoiceId || null;
       } catch {
@@ -73,7 +76,7 @@ export function PaymentSuccessClient({
     return () => {
       cancelled = true;
     };
-  }, [invoiceId]);
+  }, [invoiceId, paymentRef]);
 
   const title =
     status === 'checking'

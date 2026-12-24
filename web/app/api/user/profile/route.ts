@@ -4,12 +4,28 @@ import { normalizePhone, saveUserAvatar, updateSessionProfile } from '@/lib/prof
 import { toPublicUrl } from '@/lib/media';
 
 export async function GET() {
-  const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  return NextResponse.json({
-    ...user,
-    avatarUrl: user.avatar ? toPublicUrl(user.avatar) : null,
-  });
+  try {
+    const user = await getSessionUser();
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json({
+      ...user,
+      telegramId: user.telegramId != null ? String(user.telegramId) : null,
+      emailVerifiedAt: user.emailVerifiedAt ? user.emailVerifiedAt.toISOString() : null,
+      createdAt: user.createdAt.toISOString(),
+      businessProfile: user.businessProfile
+        ? {
+            ...user.businessProfile,
+            subscriptionEndsAt: user.businessProfile.subscriptionEndsAt
+              ? user.businessProfile.subscriptionEndsAt.toISOString()
+              : null,
+          }
+        : null,
+      avatarUrl: user.avatar ? toPublicUrl(user.avatar) : null,
+    });
+  } catch (error) {
+    console.error('[GET /api/user/profile]', error);
+    return NextResponse.json({ error: 'Failed to load profile' }, { status: 500 });
+  }
 }
 
 export async function PUT(request: NextRequest) {

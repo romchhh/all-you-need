@@ -38,9 +38,11 @@ const TARIFF_META: Record<
 export function ChannelListingEditor({
   lang,
   defaultCity,
+  hasContact = true,
 }: {
   lang: string;
   defaultCity?: string;
+  hasContact?: boolean;
 }) {
   const router = useRouter();
   const uk = lang === 'uk';
@@ -152,6 +154,16 @@ export function ChannelListingEditor({
           : 'Тарифы как в Telegram-боте. После оплаты — модерация.'}
       </p>
 
+      {!hasContact ? (
+        <p className="mt-4 rounded-2xl border border-[var(--tg-olive)]/20 bg-[var(--tg-lime-soft)] px-4 py-3 text-[13px] leading-relaxed text-[var(--tg-ink)]">
+          {uk
+            ? 'Додайте телефон або Telegram у профілі, щоб покупці могли з вами звʼязатися.'
+            : 'Добавьте телефон или Telegram в профиле, чтобы покупатели могли с вами связаться.'}{' '}
+          <Link href={withLang('/profile/edit', lang)} className="font-semibold text-[var(--tg-olive)] underline">
+            {uk ? 'Редагувати профіль' : 'Редактировать профиль'}
+          </Link>
+        </p>
+      ) : null}
       {error ? (
         <p className="mt-4 rounded-2xl bg-red-50 px-4 py-3 text-[13px] leading-relaxed text-red-600">
           {error}

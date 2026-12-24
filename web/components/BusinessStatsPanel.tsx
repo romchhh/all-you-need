@@ -2,12 +2,20 @@
 
 import { useEffect, useState } from 'react';
 import { Eye, Heart, MessageCircle, Star, Store } from 'lucide-react';
-import type { BusinessProfileStatsPayload } from '@/lib/business-stats';
+import type {
+  BusinessProfileStatsPayload,
+  BusinessProListingRow,
+  BusinessProPromotionRow,
+} from '@/lib/business-stats';
 
 type StatsResponse = BusinessProfileStatsPayload & {
   plan?: string | null;
   businessName?: string;
   subscriptionStatus?: string;
+  pro?: {
+    listings: BusinessProListingRow[];
+    promotions: BusinessProPromotionRow[];
+  } | null;
 };
 
 function StatCard({
@@ -36,12 +44,14 @@ export function BusinessStatsPanel({ lang }: { lang: string }) {
   const uk = lang === 'uk';
   const [stats, setStats] = useState<StatsResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [period, setPeriod] = useState<7 | 30 | 90>(30);
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
     void (async () => {
       try {
-        const res = await fetch('/api/business-profile/stats');
+        const res = await fetch(`/api/business-profile/stats?period=${period}`);
         const data = await res.json();
         if (!cancelled && res.ok) setStats(data);
       } catch {
@@ -53,9 +63,9 @@ export function BusinessStatsPanel({ lang }: { lang: string }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [period]);
 
-  if (loading) {
+  if (loading && !stats) {
     return (
       <section className="mx-auto mt-8 max-w-2xl rounded-[22px] border border-[var(--tg-border)] bg-white p-5 text-[13px] text-[var(--tg-muted)]">
         {uk ? 'Завантажуємо статистику…' : 'Загружаем статистику…'}
@@ -81,8 +91,24 @@ export function BusinessStatsPanel({ lang }: { lang: string }) {
                 : 'Статистика бизнеса'}
           </h2>
           <p className="text-[12px] text-[var(--tg-muted)]">
-            {uk ? 'Останні 30 днів · вітрина' : 'Последние 30 дней · витрина'}
+            {uk ? `Останні ${period} днів · вітрина` : `Последние ${period} дней · витрина`}
           </p>
+        </div>
+        <div className="flex items-center gap-1">
+          {([7, 30, 90] as const).map((days) => (
+            <button
+              key={days}
+              type="button"
+              onClick={() => setPeriod(days)}
+              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                period === days
+                  ? 'bg-[var(--tg-lime)] text-[var(--tg-ink)]'
+                  : 'border border-[var(--tg-border)] text-[var(--tg-muted)]'
+              }`}
+            >
+              {days}
+            </button>
+          ))}
         </div>
         {isPro ? (
           <span className="rounded-full border border-[#3F5331]/25 bg-[var(--tg-lime)] px-2.5 py-1 text-[10px] font-bold tracking-wide text-[var(--tg-ink)]">
@@ -142,6 +168,54 @@ export function BusinessStatsPanel({ lang }: { lang: string }) {
           <p className="text-[var(--tg-muted)]">{uk ? 'неактивні' : 'неактивные'}</p>
         </div>
       </div>
+
+      {isPro && stats.pro ? (
+        <div className="space-y-3">
+          <div className="rounded-2xl border border-[var(--tg-border)] bg-white p-3.5">
+            <h3 className="text-[13px] font-semibold text-[var(--tg-ink)]">
+              {uk ? 'Оголошення за переглядами' : 'Объявления по просмотрам'}
+            </h3>
+            {stats.pro.listings.length === 0 ? (
+              <p className="mt-2 text-[12px] text-[var(--tg-muted)]">
+                {uk ? 'Поки немає активних бізнес-оголошень' : 'Пока нет активных бизнес-объявлений'}
+              </p>
+            ) : (
+              <ul className="mt-2 divide-y divide-[var(--tg-border)]">
+                {stats.pro.listings.map((row) => (
+                  <li key={row.id} className="flex items-center justify-between gap-3 py-2 text-[12px]">
+                    <span className="min-w-0 truncate font-medium text-[var(--tg-ink)]">{row.title}</span>
+                    <span className="shrink-0 tabular-nums text-[var(--tg-muted)]">
+                      {row.views} · {row.favoritesCount}
+                      {row.promotionType ? ` · ${row.promotionType}` : ''}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div className="rounded-2xl border border-[var(--tg-border)] bg-white p-3.5">
+            <h3 className="text-[13px] font-semibold text-[var(--tg-ink)]">
+              {uk ? 'Історія просування' : 'История продвижения'}
+            </h3>
+            {stats.pro.promotions.length === 0 ? (
+              <p className="mt-2 text-[12px] text-[var(--tg-muted)]">
+                {uk ? 'Просувань ще не було' : 'Продвижений ещё не было'}
+              </p>
+            ) : (
+              <ul className="mt-2 divide-y divide-[var(--tg-border)]">
+                {stats.pro.promotions.map((row) => (
+                  <li key={row.id} className="flex items-center justify-between gap-3 py-2 text-[12px]">
+                    <span className="min-w-0 truncate font-medium text-[var(--tg-ink)]">
+                      {row.listingTitle}
+                    </span>
+                    <span className="shrink-0 text-[var(--tg-muted)]">{row.promotionType}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

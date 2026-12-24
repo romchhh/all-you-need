@@ -58,7 +58,7 @@ export default async function BusinessEditPage({ searchParams }: PageProps) {
     (profile!.subscriptionStatus === 'active' || profile!.subscriptionStatus === 'expired');
 
   return (
-    <div className="tg-container py-8 sm:py-10">
+    <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:py-10">
       <BusinessEditor
         t={t}
         lang={lang}

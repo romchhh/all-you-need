@@ -342,7 +342,7 @@ export function BusinessEditor({
   }
 
   return (
-    <form onSubmit={onSubmit} className="mx-auto max-w-2xl space-y-4 pb-10">
+    <form onSubmit={onSubmit} className="mx-auto max-w-2xl space-y-4 pb-10 lg:max-w-5xl">
       <div className="mb-2">
         <h1 className="text-[28px] font-bold tracking-tight text-[var(--tg-ink)] text-balance sm:text-[34px]">
           {t.businessCabinet}
@@ -372,6 +372,7 @@ export function BusinessEditor({
         </p>
       ) : null}
 
+      <div className="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0">
       <section className="tg-section-card">
         <h2 className="tg-section-title">{uk ? 'Медіа' : 'Медиа'}</h2>
         <p className="tg-section-subtitle">
@@ -587,6 +588,7 @@ export function BusinessEditor({
           </label>
         ) : null}
       </section>
+      </div>
 
       <section className="tg-section-card space-y-4">
         <div>
@@ -948,6 +950,60 @@ export function BusinessEditor({
             >
               {uk ? 'Сплатити Pro з балансу' : 'Оплатить Pro с баланса'}
             </button>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-2xl border border-[var(--tg-border)] bg-white px-4 py-3.5">
+                <p className="text-[12px] font-bold tracking-wide text-[var(--tg-ink)]">BUSINESS</p>
+                <p className="mt-1 text-[12px] text-[var(--tg-muted)]">
+                  {uk ? 'Безкоштовно' : 'Бесплатно'}
+                </p>
+                <ul className="mt-2 space-y-1 text-[12px] leading-snug text-[var(--tg-muted)]">
+                  {(uk
+                    ? [
+                        'Повноцінний Business-профіль',
+                        'Вітрина оголошень і портфоліо',
+                        'Рейтинг, відгуки та пошук бізнесів',
+                        'Базова статистика',
+                        'Знижка 10% на просування',
+                      ]
+                    : [
+                        'Полноценный Business-профиль',
+                        'Витрина объявлений и портфолио',
+                        'Рейтинг, отзывы и поиск бизнесов',
+                        'Базовая статистика',
+                        'Скидка 10% на продвижение',
+                      ]
+                  ).map((line) => (
+                    <li key={line}>• {line}</li>
+                  ))}
+                </ul>
+              </div>
+              <div className="rounded-2xl border border-[var(--tg-olive)]/25 bg-[var(--tg-lime-soft)] px-4 py-3.5">
+                <p className="text-[12px] font-bold tracking-wide text-[var(--tg-ink)]">BUSINESS PRO</p>
+                <p className="mt-1 text-[12px] text-[var(--tg-muted)]">
+                  {proPrice.toFixed(2)} € / {uk ? 'місяць' : 'месяц'}
+                </p>
+                <ul className="mt-2 space-y-1 text-[12px] leading-snug text-[var(--tg-muted)]">
+                  {(uk
+                    ? [
+                        'Усе з тарифу Business',
+                        'Розширена PRO-аналітика',
+                        '5 Highlight на місяць',
+                        '2 TOP на місяць',
+                        'Знижка 20% на просування',
+                      ]
+                    : [
+                        'Всё из тарифа Business',
+                        'Расширенная PRO-аналитика',
+                        '5 Highlight в месяц',
+                        '2 TOP в месяц',
+                        'Скидка 20% на продвижение',
+                      ]
+                  ).map((line) => (
+                    <li key={line}>• {line}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
           </>
         )}
       </section>

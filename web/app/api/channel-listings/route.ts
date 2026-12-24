@@ -11,6 +11,8 @@ import {
 import { deductBalance } from '@/lib/payments/paymentHelpers';
 import { createMonobankInvoiceForUser } from '@/lib/payments/monobank';
 import { submitChannelListingToModeration } from '@/lib/moderation/submit-channel-listing';
+import { persistChannelListingRegion } from '@/lib/channel-region';
+import { listingContactError, userHasListingContact } from '@/lib/seller-contact';
 
 export async function GET() {
   try {
@@ -79,6 +81,9 @@ export async function POST(request: NextRequest) {
     if (!Number.isFinite(price) || price < 0) {
       return NextResponse.json({ error: 'Invalid price' }, { status: 400 });
     }
+    if (!(await userHasListingContact(userId, 'personal'))) {
+      return NextResponse.json({ error: listingContactError(lang), needsContact: true }, { status: 400 });
+    }
 
     const images = await persistListingImages(userId, rawImages);
 
@@ -100,6 +105,7 @@ export async function POST(request: NextRequest) {
         paymentStatus: amount <= 0 ? 'paid' : 'pending',
       },
     });
+    await persistChannelListingRegion(listing.id, location);
 
     if (amount <= 0) {
       void submitChannelListingToModeration(listing.id).catch(() => {});

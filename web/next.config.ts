@@ -19,6 +19,16 @@ const nextConfig: NextConfig = {
     proxyClientMaxBodySize: '25mb',
   },
   // Google callback lives at app/api/v1/auth/google/callback (Auth.js URL rewrite there).
+  async redirects() {
+    return [
+      { source: '/faq', destination: '/help', permanent: true },
+      { source: '/uk/faq', destination: '/uk/help', permanent: true },
+      { source: '/oferta', destination: '/terms', permanent: true },
+      { source: '/uk/oferta', destination: '/uk/terms', permanent: true },
+      { source: '/ads-rules', destination: '/rules', permanent: true },
+      { source: '/uk/ads-rules', destination: '/uk/rules', permanent: true },
+    ];
+  },
   images: {
     // Keep transforms light — web mostly uses <img> / public URLs from Mini App.
     formats: ['image/webp'],

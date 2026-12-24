@@ -4,7 +4,13 @@ import { prisma } from '@/lib/prisma';
 export async function requireSessionUserId(): Promise<number | null> {
   const session = await auth();
   const id = session?.user?.id;
-  return typeof id === 'number' ? id : null;
+  if (typeof id !== 'number') return null;
+  const user = await prisma.user.findUnique({
+    where: { id },
+    select: { id: true, isActive: true },
+  });
+  if (!user?.isActive) return null;
+  return user.id;
 }
 
 export async function getSessionUser() {

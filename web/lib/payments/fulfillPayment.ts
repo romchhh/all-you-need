@@ -3,6 +3,7 @@ import { getMonobankInvoiceStatus } from '@/lib/payments/monobank';
 import { applyPromotionPurchaseToListing } from '@/lib/payments/paymentHelpers';
 import type { PromotionType } from '@/lib/payments/paymentConstants';
 import { submitChannelListingToModeration } from '@/lib/moderation/submit-channel-listing';
+import { republishChannelListing } from '@/lib/channel-publish';
 import { activateWebBusinessSubscription } from '@/lib/payments/activateBusiness';
 import { isValidBusinessPlan, type BusinessPlanId } from '@/lib/payments/businessConstants';
 
@@ -159,12 +160,10 @@ export async function fulfillSuccessfulPayment(
     if (!paid) continue;
 
     if (reference.startsWith('refresh-') || refreshMatch) {
-      await prisma.$executeRawUnsafe(
-        `UPDATE "TelegramListing" SET "publishedAt" = ?, "updatedAt" = ? WHERE id = ?`,
-        updateTime,
-        updateTime,
-        channelId,
-      );
+      const ok = await republishChannelListing(channelId);
+      if (!ok) {
+        console.error('[fulfillPayment] channel republish failed', channelId);
+      }
     } else {
       void submitChannelListingToModeration(channelId).catch((err) => {
         console.error('[fulfillPayment] channel moderation failed', err);

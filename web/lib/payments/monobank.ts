@@ -125,7 +125,7 @@ export async function createMonobankInvoiceForUser(
     },
     redirectUrl: `${SITE_URL.replace(/\/$/, '')}${
       lang === 'uk' ? '/uk' : ''
-    }/payment/success?type=${encodeURIComponent(type)}`,
+    }/payment/success?type=${encodeURIComponent(type)}&ref=${encodeURIComponent(reference)}`,
     webHookUrl: `${SITE_URL.replace(/\/$/, '')}/api/payments/webhook`,
     validity: 3600,
     paymentType: 'debit' as const,
@@ -162,6 +162,7 @@ export async function createMonobankInvoiceForUser(
         currency: 'EUR',
         status: 'created',
         pageUrl,
+        webhookData: JSON.stringify({ reference }),
       },
     });
   } catch (error: unknown) {

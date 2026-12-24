@@ -49,6 +49,7 @@ export type PublicReviewRow = {
   authorName: string;
   ownerReply: string | null;
   ownerRepliedAt: string | null;
+  hadTradeGroundContact?: boolean;
 };
 
 export async function listPublicReviews(targetUserId: number, limit = 30): Promise<PublicReviewRow[]> {
@@ -75,6 +76,7 @@ export async function listPublicReviews(targetUserId: number, limit = 30): Promi
       authorName,
       ownerReply: row.ownerReply ?? null,
       ownerRepliedAt: row.ownerRepliedAt?.toISOString() ?? null,
+      hadTradeGroundContact: Boolean(row.hadTradeGroundContact),
     };
   });
 }

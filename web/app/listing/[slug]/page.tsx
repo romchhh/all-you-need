@@ -5,6 +5,7 @@ import { Building2, ChevronRight, Clock3, Eye, Heart, MapPin, Star } from 'lucid
 import { JsonLd } from '@/components/JsonLd';
 import { ListingActions } from '@/components/ListingActions';
 import { ListingContactBar } from '@/components/ListingContactBar';
+import { ListingOwnerShare } from '@/components/ListingOwnerShare';
 import { ListingGallery } from '@/components/ListingGallery';
 import { ListingStrip } from '@/components/ListingStrip';
 import { ListingViewTracker } from '@/components/ListingViewTracker';
@@ -114,7 +115,7 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
 
   const [similarRaw, sellerOthersRaw, favorited] = await Promise.all([
     listSimilarForListing(listing, lang, 12),
-    listSellerOtherListings(listing.seller.userId, listing.id, lang, 12),
+    listSellerOtherListings(listing.seller.userId, listing.id, lang, 12, listing.seller.kind),
     sessionUserId > 0 ? isFavorited(sessionUserId, listing.id) : Promise.resolve(false),
   ]);
   const [similar, sellerOthers] = await hydrateFavoriteGroups([similarRaw, sellerOthersRaw]);
@@ -296,6 +297,7 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
               editLabel={t.editListing}
             />
           </div>
+          {isOwner && isPublic ? <ListingOwnerShare listingId={listing.id} lang={lang} /> : null}
 
           <div className="mt-8">
             <h2 className="text-[15px] font-semibold text-[var(--tg-ink)]">{t.description}</h2>
@@ -331,13 +333,21 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
       </div>
 
       <div className="min-w-0 max-w-full">
-        <ListingStrip title={t.similarListings} cards={similar} lang={lang} />
+        <ListingStrip
+          title={t.similarListings}
+          cards={similar}
+          lang={lang}
+          listingId={listing.id}
+          kind="similar"
+        />
         <ListingStrip
           title={t.sellerOtherListings}
           cards={sellerOthers}
           lang={lang}
           seeAllHref={listing.seller.href}
           seeAllLabel={t.viewAll}
+          listingId={listing.id}
+          kind="seller"
         />
       </div>
 

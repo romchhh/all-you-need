@@ -5,13 +5,19 @@ import { persistListingImageParts } from '@/lib/listing-images-server';
 import { parseListingWriteRequest } from '@/lib/listing-form-body';
 import { prisma } from '@/lib/prisma';
 import { submitWebListingToModeration } from '@/lib/moderation/submit-to-moderation';
+import { listingContactError, userHasListingContact } from '@/lib/seller-contact';
+import { getRequestLang } from '@/lib/request-lang';
+import { apiError } from '@/lib/api-errors';
+import { ensureShareChatTables } from '@/lib/ensure-runtime-tables';
 
 type Ctx = { params: Promise<{ id: string }> | { id: string } };
 
 export async function PUT(request: NextRequest, context: Ctx) {
+  let lang = 'uk';
   try {
     const userId = await requireSessionUserId();
     if (userId == null) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    lang = await getRequestLang();
 
     const p = context.params instanceof Promise ? await context.params : context.params;
     const listingId = Number(p.id);
@@ -71,6 +77,30 @@ export async function PUT(request: NextRequest, context: Ctx) {
       };
     }
 
+    const existing = await prisma.listing.findFirst({
+      where: { id: listingId, userId },
+      select: { profileType: true },
+    });
+    if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    const nextProfile =
+      update.profileType === 'business' ||
+      (update.profileType == null && existing.profileType === 'business')
+        ? 'business'
+        : 'personal';
+    const statusOnly =
+      Boolean(update.status) &&
+      update.title == null &&
+      update.description == null &&
+      update.price == null &&
+      update.imagesJson == null &&
+      update.profileType == null &&
+      update.category == null &&
+      update.location == null;
+    const closing = update.status === 'sold' || update.status === 'deactivated' || update.status === 'hidden';
+    if (!(statusOnly && closing) && !(await userHasListingContact(userId, nextProfile))) {
+      return NextResponse.json({ error: listingContactError(lang), needsContact: true }, { status: 400 });
+    }
+
     const updated = await updateListingForUser(userId, listingId, update);
 
     if (!updated) return NextResponse.json({ error: 'Not found' }, { status: 404 });
@@ -86,11 +116,20 @@ export async function PUT(request: NextRequest, context: Ctx) {
     console.error('[PUT /api/listings/:id]', error);
     if (error instanceof Error && error.message === 'BUSINESS_REQUIRED') {
       return NextResponse.json(
-        { error: 'Щоб перенести в бізнес, спочатку опублікуйте бізнес-профіль.' },
+        {
+          error: apiError(
+            lang,
+            'Щоб перенести в бізнес, спочатку опублікуйте бізнес-профіль.',
+            'Чтобы перенести в бизнес, сначала опубликуйте бизнес-профиль.',
+          ),
+        },
         { status: 400 },
       );
     }
-    return NextResponse.json({ error: 'Update failed' }, { status: 500 });
+    return NextResponse.json(
+      { error: apiError(lang, 'Не вдалося оновити оголошення', 'Не удалось обновить объявление') },
+      { status: 500 },
+    );
   }
 }
 
@@ -105,6 +144,16 @@ export async function DELETE(_request: NextRequest, context: Ctx) {
       select: { id: true },
     });
     if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    await prisma.review.updateMany({
+      where: { listingId },
+      data: { listingId: null },
+    });
+    await prisma.promotionPurchase.updateMany({
+      where: { listingId },
+      data: { listingId: null },
+    });
+    await ensureShareChatTables();
+    await prisma.shareDistributionLog.deleteMany({ where: { listingId } });
     await prisma.listing.delete({ where: { id: listingId } });
     return NextResponse.json({ ok: true });
   } catch (error) {

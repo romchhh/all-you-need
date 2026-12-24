@@ -110,7 +110,7 @@ export function ListingPhotoGrid({
         </button>
       ) : (
         <div className="w-full">
-          <div className="mb-2 grid grid-cols-3 gap-2">
+          <div className="mb-2 grid grid-cols-3 gap-2 lg:grid-cols-4">
             {items.map((item, index) => {
               const isDragging = dragFrom === index;
               const isTarget = dragOver === index && dragFrom !== null && dragFrom !== index;
@@ -197,7 +197,7 @@ export function ListingPhotoGrid({
 
       <div className="mt-2 flex items-center justify-between gap-3 px-0.5">
         <p className="text-[12px] leading-snug text-[var(--tg-muted)]">
-          {items.length === 0 ? emptyHint : reorderHint}
+          {items.length === 0 ? '' : reorderHint}
         </p>
         <p className="shrink-0 text-[12px] font-semibold tabular-nums text-[var(--tg-olive)]">
           {items.length}/{LISTING_MAX_PHOTOS}

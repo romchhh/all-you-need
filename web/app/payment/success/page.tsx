@@ -4,8 +4,8 @@ import { PaymentSuccessClient } from '@/components/PaymentSuccessClient';
 
 type PageProps = {
   searchParams?:
-    | Promise<{ lang?: string; type?: string; invoiceId?: string }>
-    | { lang?: string; type?: string; invoiceId?: string };
+    | Promise<{ lang?: string; type?: string; invoiceId?: string; ref?: string }>
+    | { lang?: string; type?: string; invoiceId?: string; ref?: string };
 };
 
 export default async function PaymentSuccessPage({ searchParams }: PageProps) {
@@ -15,6 +15,7 @@ export default async function PaymentSuccessPage({ searchParams }: PageProps) {
   const t = getLocale(lang);
   const type = String(sp?.type || 'balance');
   const invoiceId = sp?.invoiceId ? String(sp.invoiceId) : null;
+  const paymentRef = sp?.ref ? String(sp.ref) : null;
 
   return (
     <div className="relative flex min-h-[70vh] items-center justify-center px-2 py-10 sm:px-3 sm:py-14">
@@ -25,6 +26,7 @@ export default async function PaymentSuccessPage({ searchParams }: PageProps) {
       <PaymentSuccessClient
         lang={lang}
         invoiceId={invoiceId}
+        paymentRef={paymentRef}
         type={type}
         profileLabel={t.profile}
         homeLabel={uk ? 'На головну' : 'На главную'}

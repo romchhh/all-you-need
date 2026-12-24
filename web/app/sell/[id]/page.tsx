@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { ListingEditor } from '@/components/ListingEditor';
 import { requireSessionUserId } from '@/lib/session-user';
 import { userHasPublishedBusiness } from '@/lib/listings';
+import { listingContactFlags } from '@/lib/seller-contact';
 import { prisma } from '@/lib/prisma';
 import { parseImageList, toPublicUrl } from '@/lib/media';
 import { getLocale, type Lang } from '@/lib/i18n';
@@ -57,14 +58,17 @@ export default async function EditSellPage({ params, searchParams }: PageProps) 
         .map((p) => toPublicUrl(p))
         .filter((u): u is string => !!u);
   const canUseBusiness = await userHasPublishedBusiness(userId);
+  const contacts = await listingContactFlags(userId);
 
   return (
-    <div className="mx-auto w-full max-w-lg px-4 py-6 sm:py-8">
+    <div className="mx-auto w-full max-w-lg px-4 py-6 sm:py-8 lg:max-w-5xl">
       <ListingEditor
         t={t}
         lang={lang}
         ownerKey={`user:${userId}`}
         canUseBusiness={canUseBusiness}
+        hasPersonalContact={contacts.personal}
+        hasBusinessContact={contacts.business}
         initial={{
           id: listing.id,
           title: listing.title,

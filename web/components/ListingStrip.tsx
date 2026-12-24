@@ -13,6 +13,8 @@ type Props = {
   lang: Lang;
   seeAllHref?: string;
   seeAllLabel?: string;
+  listingId?: number;
+  kind?: 'similar' | 'seller';
 };
 
 function StripThumb({ card, lang }: { card: WebListingCard; lang: Lang }) {
@@ -60,7 +62,44 @@ function StripThumb({ card, lang }: { card: WebListingCard; lang: Lang }) {
 }
 
 /** Compact horizontal similar / seller listings strip (Mini App parity). */
-export function ListingStrip({ title, cards, lang, seeAllHref, seeAllLabel }: Props) {
+export function ListingStrip({
+  title,
+  cards: initialCards,
+  lang,
+  seeAllHref,
+  seeAllLabel,
+  listingId,
+  kind,
+}: Props) {
+  const uk = lang === 'uk';
+  const [cards, setCards] = useState(initialCards);
+  const [busy, setBusy] = useState(false);
+  const [hasMore, setHasMore] = useState(Boolean(listingId && kind && initialCards.length >= 12));
+
+  useEffect(() => {
+    setCards(initialCards);
+    setHasMore(Boolean(listingId && kind && initialCards.length >= 12));
+  }, [initialCards, listingId, kind]);
+
+  async function loadMore() {
+    if (!listingId || !kind || busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch(
+        `/api/listings/${listingId}/related?kind=${kind}&offset=${cards.length}&limit=12&lang=${lang}`,
+      );
+      const data = await res.json().catch(() => ({ cards: [] }));
+      const next = Array.isArray(data.cards) ? (data.cards as WebListingCard[]) : [];
+      setCards((prev) => {
+        const seen = new Set(prev.map((c) => c.id));
+        return [...prev, ...next.filter((c) => !seen.has(c.id))];
+      });
+      setHasMore(next.length >= 12);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (cards.length === 0) return null;
 
   return (
@@ -82,6 +121,16 @@ export function ListingStrip({ title, cards, lang, seeAllHref, seeAllLabel }: Pr
         {cards.map((card) => (
           <StripThumb key={card.id} card={card} lang={lang} />
         ))}
+        {hasMore ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void loadMore()}
+            className="flex h-[5.75rem] w-[5.75rem] shrink-0 items-center justify-center rounded-xl border border-[var(--tg-border)] bg-white px-2 text-center text-[11px] font-semibold text-[var(--tg-olive)] sm:h-[6.5rem] sm:w-[6.5rem]"
+          >
+            {busy ? (uk ? '…' : '…') : uk ? 'Ще' : 'Ещё'}
+          </button>
+        ) : null}
       </div>
     </section>
   );

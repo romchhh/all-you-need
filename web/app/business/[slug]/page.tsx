@@ -231,7 +231,7 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
         </div>
 
         <div className="tg-container relative flex min-h-[220px] flex-col justify-end pb-7 pt-6 sm:min-h-[280px] sm:pb-9 sm:pt-8 lg:min-h-[320px]">
-          {isOwnProfile && !(business.isPublished || business.subscriptionStatus === 'active') ? (
+          {isOwnProfile && !(business.isPublished && business.subscriptionStatus !== 'draft') ? (
             <p className="mb-3 rounded-2xl bg-amber-50 px-4 py-3 text-[13px] text-amber-900">
               {uk
                 ? 'Профіль зараз прихований. Його бачите лише ви.'

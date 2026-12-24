@@ -69,6 +69,19 @@ export default auth((req) => {
   }
 
   const cityParam = searchParams.get('city');
+  const listingParam = searchParams.get('listing');
+  if (pathname === '/bazaar' || pathname === '/uk/bazaar') {
+    const url = req.nextUrl.clone();
+    const uk = pathname.startsWith('/uk/');
+    if (listingParam && /^\d+$/.test(listingParam)) {
+      url.pathname = uk ? `/uk/listing/${listingParam}` : `/listing/${listingParam}`;
+      url.searchParams.delete('listing');
+    } else {
+      url.pathname = uk ? '/uk/search' : '/search';
+    }
+    return NextResponse.redirect(url);
+  }
+
   const qLang = searchParams.get('lang');
   if (isLang(qLang)) {
     const url = req.nextUrl.clone();

@@ -21,6 +21,7 @@ import { reviewsCountLabel } from '@/lib/catalog-filters';
 import { BUSINESS_PLAN_MONTHLY_CREDITS } from '@/lib/payments/businessConstants';
 import type { BusinessProfileStatsPayload } from '@/lib/business-stats';
 import { BusinessVisibilityButton } from '@/components/BusinessVisibilityButton';
+import { BusinessDeactivateButton } from '@/components/BusinessDeactivateButton';
 
 export type BusinessListingTab = 'active' | 'moderation' | 'inactive';
 
@@ -145,7 +146,8 @@ export function BusinessOwnerCabinet({
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
+      <div className="space-y-4">
       <ProfileModeSwitcherRich
         mode={profileViewMode}
         onChange={onProfileModeChange}
@@ -312,6 +314,9 @@ export function BusinessOwnerCabinet({
               : 'Управлять тарифом'}
           <ChevronRight size={16} />
         </Link>
+        {businessProfile.subscriptionStatus !== 'draft' ? (
+          <BusinessDeactivateButton lang={lang} />
+        ) : null}
       </div>
 
       {/* 30-day KPIs */}
@@ -327,7 +332,7 @@ export function BusinessOwnerCabinet({
             {uk ? 'Усі ›' : 'Все ›'}
           </Link>
         </div>
-        <div className="grid grid-cols-4 divide-x divide-[var(--tg-border)]">
+        <div className="grid grid-cols-2 divide-x divide-y divide-[var(--tg-border)] sm:grid-cols-4 sm:divide-y-0 lg:grid-cols-2 lg:divide-y">
           {kpiItems.map(({ key, label, value, icon: Icon }) => (
             <div key={key} className="px-1 py-4 text-center">
               <Icon size={16} className="mx-auto mb-2 text-[var(--tg-olive)]" />
@@ -340,6 +345,9 @@ export function BusinessOwnerCabinet({
         </div>
       </div>
 
+      </div>
+
+      <div className="space-y-4">
       {/* Listings header + tabs */}
       <div className="overflow-hidden rounded-[22px] border border-[var(--tg-border)] bg-white">
         <div className="flex items-center justify-between gap-2 border-b border-[var(--tg-border)] px-4 py-3">
@@ -389,6 +397,7 @@ export function BusinessOwnerCabinet({
       </div>
 
       <div id="business-listings">{renderListings()}</div>
+      </div>
     </div>
   );
 }

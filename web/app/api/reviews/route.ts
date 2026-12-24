@@ -80,6 +80,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Review already exists' }, { status: 409 });
     }
 
+    const invite = await prisma.businessReviewInvite.findUnique({
+      where: {
+        viewerUserId_businessUserId: {
+          viewerUserId: authorId,
+          businessUserId: targetUserId,
+        },
+      },
+      select: { id: true },
+    });
+
     const review = await prisma.review.create({
       data: {
         userId: authorId,
@@ -87,11 +97,21 @@ export async function POST(request: NextRequest) {
         listingId,
         rating,
         comment,
-        hadTradeGroundContact: false,
+        hadTradeGroundContact: Boolean(invite),
       },
     });
 
     await recomputeUserRating(targetUserId);
+    const { notifyWebUser } = await import('@/lib/web-notifications');
+    void notifyWebUser({
+      userId: targetUserId,
+      type: 'review',
+      titleUk: 'Новий відгук',
+      titleRu: 'Новый отзыв',
+      bodyUk: `Вам залишили відгук на ${rating} з 5.`,
+      bodyRu: `Вам оставили отзыв на ${rating} из 5.`,
+      href: '/profile',
+    }).catch((err) => console.error('[reviews] notify', err));
 
     const author = await getSessionUser();
     const authorName =
@@ -110,6 +130,7 @@ export async function POST(request: NextRequest) {
         authorName,
         ownerReply: null,
         ownerRepliedAt: null,
+        hadTradeGroundContact: review.hadTradeGroundContact,
       },
     });
   } catch (error) {

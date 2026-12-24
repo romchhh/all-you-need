@@ -5,6 +5,10 @@ import { firstPhotoUrl, toPublicUrl } from '@/lib/media';
 import { listingHref } from '@/lib/urls';
 import type { Lang } from '@/lib/i18n';
 import { businessCityWhere, publicListingWhere } from '@/lib/catalog-filters';
+import {
+  isBusinessProfilePubliclyVisible,
+  publishedBusinessWhere,
+} from '@/lib/business-visibility';
 
 export type WebBusinessCard = {
   id: number;
@@ -38,6 +42,7 @@ export type WebListingCard = {
   promotionEnds?: string | null;
   autoRenew?: boolean;
   expiresAt?: string | null;
+  rejectionReason?: string | null;
 };
 
 export type PopularTile = WebListingCard;
@@ -59,10 +64,6 @@ const POPULAR_SOURCES: Array<{ key: PopularBlock['key']; href: string; categorie
   { key: 'fashion', href: '/c/fashion', categories: ['fashion'] },
   { key: 'hobby', href: '/c/hobby', categories: ['hobby_sports', 'hobby'] },
 ];
-
-const publishedBusinessWhere = {
-  OR: [{ isPublished: true }, { subscriptionStatus: 'active' as const }],
-};
 
 function initialsFromName(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -96,6 +97,9 @@ function mapListing(
     promotionEnds?: Date | null;
     views?: number;
     profileType?: string | null;
+    user?: {
+      businessProfile: { isPublished: boolean; subscriptionStatus: string | null } | null;
+    } | null;
   },
   lang: Lang,
 ): WebListingCard {
@@ -114,7 +118,11 @@ function mapListing(
     promotionType: row.promotionType ?? null,
     promotionEnds: row.promotionEnds ? new Date(row.promotionEnds).toISOString() : null,
     views: row.views,
-    profileType: row.profileType === 'business' ? 'business' : 'personal',
+    profileType:
+      row.profileType === 'business' &&
+      isBusinessProfilePubliclyVisible(row.user?.businessProfile)
+        ? 'business'
+        : 'personal',
   };
 }
 
@@ -136,6 +144,13 @@ const listingSelect = {
   promotionEnds: true,
   views: true,
   profileType: true,
+  user: {
+    select: {
+      businessProfile: {
+        select: { isPublished: true, subscriptionStatus: true },
+      },
+    },
+  },
 } as const
 
 const businessCardSelect = {

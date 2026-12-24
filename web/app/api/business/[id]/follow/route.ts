@@ -8,7 +8,8 @@ async function loadProfile(id: number) {
   return prisma.businessProfile.findFirst({
     where: {
       id,
-      OR: [{ isPublished: true }, { subscriptionStatus: 'active' }],
+      isPublished: true,
+      subscriptionStatus: { not: 'draft' },
     },
     select: { id: true, userId: true, followersCount: true, isPublished: true, subscriptionStatus: true },
   });
@@ -80,7 +81,7 @@ export async function POST(_request: NextRequest, context: Ctx) {
       });
     }
 
-    const visible = profile.isPublished || profile.subscriptionStatus === 'active';
+    const visible = profile.isPublished && profile.subscriptionStatus !== 'draft';
     if (!visible) {
       return NextResponse.json({ error: 'Business profile not active' }, { status: 404 });
     }

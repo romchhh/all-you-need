@@ -12,14 +12,19 @@ const googleId = process.env.AUTH_GOOGLE_ID || process.env.GOOGLE_CLIENT_ID;
 const googleSecret = process.env.AUTH_GOOGLE_SECRET || process.env.GOOGLE_CLIENT_SECRET;
 const googleRedirectUri = resolveGoogleRedirectUri();
 
+function matchesPathPrefix(barePath: string, prefix: string): boolean {
+  return barePath === prefix || barePath.startsWith(`${prefix}/`);
+}
+
 function isProtectedPath(barePath: string): boolean {
   return (
-    barePath.startsWith('/sell') ||
-    barePath.startsWith('/profile') ||
-    barePath.startsWith('/subscriptions') ||
-    barePath.startsWith('/cabinet') ||
-    barePath.startsWith('/business/new') ||
-    barePath.startsWith('/business/edit')
+    matchesPathPrefix(barePath, '/sell') ||
+    matchesPathPrefix(barePath, '/profile') ||
+    matchesPathPrefix(barePath, '/subscriptions') ||
+    matchesPathPrefix(barePath, '/cabinet') ||
+    matchesPathPrefix(barePath, '/business/new') ||
+    matchesPathPrefix(barePath, '/business/edit') ||
+    matchesPathPrefix(barePath, '/referral')
   );
 }
 

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
 import { requireSessionUserId } from '@/lib/session-user';
+import { isPasswordAcceptable } from '@/lib/password-strength';
 
 export async function POST(request: NextRequest) {
   try {
@@ -11,8 +12,11 @@ export async function POST(request: NextRequest) {
     const body = await request.json().catch(() => ({}));
     const currentPassword = String(body.currentPassword || '');
     const nextPassword = String(body.nextPassword || '');
-    if (nextPassword.length < 8) {
-      return NextResponse.json({ error: 'Пароль має містити щонайменше 8 символів' }, { status: 400 });
+    if (!isPasswordAcceptable(nextPassword)) {
+      return NextResponse.json(
+        { error: 'Пароль має містити мінімум 8 символів, велику й малу літеру та цифру' },
+        { status: 400 },
+      );
     }
 
     const user = await prisma.user.findUnique({

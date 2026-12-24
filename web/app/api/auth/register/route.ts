@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
           name: name || null,
           firstName,
           lastName,
-          agreementAccepted: false,
+          agreementAccepted: true,
         },
       });
       await prisma.authIdentity.create({

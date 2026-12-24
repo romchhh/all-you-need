@@ -23,6 +23,15 @@ export function ProfileMenu({
       emphasize: true,
     },
     {
+      href: withLang('/profile/notifications', lang),
+      label: uk ? 'Сповіщення' : 'Уведомления',
+      hint: uk ? 'Модерація, терміни, відгуки' : 'Модерация, сроки, отзывы',
+    },
+    {
+      href: withLang('/referral', lang),
+      label: uk ? 'Реферальна програма' : 'Реферальная программа',
+    },
+    {
       href: withLang('/favorites', lang),
       label: uk ? 'Обране' : 'Избранное',
       hint: favoritesCount > 0 ? String(favoritesCount) : undefined,

@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { ListingEditor } from '@/components/ListingEditor';
 import { requireSessionUserId } from '@/lib/session-user';
 import { userHasPublishedBusiness } from '@/lib/listings';
+import { listingContactFlags } from '@/lib/seller-contact';
 import { getLocale, type Lang } from '@/lib/i18n';
 import { pageMetadata } from '@/lib/seo';
 import { getRequestLang } from '@/lib/request-lang';
@@ -40,6 +41,7 @@ export default async function NewListingPage({ searchParams }: PageProps) {
   }
 
   const canUseBusiness = await userHasPublishedBusiness(userId);
+  const contacts = await listingContactFlags(userId);
   const defaultCity = (await getRequestCity()) || 'Berlin';
   const profileType =
     (sp?.profileType === 'business' && canUseBusiness) || sp?.profileType === 'personal'
@@ -47,7 +49,7 @@ export default async function NewListingPage({ searchParams }: PageProps) {
       : undefined;
 
   return (
-    <div className="mx-auto w-full max-w-lg px-4 py-6 sm:py-8">
+    <div className="mx-auto w-full max-w-lg px-4 py-6 sm:py-8 lg:max-w-5xl">
       <ListingEditor
         t={t}
         lang={lang}
@@ -55,6 +57,8 @@ export default async function NewListingPage({ searchParams }: PageProps) {
         draftId={sp?.draft || undefined}
         canUseBusiness={canUseBusiness}
         defaultCity={defaultCity}
+        hasPersonalContact={contacts.personal}
+        hasBusinessContact={contacts.business}
         initial={profileType ? { profileType } : undefined}
       />
     </div>

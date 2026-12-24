@@ -87,7 +87,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       }),
       prisma.businessProfile.findMany({
         where: {
-          OR: [{ isPublished: true }, { subscriptionStatus: 'active' }],
+          isPublished: true,
+          subscriptionStatus: { not: 'draft' },
         },
         select: { id: true, businessName: true, updatedAt: true },
         take: 2000,

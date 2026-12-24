@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import {
+  Bell,
   ChevronRight,
   Globe,
   Heart,
@@ -58,7 +59,7 @@ export function MobileBurgerMenu({
 
   return (
     <div className="fixed inset-0 z-[80] flex flex-col bg-[var(--tg-header)] text-white md:hidden">
-      <div className="flex h-14 items-center justify-between px-3">
+      <div className="flex h-[60px] items-center justify-between px-2.5">
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -82,7 +83,7 @@ export function MobileBurgerMenu({
         </div>
         <Link href={homeHref} onClick={onClose} className="absolute left-1/2 -translate-x-1/2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/images/logo-dark.svg" alt="TradeGround" className="h-7 w-auto" />
+          <img src="/images/logo-dark.svg" alt="TradeGround" className="h-8 w-auto" />
         </Link>
         <div className="flex items-center gap-1">
           <Link
@@ -157,6 +158,17 @@ export function MobileBurgerMenu({
             <span className="flex-1">{t.allCategories}</span>
             <ChevronRight size={18} className="text-white/40" aria-hidden />
           </button>
+          {signedIn ? (
+            <Link
+              href={withLang('/profile/notifications', lang)}
+              onClick={onClose}
+              className="flex items-center gap-3 border-b border-white/10 py-4 text-[16px] font-medium"
+            >
+              <Bell size={20} className="text-white/80" aria-hidden />
+              <span className="flex-1">{lang === 'uk' ? 'Сповіщення' : 'Уведомления'}</span>
+              <ChevronRight size={18} className="text-white/40" aria-hidden />
+            </Link>
+          ) : null}
           <Link
             href={withLang('/search', lang)}
             onClick={onClose}
