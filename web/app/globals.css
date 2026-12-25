@@ -383,6 +383,53 @@ textarea.tg-field {
   }
 }
 
+.tg-page-title {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--tg-ink);
+}
+
+@media (min-width: 640px) {
+  .tg-page-title {
+    font-size: 2rem;
+  }
+}
+
+.tg-page-lead {
+  margin-top: 0.5rem;
+  max-width: 36rem;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  color: var(--tg-muted);
+}
+
+@media (min-width: 640px) {
+  .tg-page-lead {
+    font-size: 0.9375rem;
+  }
+}
+
+.tg-chip {
+  display: inline-flex;
+  height: 2rem;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 9999px;
+  background: var(--tg-cat);
+  padding: 0 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--tg-cat-ink);
+}
+
+.tg-chip-on {
+  background: var(--tg-lime);
+  color: var(--tg-ink);
+}
+
 .tg-section-title {
   font-size: 1rem;
   font-weight: 700;

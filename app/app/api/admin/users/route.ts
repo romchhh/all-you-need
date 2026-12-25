@@ -3,6 +3,13 @@ import { prisma } from '@/lib/prisma';
 import { executeWithRetry } from '@/lib/prisma';
 import { requireAdminAuth } from '@/utils/adminAuth';
 
+function rowValue(row: Record<string, unknown>, key: string): unknown {
+  if (row[key] != null) return row[key];
+  const lower = key.toLowerCase();
+  if (row[lower] != null) return row[lower];
+  return row[key];
+}
+
 export async function GET(request: NextRequest) {
   try {
     await requireAdminAuth();
@@ -202,36 +209,55 @@ export async function GET(request: NextRequest) {
       ),
     ]);
 
-    const formattedUsers = usersData.map((user: any) => ({
-      id: user.id,
-      telegramId: user.telegramId?.toString() || '',
-      email: user.email || null,
-      username: user.username,
-      firstName: user.firstName,
-      lastName: user.lastName,
+    const formattedUsers = usersData.map((raw: Record<string, unknown>) => {
+      const user = raw;
+      const listingsCount = rowValue(user, 'listingsCount');
+      const activeListingsCount = rowValue(user, 'activeListingsCount');
+      const firstName = (rowValue(user, 'firstName') as string | null) || null;
+      const lastName = (rowValue(user, 'lastName') as string | null) || null;
+      const username = (rowValue(user, 'username') as string | null) || null;
+      const email = (rowValue(user, 'email') as string | null) || null;
+      const telegramId = rowValue(user, 'telegramId');
+      const reviewsCount = rowValue(user, 'reviewsCount');
+      const isActive = rowValue(user, 'isActive');
+      const lastActiveAt = rowValue(user, 'lastActiveAt');
+      const registrationChannel = rowValue(user, 'registrationChannel');
+      const authProviders = rowValue(user, 'authProviders');
+      const createdAt = rowValue(user, 'createdAt');
+      const updatedAt = rowValue(user, 'updatedAt');
+      const rating = rowValue(user, 'rating');
+      const balance = rowValue(user, 'balance');
+      return {
+      id: Number(rowValue(user, 'id')),
+      telegramId: telegramId != null ? String(telegramId) : '',
+      email,
+      username,
+      firstName,
+      lastName,
       fullName:
-        user.name ||
-        (user.firstName && user.lastName
-          ? `${user.firstName} ${user.lastName}`.trim()
-          : user.firstName || user.username || user.email || 'Користувач'),
-      avatar: user.avatar,
-      balance: typeof user.balance === 'bigint' ? Number(user.balance) : user.balance,
-      rating: typeof user.rating === 'bigint' ? Number(user.rating) : user.rating,
-      reviewsCount: typeof user.reviewsCount === 'bigint' ? Number(user.reviewsCount) : user.reviewsCount,
-      isActive: user.isActive === 1 || user.isActive === true,
-      createdAt: user.createdAt,
-      updatedAt: user.updatedAt,
-      lastActiveAt: user.lastActiveAt || null,
-      registrationChannel: user.registrationChannel === 'telegram' ? 'telegram' : 'web',
-      authProviders: user.authProviders
-        ? String(user.authProviders)
+        (rowValue(user, 'name') as string | null) ||
+        (firstName && lastName
+          ? `${firstName} ${lastName}`.trim()
+          : firstName || username || email || 'Користувач'),
+      avatar: (rowValue(user, 'avatar') as string | null) || null,
+      balance: typeof balance === 'bigint' ? Number(balance) : balance,
+      rating: typeof rating === 'bigint' ? Number(rating) : rating,
+      reviewsCount: typeof reviewsCount === 'bigint' ? Number(reviewsCount) : reviewsCount,
+      isActive: isActive === 1 || isActive === true,
+      createdAt,
+      updatedAt,
+      lastActiveAt: lastActiveAt || null,
+      registrationChannel: registrationChannel === 'telegram' ? 'telegram' : 'web',
+      authProviders: authProviders
+        ? String(authProviders)
             .split(',')
             .map((p: string) => p.trim())
             .filter(Boolean)
         : [],
-      listingsCount: typeof user.listingsCount === 'bigint' ? Number(user.listingsCount) : (user.listingsCount || 0),
-      activeListingsCount: typeof user.activeListingsCount === 'bigint' ? Number(user.activeListingsCount) : (user.activeListingsCount || 0),
-    }));
+      listingsCount: typeof listingsCount === 'bigint' ? Number(listingsCount) : (Number(listingsCount) || 0),
+      activeListingsCount: typeof activeListingsCount === 'bigint' ? Number(activeListingsCount) : (Number(activeListingsCount) || 0),
+    };
+    });
 
     const total = Number(totalCountData[0]?.count || 0);
 

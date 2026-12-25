@@ -105,13 +105,13 @@ export function ListingStrip({
   return (
     <section className="mt-10 min-w-0 max-w-full sm:mt-12">
       <div className="mb-3 flex min-w-0 items-end justify-between gap-3">
-        <h2 className="min-w-0 text-[16px] font-semibold text-[var(--tg-ink)] sm:text-[18px]">
+        <h2 className="min-w-0 text-[22px] font-bold tracking-tight text-[var(--tg-ink)] sm:text-[26px]">
           {title}
         </h2>
         {seeAllHref && seeAllLabel ? (
           <Link
             href={withLang(seeAllHref, lang)}
-            className="shrink-0 text-[13px] font-medium text-[var(--tg-olive)] hover:underline"
+            className="inline-flex shrink-0 items-center gap-0.5 text-[13px] font-medium text-[var(--tg-ink)]"
           >
             {seeAllLabel}
           </Link>

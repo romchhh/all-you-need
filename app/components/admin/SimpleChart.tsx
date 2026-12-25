@@ -12,111 +12,76 @@ interface SimpleChartProps {
   height?: number;
 }
 
-export default function SimpleChart({ data, title, color = '#4F46E5', height = 200 }: SimpleChartProps) {
+export default function SimpleChart({
+  data,
+  title,
+  color = '#1A1A1A',
+  height = 200,
+}: SimpleChartProps) {
   if (!data || data.length === 0) {
     return (
-      <div className="bg-white rounded-lg shadow-md p-4 sm:p-6">
-        <h3 className="text-base sm:text-lg font-semibold text-gray-900 mb-3 sm:mb-4">{title}</h3>
-        <div className="flex items-center justify-center h-32 sm:h-48 text-gray-900 text-sm">
-          Немає даних
-        </div>
+      <div className="h-full rounded-lg border border-[#EAEAEA] bg-white p-4">
+        <h3 className="text-sm font-semibold text-[#1A1A1A]">{title}</h3>
+        <div className="flex h-32 items-center justify-center text-sm text-[#787774]">Немає даних</div>
       </div>
     );
   }
 
   const maxCount = Math.max(...data.map((d) => d.count), 1);
-  const chartHeight = height - 60;
-  const barWidth = Math.max(4, (100 / data.length) * 0.9);
+  const chartHeight = height - 48;
+  const barWidth = Math.max(4, (100 / data.length) * 0.72);
 
   return (
-    <div className="bg-white rounded-lg shadow-md p-4 sm:p-6 w-full max-w-full">
-      <h3 className="text-base sm:text-lg font-semibold text-gray-900 mb-3 sm:mb-4">{title}</h3>
+    <div className="w-full max-w-full rounded-lg border border-[#EAEAEA] bg-white p-4">
+      <h3 className="mb-3 text-sm font-semibold text-[#1A1A1A]">{title}</h3>
       <div className="relative w-full max-w-full" style={{ height: `${height}px` }}>
-        <svg 
-          width="100%" 
-          height={height} 
-          className="overflow-visible w-full" 
-          viewBox={`0 0 100 ${height}`} 
-          preserveAspectRatio="xMidYMid meet"
+        <svg
+          width="100%"
+          height={height}
+          className="w-full overflow-visible"
+          viewBox={`0 0 100 ${height}`}
+          preserveAspectRatio="none"
         >
-          {data.map((point, index) => {
-            const barHeight = maxCount > 0 ? (point.count / maxCount) * chartHeight : 0;
-            const x = (index / data.length) * 100;
-            return (
-              <g key={index}>
-                <rect
-                  x={`${x}%`}
-                  y={height - 40 - barHeight}
-                  width={`${barWidth}%`}
-                  height={barHeight}
-                  fill={color}
-                  opacity={0.7}
-                  className="hover:opacity-100 transition-opacity"
-                />
-                {point.count > 0 && barHeight > 15 && (
-                  <text
-                    x={`${x + barWidth / 2}%`}
-                    y={height - 45 - barHeight}
-                    textAnchor="middle"
-                    className="text-xs fill-gray-900"
-                    fontSize="10"
-                  >
-                    {point.count}
-                  </text>
-                )}
-              </g>
-            );
-          })}
-          {/* X-axis */}
-          <line
-            x1="5%"
-            y1={height - 40}
-            x2="95%"
-            y2={height - 40}
-            stroke="currentColor"
-            strokeWidth="1"
-            className="text-gray-400"
-          />
-          {/* Y-axis labels */}
           {[0, maxCount / 2, maxCount].map((value, idx) => {
-            const y = height - 40 - (value / maxCount) * chartHeight;
+            const y = height - 28 - (value / maxCount) * chartHeight;
             return (
               <g key={idx}>
-                <line
-                  x1="5%"
-                  y1={y}
-                  x2="95%"
-                  y2={y}
-                  stroke="currentColor"
-                  strokeWidth="0.5"
-                  strokeDasharray="2,2"
-                  className="text-gray-300"
-                />
-                <text
-                  x="3%"
-                  y={y + 4}
-                  textAnchor="end"
-                  className="text-xs fill-gray-900"
-                  fontSize="10"
-                >
+                <line x1="0" y1={y} x2="100" y2={y} stroke="#EAEAEA" strokeWidth="0.4" />
+                <text x="0" y={y - 2} className="fill-[#787774]" fontSize="3.2">
                   {Math.round(value)}
                 </text>
               </g>
             );
           })}
+          {data.map((point, index) => {
+            const barHeight = maxCount > 0 ? (point.count / maxCount) * chartHeight : 0;
+            const x = (index / data.length) * 100 + (100 / data.length - barWidth) / 2;
+            return (
+              <rect
+                key={index}
+                x={`${x}%`}
+                y={height - 28 - barHeight}
+                width={`${barWidth}%`}
+                height={Math.max(barHeight, point.count > 0 ? 1 : 0)}
+                fill={color}
+                opacity={0.86}
+              />
+            );
+          })}
         </svg>
-        {/* X-axis date labels (show only every 5th day) */}
-        <div className="flex justify-between text-xs text-gray-900 mt-2 px-2 w-full overflow-x-hidden">
+        <div className="mt-2 flex justify-between overflow-x-auto text-[11px] text-[#787774]">
           {data.map((point, index) => {
             if (index % 5 === 0 || index === data.length - 1) {
               const date = new Date(point.date);
               return (
-                <span key={index} className="whitespace-nowrap flex-shrink-0">
-                  {date.getDate()}/{date.getMonth() + 1}
+                <span key={index} className="shrink-0 whitespace-nowrap tabular-nums">
+                  {Number.isNaN(date.getTime())
+                    ? point.date
+                    : `${date.getDate()}/${date.getMonth() + 1}`}
                 </span>
               );
             }
-            return null;
+            return <span key={index} className="hidden" />;
           })}
         </div>
       </div>

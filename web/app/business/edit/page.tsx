@@ -8,7 +8,9 @@ import { prisma } from '@/lib/prisma';
 import { getLocale, type Lang } from '@/lib/i18n';
 import { getRequestLang } from '@/lib/request-lang';
 import { withLang } from '@/lib/locale-path';
-import { pageMetadata } from '@/lib/seo';
+import { absoluteUrl, pageMetadata } from '@/lib/seo';
+import { businessHref } from '@/lib/urls';
+import { BusinessPublicLink } from '@/components/BusinessPublicLink';
 
 type PageProps = {
   searchParams?: Promise<{ lang?: string; city?: string }> | { lang?: string; city?: string };
@@ -58,7 +60,7 @@ export default async function BusinessEditPage({ searchParams }: PageProps) {
     (profile!.subscriptionStatus === 'active' || profile!.subscriptionStatus === 'expired');
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:py-10">
+    <div className="tg-container py-6 sm:py-8">
       <BusinessEditor
         t={t}
         lang={lang}
@@ -92,6 +94,14 @@ export default async function BusinessEditPage({ searchParams }: PageProps) {
             : undefined
         }
       />
+      {profile && profile.subscriptionStatus !== 'draft' ? (
+        <div className="mx-auto mt-4 max-w-5xl">
+          <BusinessPublicLink
+            url={absoluteUrl(withLang(businessHref(profile.id, profile.businessName), lang))}
+            lang={lang}
+          />
+        </div>
+      ) : null}
       {showOwnerTools ? (
         <>
           <BusinessStatsPanel lang={lang} />

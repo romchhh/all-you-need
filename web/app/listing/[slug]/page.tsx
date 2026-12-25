@@ -10,7 +10,7 @@ import { ListingGallery } from '@/components/ListingGallery';
 import { ListingStrip } from '@/components/ListingStrip';
 import { ListingViewTracker } from '@/components/ListingViewTracker';
 import { UserAvatar } from '@/components/UserAvatar';
-import { formatListingStatus, isPubliclyVisible } from '@/lib/listing-status';
+import { formatListingStatus, formatPromotionLabel, isPubliclyVisible } from '@/lib/listing-status';
 import { auth } from '@/auth';
 import { descriptionWithLinks } from '@/lib/description-links';
 import { isFavorited } from '@/lib/favorites';
@@ -36,7 +36,9 @@ import { telegramContactHref as buildTelegramContactHref } from '@/lib/seller-co
 
 type PageProps = {
   params?: Promise<{ slug: string }> | { slug: string };
-  searchParams?: Promise<{ lang?: string; city?: string }> | { lang?: string; city?: string };
+  searchParams?:
+    | Promise<{ lang?: string; city?: string; share?: string }>
+    | { lang?: string; city?: string; share?: string };
 };
 
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
@@ -121,7 +123,7 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
   const [similar, sellerOthers] = await hydrateFavoriteGroups([similarRaw, sellerOthersRaw]);
 
   return (
-    <div className="tg-container max-w-full overflow-x-hidden py-6 pb-24 sm:py-10">
+    <div className="tg-container max-w-full overflow-x-hidden py-5 pb-24 sm:py-8">
       {isPublic ? <ListingViewTracker listingId={listing.id} /> : null}
       <JsonLd
         data={[
@@ -134,7 +136,7 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
         ]}
       />
 
-      <div className="mb-4 flex min-w-0 items-center gap-2 text-[13px] text-[#9ca3af]">
+      <div className="mb-5 flex min-w-0 items-center gap-2 text-[13px] text-[var(--tg-muted)]">
         <Link href={withLang('/', lang)} className="shrink-0 hover:text-[var(--tg-ink)]">
           TradeGround
         </Link>
@@ -169,7 +171,7 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
                   {listing.previousPriceLabel}
                 </p>
               ) : null}
-              <p className="text-[28px] font-bold tracking-tight text-[var(--tg-ink)] sm:text-[32px]">
+              <p className="text-[32px] font-bold leading-none tracking-tight text-[var(--tg-ink)] sm:text-[40px]">
                 {listing.priceLabel}
               </p>
             </div>
@@ -188,9 +190,14 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
             />
           </div>
 
-          <h1 className="mt-2 text-[22px] font-bold leading-snug text-[var(--tg-ink)] sm:text-[24px]">
+          <h1 className="mt-3 text-[26px] font-bold leading-tight tracking-tight text-[var(--tg-ink)] sm:text-[32px]">
             {listing.title}
           </h1>
+          {isOwner && formatPromotionLabel(listing.promotionType, lang, listing.promotionEnds) ? (
+            <p className="mt-3 inline-flex rounded-full bg-[var(--tg-lime)] px-3 py-1 text-[12px] font-semibold text-[var(--tg-ink)]">
+              {formatPromotionLabel(listing.promotionType, lang, listing.promotionEnds)}
+            </p>
+          ) : null}
 
           {!isPublic ? (
             <p className="mt-3 rounded-2xl bg-amber-50 px-4 py-3 text-[13px] text-amber-900">
@@ -201,7 +208,7 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
           ) : null}
 
           {conditionLabel ? (
-            <span className="mt-3 inline-flex rounded-full bg-[var(--tg-surface)] px-3 py-1 text-[12px] font-semibold text-[var(--tg-olive)]">
+            <span className="tg-chip mt-3">
               {conditionLabel}
             </span>
           ) : null}
@@ -234,12 +241,12 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
 
           <Link
             href={sellerProfileHref}
-            className="mt-6 block rounded-2xl border border-[var(--tg-border)] p-4 transition-colors hover:border-[var(--tg-olive)]/40 hover:bg-[var(--tg-surface)]"
+            className="mt-6 block rounded-[22px] bg-[var(--tg-surface)] p-4 transition-colors hover:bg-[var(--tg-lime-soft)]"
           >
-            <p className="text-[12px] font-semibold uppercase tracking-wide text-[#9ca3af]">
+            <p className="text-[12px] font-semibold text-[var(--tg-olive)]">
               {listing.seller.kind === 'business' ? t.businessSeller : t.seller}
             </p>
-            <div className="mt-2 flex items-center gap-3">
+            <div className="mt-2 flex items-start gap-3">
               {listing.seller.avatar || listing.seller.kind === 'user' ? (
                 <UserAvatar
                   src={listing.seller.avatar}
@@ -277,10 +284,8 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
                 {onPlatform ? (
                   <p className="mt-1 text-[12px] text-[var(--tg-muted)]">{onPlatform}</p>
                 ) : null}
+                <p className="mt-2 text-[12px] font-medium text-[var(--tg-olive)]">{t.openProfile}</p>
               </div>
-              <span className="shrink-0 text-[12px] font-medium text-[var(--tg-olive)]">
-                {t.openProfile}
-              </span>
             </div>
           </Link>
 
@@ -297,10 +302,12 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
               editLabel={t.editListing}
             />
           </div>
-          {isOwner && isPublic ? <ListingOwnerShare listingId={listing.id} lang={lang} /> : null}
+          {isOwner && isPublic ? (
+            <ListingOwnerShare listingId={listing.id} lang={lang} initialOpen={sp?.share === '1'} />
+          ) : null}
 
-          <div className="mt-8">
-            <h2 className="text-[15px] font-semibold text-[var(--tg-ink)]">{t.description}</h2>
+          <div className="mt-8 border-t border-[var(--tg-border)] pt-6">
+            <h2 className="text-[22px] font-bold tracking-tight text-[var(--tg-ink)]">{t.description}</h2>
             <p className="mt-2 whitespace-pre-wrap break-words text-[14px] leading-relaxed text-[#4b5563] [overflow-wrap:anywhere]">
               {descriptionWithLinks(listing.description)}
             </p>
@@ -317,9 +324,9 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
           </div>
 
           {subcategoryLabel ? (
-            <div className="mt-6 rounded-2xl bg-[#f7f8f4] px-4 py-3 text-[13px]">
-              <p className="text-[11px] text-[#9ca3af]">{t.subcategory}</p>
-              <p className="mt-1 font-medium text-[var(--tg-ink)]">{subcategoryLabel}</p>
+            <div className="mt-6">
+              <p className="text-[12px] text-[var(--tg-muted)]">{t.subcategory}</p>
+              <p className="mt-1 text-[15px] font-semibold text-[var(--tg-ink)]">{subcategoryLabel}</p>
             </div>
           ) : null}
 
@@ -337,6 +344,8 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
           title={t.similarListings}
           cards={similar}
           lang={lang}
+          seeAllHref={categoryPath}
+          seeAllLabel={t.viewAll}
           listingId={listing.id}
           kind="similar"
         />

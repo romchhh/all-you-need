@@ -33,7 +33,7 @@ export function BusinessVisibilityButton({
       type="button"
       disabled={busy}
       onClick={() => void toggle()}
-      className="inline-flex h-11 items-center justify-center rounded-full border border-[var(--tg-border)] px-4 text-[13px] font-semibold text-[var(--tg-ink)] disabled:opacity-60"
+      className="inline-flex h-11 w-full items-center justify-center rounded-full border border-[var(--tg-border)] px-4 text-[13px] font-semibold text-[var(--tg-ink)] disabled:opacity-60"
     >
       {published
         ? uk

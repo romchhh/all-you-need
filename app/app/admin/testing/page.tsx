@@ -23,25 +23,37 @@ const TOGGLE_LABELS: Array<{ key: keyof AnalyticsTrackingConfig; label: string }
   { key: 'trackPromotions', label: 'Реклама / просування' },
 ];
 
+function statusTone(status: string) {
+  if (status === 'ok') return 'bg-[#EDF3EC] text-[#346538]';
+  if (status === 'warning') return 'bg-[#FBF3DB] text-[#956400]';
+  return 'bg-[#FDEBEC] text-[#9F2F2D]';
+}
+
 export default function AdminTestingPage() {
-  const [config, setConfig] = useState<AnalyticsTrackingConfig>(
-    DEFAULT_ANALYTICS_TRACKING_CONFIG
-  );
-  const [lastTests, setLastTests] = useState<{ ranAt: string | null; results: TestResult[] | null }>(
-    { ranAt: null, results: null }
-  );
+  const [config, setConfig] = useState<AnalyticsTrackingConfig>(DEFAULT_ANALYTICS_TRACKING_CONFIG);
+  const [lastTests, setLastTests] = useState<{ ranAt: string | null; results: TestResult[] | null }>({
+    ranAt: null,
+    results: null,
+  });
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
 
   const load = async () => {
     setLoading(true);
+    setError('');
     try {
       const response = await fetch('/api/admin/testing');
-      if (response.ok) {
-        const data = await response.json();
-        setConfig(data.config);
-        setLastTests(data.lastTests);
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(data.error || 'Не вдалося завантажити тестування');
+        return;
       }
+      if (data.config) setConfig(data.config);
+      if (data.lastTests) setLastTests(data.lastTests);
+    } catch {
+      setError('Помилка підключення до сервера');
     } finally {
       setLoading(false);
     }
@@ -52,25 +64,29 @@ export default function AdminTestingPage() {
   }, []);
 
   const saveConfig = async () => {
-    await fetch('/api/admin/testing', {
+    setNotice('');
+    const response = await fetch('/api/admin/testing', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'save_config', config }),
     });
-    alert('Налаштування збережено');
+    setNotice(response.ok ? 'Налаштування збережено' : 'Не вдалося зберегти налаштування');
   };
 
   const runTests = async () => {
     setRunning(true);
+    setError('');
     try {
       const response = await fetch('/api/admin/testing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'run_tests' }),
       });
+      const data = await response.json().catch(() => ({}));
       if (response.ok) {
-        const data = await response.json();
         setLastTests({ ranAt: data.ranAt, results: data.results });
+      } else {
+        setError(data.error || 'Тести не виконались');
       }
     } finally {
       setRunning(false);
@@ -79,25 +95,37 @@ export default function AdminTestingPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="h-12 w-12 animate-spin rounded-full border-b-2 border-indigo-500" />
+      <div className="flex min-h-[40vh] items-center justify-center text-sm text-[#787774]">
+        Завантаження…
       </div>
     );
   }
 
   return (
-    <div className="p-4 sm:p-6">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">Тестування системи</h1>
-        <p className="mt-1 text-sm text-gray-600">
-          Налаштування збору статистики по основних діях користувача та smoke-тести API
+    <div className="space-y-6">
+      <header>
+        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#787774]">Система</p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#1A1A1A]">Тестування</h1>
+        <p className="mt-1 text-sm text-[#787774]">
+          Збір статистики по діях користувача та smoke-тести API
         </p>
-      </div>
+      </header>
 
-      <div className="mb-6 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold text-gray-900">Збір аналітики</h2>
-          <label className="flex items-center gap-2 text-sm text-gray-700">
+      {error ? (
+        <div className="rounded-lg border border-[#FDEBEC] bg-[#FDEBEC] px-4 py-3 text-sm text-[#9F2F2D]">
+          {error}
+        </div>
+      ) : null}
+      {notice ? (
+        <div className="rounded-lg border border-[#EAEAEA] bg-white px-4 py-3 text-sm text-[#1A1A1A]">
+          {notice}
+        </div>
+      ) : null}
+
+      <section className="rounded-lg border border-[#EAEAEA] bg-white p-4">
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="text-sm font-semibold text-[#1A1A1A]">Збір аналітики</h2>
+          <label className="flex items-center gap-2 text-sm text-[#1A1A1A]">
             <input
               type="checkbox"
               checked={config.enabled}
@@ -107,13 +135,13 @@ export default function AdminTestingPage() {
           </label>
         </div>
 
-        <div className="space-y-3">
+        <div className="divide-y divide-[#F0EFEC]">
           {TOGGLE_LABELS.map((item) => (
-            <label key={item.key} className="flex items-center justify-between gap-4 text-sm">
-              <span className="text-gray-700">{item.label}</span>
+            <label key={item.key} className="flex items-center justify-between gap-4 py-3 text-sm text-[#1A1A1A]">
+              <span>{item.label}</span>
               <input
                 type="checkbox"
-                checked={config[item.key] as boolean}
+                checked={Boolean(config[item.key])}
                 onChange={(e) => setConfig({ ...config, [item.key]: e.target.checked })}
               />
             </label>
@@ -121,64 +149,58 @@ export default function AdminTestingPage() {
         </div>
 
         <button
+          type="button"
           onClick={() => void saveConfig()}
-          className="mt-5 rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-black"
+          className="mt-4 rounded-md bg-[#1A1A1A] px-3 py-2 text-sm font-medium text-white"
         >
           Зберегти налаштування
         </button>
-      </div>
+      </section>
 
-      <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <section className="rounded-lg border border-[#EAEAEA] bg-white p-4">
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-lg font-semibold text-gray-900">Smoke-тести API</h2>
-            <p className="text-sm text-gray-500">
-              Перевірка health, home-activity, listings feed та БД
-            </p>
+            <h2 className="text-sm font-semibold text-[#1A1A1A]">Smoke-тести API</h2>
+            <p className="mt-1 text-sm text-[#787774]">Health, home-activity, listings feed і база</p>
           </div>
           <button
+            type="button"
             onClick={() => void runTests()}
             disabled={running}
-            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
+            className="rounded-md bg-[#1A1A1A] px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
           >
-            {running ? 'Запуск...' : 'Запустити тести'}
+            {running ? 'Запуск…' : 'Запустити тести'}
           </button>
         </div>
 
-        {lastTests.ranAt && (
-          <p className="mb-3 text-xs text-gray-500">
+        {lastTests.ranAt ? (
+          <p className="mb-3 text-xs text-[#787774]">
             Останній запуск: {new Date(lastTests.ranAt).toLocaleString('uk-UA')}
           </p>
-        )}
+        ) : null}
 
         <div className="space-y-2">
           {(lastTests.results ?? []).map((test) => (
             <div
               key={test.name}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-100 px-3 py-2 text-sm"
+              className="flex flex-col gap-2 rounded-md border border-[#F0EFEC] px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
             >
-              <span className="font-medium text-gray-900">{test.name}</span>
-              <span
-                className={`rounded-full px-2 py-0.5 text-xs font-semibold uppercase ${
-                  test.status === 'ok'
-                    ? 'bg-green-100 text-green-800'
-                    : test.status === 'warning'
-                      ? 'bg-amber-100 text-amber-800'
-                      : 'bg-red-100 text-red-800'
-                }`}
-              >
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-[#1A1A1A]">{test.name}</p>
+                <p className="text-xs text-[#787774]">
+                  {test.message} · {test.latencyMs} ms
+                </p>
+              </div>
+              <span className={`w-fit rounded px-2 py-0.5 text-[11px] font-medium ${statusTone(test.status)}`}>
                 {test.status}
-              </span>
-              <span className="w-full text-gray-600 sm:w-auto">
-                {test.message} · {test.latencyMs} ms
               </span>
             </div>
           ))}
-          {(lastTests.results?.length ?? 0) === 0 && (
-            <p className="text-sm text-gray-500">Тести ще не запускались</p>
-          )}
+          {(lastTests.results?.length ?? 0) === 0 ? (
+            <p className="text-sm text-[#787774]">Тести ще не запускались</p>
+          ) : null}
         </div>
-      </div>
+      </section>
     </div>
   );
 }

@@ -88,6 +88,8 @@ export function getDemoListingDetail(id: number, lang: Lang): ListingDetail | nu
     profileType: 'personal',
     expiresAt: null,
     autoRenew: false,
+    promotionType: null,
+    promotionEnds: null,
     userId: 0,
     originalPostUrl: null,
     contactUsername: null,

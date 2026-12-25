@@ -4,6 +4,13 @@ import { executeWithRetry } from '@/lib/prisma';
 import { requireAdminAuth } from '@/utils/adminAuth';
 import { usersLegacyTelegramIdWhere } from '@/lib/dbSql';
 
+function rowValue(row: Record<string, unknown>, key: string): unknown {
+  if (row[key] != null) return row[key];
+  const lower = key.toLowerCase();
+  if (row[lower] != null) return row[lower];
+  return row[key];
+}
+
 function num(value: unknown, fallback = 0): number {
   if (typeof value === 'bigint') return Number(value);
   if (typeof value === 'number') return Number.isFinite(value) ? value : fallback;
@@ -238,13 +245,13 @@ export async function GET(
       ) as Promise<Array<Record<string, unknown>>>,
     ).catch(() => [] as Array<Record<string, unknown>>);
 
-    const firstName = (user.firstName as string | null) || null;
-    const lastName = (user.lastName as string | null) || null;
-    const username = (user.username as string | null) || null;
+    const firstName = (rowValue(user, 'firstName') as string | null) || null;
+    const lastName = (rowValue(user, 'lastName') as string | null) || null;
+    const username = (rowValue(user, 'username') as string | null) || null;
 
     return NextResponse.json({
-      id: num(user.id),
-      telegramId: user.telegramId != null ? String(user.telegramId) : '',
+      id: num(rowValue(user, 'id')),
+      telegramId: rowValue(user, 'telegramId') != null ? String(rowValue(user, 'telegramId')) : '',
       username,
       firstName,
       lastName,
@@ -252,31 +259,31 @@ export async function GET(
         firstName && lastName
           ? `${firstName} ${lastName}`.trim()
           : firstName || username || 'Користувач',
-      phone: (user.phone as string | null) || null,
-      avatar: (user.avatar as string | null) || null,
-      balance: num(user.balance),
-      rating: num(user.rating, 5),
-      reviewsCount: num(user.reviewsCount),
-      isActive: bool(user.isActive),
-      createdAt: asIso(user.createdAt),
-      updatedAt: asIso(user.updatedAt),
-      lastActiveAt: asIso(user.lastActiveAt),
+      phone: (rowValue(user, 'phone') as string | null) || null,
+      avatar: (rowValue(user, 'avatar') as string | null) || null,
+      balance: num(rowValue(user, 'balance')),
+      rating: num(rowValue(user, 'rating'), 5),
+      reviewsCount: num(rowValue(user, 'reviewsCount')),
+      isActive: bool(rowValue(user, 'isActive')),
+      createdAt: asIso(rowValue(user, 'createdAt')),
+      updatedAt: asIso(rowValue(user, 'updatedAt')),
+      lastActiveAt: asIso(rowValue(user, 'lastActiveAt')),
       stats: {
-        listingsCount: num(user.listingsCount),
-        activeListingsCount: num(user.activeListingsCount),
-        pendingListingsCount: num(user.pendingListingsCount),
-        soldListingsCount: num(user.soldListingsCount),
-        totalViews: num(user.totalViews),
-        favoritesCount: num(user.favoritesCount),
+        listingsCount: num(rowValue(user, 'listingsCount')),
+        activeListingsCount: num(rowValue(user, 'activeListingsCount')),
+        pendingListingsCount: num(rowValue(user, 'pendingListingsCount')),
+        soldListingsCount: num(rowValue(user, 'soldListingsCount')),
+        totalViews: num(rowValue(user, 'totalViews')),
+        favoritesCount: num(rowValue(user, 'favoritesCount')),
       },
       recentListings: listings.map((l) => ({
-        id: num(l.id),
-        title: String(l.title || ''),
-        status: String(l.status || ''),
-        views: num(l.views),
-        promotionType: (l.promotionType as string | null) || null,
-        promotionEnds: asIso(l.promotionEnds),
-        createdAt: asIso(l.createdAt),
+        id: num(rowValue(l, 'id')),
+        title: String(rowValue(l, 'title') || ''),
+        status: String(rowValue(l, 'status') || ''),
+        views: num(rowValue(l, 'views')),
+        promotionType: (rowValue(l, 'promotionType') as string | null) || null,
+        promotionEnds: asIso(rowValue(l, 'promotionEnds')),
+        createdAt: asIso(rowValue(l, 'createdAt')),
       })),
     });
   } catch (error: any) {

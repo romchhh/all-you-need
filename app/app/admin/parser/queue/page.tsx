@@ -2,19 +2,6 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import {
-  Bot,
-  CheckCircle2,
-  Clock,
-  Filter,
-  HelpCircle,
-  MessageSquare,
-  RefreshCw,
-  Send,
-  ShieldAlert,
-  Sparkles,
-  XCircle,
-} from 'lucide-react';
 
 type TabId =
   | 'pending_manual'
@@ -59,46 +46,46 @@ const TABS: { id: TabId; label: string; hint: string }[] = [
   {
     id: 'pending_manual',
     label: 'Ручна перевірка',
-    hint: 'Оголошення в Telegram-групі модерації — потрібні кнопки ✅/❌',
+    hint: 'Оголошення в Telegram-групі модерації',
   },
   {
     id: 'auto_published',
     label: 'Авто на МП',
-    hint: 'Бот опублікував на маркетплейс без участі модератора',
+    hint: 'Бот опублікував на маркетплейс без модератора',
   },
   {
     id: 'channel_pending',
     label: 'Канал очікує',
-    hint: 'На МП уже є; для Telegram-каналу послуг — «✅ У канал»',
+    hint: 'На МП уже є; для каналу потрібна кнопка в Telegram',
   },
   {
     id: 'skipped',
-    label: 'AI / фільтр skip',
-    hint: 'Пост не потрапив у чергу — відсіяно AI або правилами якості',
+    label: 'AI / фільтр',
+    hint: 'Пост відсіяно правилами якості або AI',
   },
   {
     id: 'rejected',
-    label: 'Відхилено модератором',
-    hint: 'Модератор натиснув ❌ у Telegram-групі',
+    label: 'Відхилено',
+    hint: 'Модератор відхилив у Telegram-групі',
   },
 ];
 
 const WORKFLOW_STEPS = [
   {
     title: '1. Парсинг каналу',
-    text: 'Бот зчитує нові пости з Telegram-груп/каналів і прогоняє їх через AI-фільтр.',
+    text: 'Бот зчитує нові пости з Telegram-груп і проганяє їх через фільтр.',
   },
   {
     title: '2. Автопублікація на МП',
-    text: 'Релевантні оголошення (товари та більшість послуг) бот публікує на маркетплейс автоматично — до ~450/день.',
+    text: 'Релевантні оголошення бот публікує на маркетплейс автоматично.',
   },
   {
     title: '3. Ручна модерація',
-    text: 'Якщо автопублікація не спрацювала (ліміт, якість, дублікат) — картка потрапляє в Telegram-групу модерації.',
+    text: 'Якщо автопублікація не спрацювала, картка потрапляє в групу модерації.',
   },
   {
     title: '4. Канали послуг',
-    text: 'Публікація в Telegram-канали Hamburg/Germany — лише вручну кнопкою «✅ У канал», навіть після автопублікації на МП.',
+    text: 'Публікація в Telegram-канали послуг лише вручну, навіть після автопублікації на МП.',
   },
 ];
 
@@ -119,14 +106,13 @@ export default function ParserQueuePage() {
   const [loading, setLoading] = useState(true);
   const [skipReasons, setSkipReasons] = useState<Array<{ reason: string; count: number }>>([]);
   const [channelFilter, setChannelFilter] = useState('');
-  const [showGuide, setShowGuide] = useState(true);
+  const [showGuide, setShowGuide] = useState(false);
+  const [error, setError] = useState('');
 
   const fetchStats = useCallback(async () => {
     try {
       const res = await fetch('/api/admin/parser/queue', { method: 'POST' });
-      if (res.ok) {
-        setStats(await res.json());
-      }
+      if (res.ok) setStats(await res.json());
     } catch {
       /* ignore */
     }
@@ -134,6 +120,7 @@ export default function ParserQueuePage() {
 
   const fetchItems = useCallback(async () => {
     setLoading(true);
+    setError('');
     try {
       const params = new URLSearchParams({ tab, limit: '50', days: '7' });
       if (channelFilter.trim()) params.set('channel', channelFilter.trim());
@@ -141,6 +128,7 @@ export default function ParserQueuePage() {
       if (!res.ok) {
         setItems([]);
         setTotal(0);
+        setError('Не вдалося завантажити чергу парсера');
         return;
       }
       const data = await res.json();
@@ -150,14 +138,15 @@ export default function ParserQueuePage() {
     } catch {
       setItems([]);
       setTotal(0);
+      setError('Помилка підключення до сервера');
     } finally {
       setLoading(false);
     }
   }, [tab, channelFilter]);
 
   useEffect(() => {
-    fetchStats();
-    fetchItems();
+    void fetchStats();
+    void fetchItems();
   }, [fetchStats, fetchItems]);
 
   const statCards = stats
@@ -167,12 +156,8 @@ export default function ParserQueuePage() {
           tab: 'auto_published' as TabId,
           label: 'Сьогодні авто МП',
           value: stats.autoPublishedToday,
-          period: 'сьогодні (календарний день)',
-          description:
-            'Скільки оголошень бот автоматично опублікував на маркетплейс сьогодні. Лічильник скидається опівночі за локальним часом сервера.',
-          icon: Sparkles,
-          tone: 'emerald' as const,
-          highlight: true,
+          period: 'сьогодні',
+          description: 'Скільки оголошень бот автоматично опублікував сьогодні.',
         },
         {
           key: 'pendingManual',
@@ -180,10 +165,7 @@ export default function ParserQueuePage() {
           label: 'Ручна перевірка',
           value: stats.pendingManual,
           period: PERIOD_NOTE,
-          description:
-            'Оголошення збережені в черзі, але ще не на маркетплейсі. Чекають рішення модератора в Telegram-групі (✅ опублікувати / ❌ відхилити).',
-          icon: Clock,
-          tone: 'amber' as const,
+          description: 'Записи в черзі, які ще чекають рішення модератора.',
         },
         {
           key: 'autoPublished',
@@ -191,10 +173,7 @@ export default function ParserQueuePage() {
           label: 'Авто на МП',
           value: stats.autoPublished,
           period: PERIOD_NOTE,
-          description:
-            'Успішно автопубліковані на маркетплейс оголошення — без ручного підтвердження. Включає товари та послуги.',
-          icon: CheckCircle2,
-          tone: 'green' as const,
+          description: 'Автопублікації на маркетплейс без ручного підтвердження.',
         },
         {
           key: 'channelPending',
@@ -202,21 +181,15 @@ export default function ParserQueuePage() {
           label: 'Канал очікує',
           value: stats.channelPending,
           period: PERIOD_NOTE,
-          description:
-            'Послуги вже на маркетплейсі (автопублікація), але ще не опубліковані в Telegram-каналі Hamburg/Germany. Потрібна кнопка «✅ У канал».',
-          icon: Send,
-          tone: 'blue' as const,
+          description: 'Послуги вже на маркетплейсі, але ще не в Telegram-каналі.',
         },
         {
           key: 'skipped',
           tab: 'skipped' as TabId,
-          label: 'AI / фільтр skip',
+          label: 'AI / фільтр',
           value: stats.skipped,
           period: PERIOD_NOTE,
-          description:
-            'Пости, які парсер навіть не додав у чергу: спам, новини, дублікати, «куплю/шукаю», низька якість або відхилення AI.',
-          icon: Filter,
-          tone: 'slate' as const,
+          description: 'Пости, які парсер навіть не додав у чергу.',
         },
         {
           key: 'rejected',
@@ -224,197 +197,167 @@ export default function ParserQueuePage() {
           label: 'Відхилено',
           value: stats.rejected,
           period: PERIOD_NOTE,
-          description:
-            'Оголошення, які модератор явно відхилив у Telegram-групі. На маркетплейс не потрапили (або зняті з модерації).',
-          icon: XCircle,
-          tone: 'rose' as const,
+          description: 'Оголошення, які модератор відхилив у Telegram-групі.',
         },
       ]
     : [];
 
   return (
-    <div className="p-4 md:p-6 max-w-6xl mx-auto">
-      <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+    <div className="space-y-6">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 mb-1">Парсер — черга</h1>
-          <p className="text-gray-600 text-sm md:text-base max-w-2xl">
-            Моніторинг потоку з Telegram-каналів: автопублікація на маркетплейс і ручна модерація
-            для каналів послуг.
+          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#787774]">Модерація</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#1A1A1A]">Парсер</h1>
+          <p className="mt-1 max-w-2xl text-sm text-[#787774]">
+            Потік з Telegram-каналів: автопублікація на маркетплейс і ручна модерація послуг.
           </p>
         </div>
         <button
           type="button"
           onClick={() => {
-            fetchStats();
-            fetchItems();
+            void fetchStats();
+            void fetchItems();
           }}
-          className="inline-flex items-center gap-2 self-start px-4 py-2 rounded-lg border border-gray-300 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50"
+          className="self-start rounded-md border border-[#EAEAEA] bg-white px-3 py-2 text-sm font-medium text-[#2F3437]"
         >
-          <RefreshCw className="h-4 w-4" />
-          Оновити все
+          Оновити
         </button>
+      </header>
+
+      <div className="rounded-lg border border-[#EAEAEA] bg-white p-4 text-sm text-[#2F3437]">
+        Маркетплейс публікується автоматично. Telegram-канали послуг підтверджуються лише вручну.
       </div>
 
-      <div className="mb-6 rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-4 md:p-5">
-        <div className="flex items-start gap-3">
-          <div className="rounded-lg bg-emerald-100 p-2 text-emerald-800">
-            <Bot className="h-5 w-5" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="font-semibold text-emerald-900">Як працює парсер</p>
-            <p className="text-sm text-emerald-800/90 mt-1">
-              <strong>Маркетплейс</strong> — автопублікація ботом (команда{' '}
-              <code className="rounded bg-white/80 px-1">/parse</code> або за розкладом).{' '}
-              <strong>Telegram-канали послуг</strong> — лише ручне підтвердження модератором.
-            </p>
-          </div>
+      {error ? (
+        <div className="rounded-lg border border-[#FDEBEC] bg-[#FDEBEC] px-4 py-3 text-sm text-[#9F2F2D]">
+          {error}
         </div>
-      </div>
+      ) : null}
 
-      {stats && (
+      {stats ? (
         <>
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
-              Зведена статистика
-            </h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-[#1A1A1A]">Зведена статистика</h2>
             <button
               type="button"
               onClick={() => setShowGuide((v) => !v)}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 hover:text-emerald-900"
+              className="text-xs font-medium text-[#787774] hover:text-[#1A1A1A]"
             >
-              <HelpCircle className="h-3.5 w-3.5" />
               {showGuide ? 'Сховати підказки' : 'Показати підказки'}
             </button>
           </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 mb-6">
-            {statCards.map(({ key: cardKey, tab: cardTab, ...card }) => (
-              <StatCard
-                key={cardKey}
-                {...card}
-                active={tab === cardTab}
-                showDescription={showGuide}
-                onClick={() => setTab(cardTab)}
-              />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {statCards.map((card) => (
+              <button
+                key={card.key}
+                type="button"
+                onClick={() => setTab(card.tab)}
+                className={`rounded-lg border bg-white p-4 text-left ${
+                  tab === card.tab ? 'border-[#1A1A1A]' : 'border-[#EAEAEA] hover:bg-[#FAFAF9]'
+                }`}
+              >
+                <div className="mb-2 flex items-start justify-between gap-2">
+                  <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#787774]">
+                    {card.label}
+                  </p>
+                  <span className="text-[10px] text-[#787774]">{card.period}</span>
+                </div>
+                <p className="text-2xl font-semibold tabular-nums text-[#1A1A1A]">{formatCount(card.value)}</p>
+                {showGuide ? (
+                  <p className="mt-2 text-xs leading-relaxed text-[#787774]">{card.description}</p>
+                ) : null}
+              </button>
             ))}
           </div>
         </>
-      )}
+      ) : null}
 
-      {showGuide && (
-        <div className="mb-6 rounded-xl border border-gray-200 bg-white p-4 md:p-5 shadow-sm">
-          <h3 className="font-semibold text-gray-900 mb-3 flex items-center gap-2">
-            <MessageSquare className="h-4 w-4 text-gray-500" />
-            Покроковий процес
-          </h3>
+      {showGuide ? (
+        <div className="rounded-lg border border-[#EAEAEA] bg-white p-4">
+          <h3 className="mb-3 text-sm font-semibold text-[#1A1A1A]">Покроковий процес</h3>
           <ol className="grid gap-3 md:grid-cols-2">
             {WORKFLOW_STEPS.map((step) => (
-              <li
-                key={step.title}
-                className="rounded-lg border border-gray-100 bg-gray-50/80 px-3 py-2.5 text-sm"
-              >
-                <p className="font-medium text-gray-900">{step.title}</p>
-                <p className="text-gray-600 mt-0.5 leading-snug">{step.text}</p>
+              <li key={step.title} className="rounded-md bg-[#F7F6F3] px-3 py-2.5 text-sm">
+                <p className="font-medium text-[#1A1A1A]">{step.title}</p>
+                <p className="mt-0.5 text-[#787774]">{step.text}</p>
               </li>
             ))}
           </ol>
-          <p className="mt-4 text-xs text-gray-500 flex items-start gap-1.5">
-            <ShieldAlert className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-            Натисніть на картку статистики — відкриється відповідна вкладка зі списком записів.
-            Числа в картках (крім «Сьогодні») — {PERIOD_NOTE.toLowerCase()}.
-          </p>
         </div>
-      )}
+      ) : null}
 
-      <div className="mb-4">
-        <p className="text-xs font-medium uppercase tracking-wide text-gray-500 mb-2">Вкладки списку</p>
-        <div className="flex flex-wrap gap-2">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              className={`px-3 py-2 rounded-lg text-sm font-medium transition-all border ${
-                tab === t.id
-                  ? 'bg-emerald-700 text-white border-emerald-700 shadow-sm'
-                  : 'bg-white text-gray-700 border-gray-200 hover:border-gray-300 hover:bg-gray-50'
-              }`}
-              title={t.hint}
-            >
-              <span>{t.label}</span>
-              {tab === t.id && (
-                <span className="block text-[10px] font-normal opacity-90 mt-0.5 max-w-[220px] leading-tight">
-                  {t.hint}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
+      <div className="flex max-w-full gap-1 overflow-x-auto rounded-lg border border-[#EAEAEA] bg-white p-1">
+        {TABS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setTab(item.id)}
+            title={item.hint}
+            className={`shrink-0 rounded-md px-3 py-2 text-sm font-medium ${
+              tab === item.id ? 'bg-[#1A1A1A] text-white' : 'text-[#2F3437] hover:bg-[#F0EFEC]'
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
       </div>
 
-      <div className="mb-4 flex flex-col sm:flex-row gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row">
         <input
           type="text"
           placeholder="Фільтр каналу (@username)"
           value={channelFilter}
           onChange={(e) => setChannelFilter(e.target.value)}
-          className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500"
+          className="w-full flex-1 rounded-md border border-[#EAEAEA] bg-white px-3 py-2 text-sm text-[#1A1A1A] outline-none focus:border-[#1A1A1A]"
         />
         <button
           type="button"
-          onClick={fetchItems}
-          className="px-4 py-2 bg-gray-900 text-white rounded-lg text-sm font-medium hover:bg-gray-800"
+          onClick={() => void fetchItems()}
+          className="rounded-md bg-[#1A1A1A] px-3 py-2 text-sm font-medium text-white"
         >
-          Застосувати фільтр
+          Застосувати
         </button>
       </div>
 
-      {tab === 'skipped' && skipReasons.length > 0 && (
-        <div className="mb-4 p-4 bg-amber-50 border border-amber-200 rounded-xl text-sm">
-          <p className="font-medium text-amber-900 mb-2">Топ причин skip (7 днів)</p>
-          <p className="text-xs text-amber-800/80 mb-2">
-            Чому пости не потрапили в чергу модерації — дублікат, спам, «не оголошення», AI тощо.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {skipReasons.map((r) => (
+      {tab === 'skipped' && skipReasons.length > 0 ? (
+        <div className="rounded-lg border border-[#EAEAEA] bg-white p-4 text-sm">
+          <p className="font-medium text-[#1A1A1A]">Топ причин skip за 7 днів</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {skipReasons.map((reason) => (
               <span
-                key={r.reason}
-                className="px-2.5 py-1 bg-white rounded-md border border-amber-200 text-amber-900 text-xs font-medium"
+                key={reason.reason}
+                className="rounded-md border border-[#EAEAEA] bg-[#F7F6F3] px-2.5 py-1 text-xs text-[#1A1A1A]"
               >
-                {r.reason}: {formatCount(r.count)}
+                {reason.reason}: {formatCount(reason.count)}
               </span>
             ))}
           </div>
         </div>
-      )}
+      ) : null}
 
       {loading ? (
-        <div className="flex justify-center py-16">
-          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-emerald-600" />
+        <div className="flex min-h-[20vh] items-center justify-center text-sm text-[#787774]">
+          Завантаження…
         </div>
       ) : items.length === 0 ? (
-        <div className="bg-white rounded-xl border border-dashed border-gray-300 p-10 text-center text-gray-500">
-          <p className="font-medium text-gray-700 mb-1">Немає записів</p>
-          <p className="text-sm">У цій вкладці за останні 7 днів (з урахуванням фільтра каналу)</p>
+        <div className="rounded-lg border border-dashed border-[#EAEAEA] bg-white p-8 text-center text-sm text-[#787774]">
+          У цій вкладці за останні 7 днів записів немає
         </div>
       ) : (
         <>
-          <p className="text-sm text-gray-600 mb-3">
-            Знайдено: <strong className="text-gray-900">{formatCount(total)}</strong>
+          <p className="text-sm text-[#787774]">
+            Знайдено: <strong className="text-[#1A1A1A]">{formatCount(total)}</strong>
             {channelFilter.trim() ? ` · канал «${channelFilter.trim()}»` : ''}
           </p>
-          <div className="space-y-4">
+          <div className="space-y-3">
             {items.map((item) => (
-              <article
-                key={`${tab}-${item.id}`}
-                className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm hover:border-gray-300 transition-colors"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
-                  <div>
-                    <h2 className="font-semibold text-gray-900">
+              <article key={`${tab}-${item.id}`} className="rounded-lg border border-[#EAEAEA] bg-white p-4">
+                <div className="mb-2 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0">
+                    <h2 className="break-words text-sm font-semibold text-[#1A1A1A]">
                       {item.title || item.skip_reason || `ID ${item.id}`}
                     </h2>
-                    <p className="text-xs text-gray-500 mt-0.5">
+                    <p className="mt-0.5 text-xs text-[#787774]">
                       @{item.source_channel}
                       {item.source_city ? ` · ${item.source_city}` : ''}
                       {item.category ? ` · ${item.category}` : ''}
@@ -422,163 +365,64 @@ export default function ParserQueuePage() {
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {item.marketplace_listing_id && (
+                    {item.marketplace_listing_id ? (
                       <Link
                         href={`/admin/listings/${item.marketplace_listing_id}`}
-                        className="text-xs px-2.5 py-1 bg-emerald-50 text-emerald-800 rounded-md font-medium hover:bg-emerald-100"
+                        className="rounded-md bg-[#F0EFEC] px-2.5 py-1 text-xs font-medium text-[#1A1A1A]"
                       >
                         МП #{item.marketplace_listing_id}
                       </Link>
-                    )}
-                    {item.msg_link && (
+                    ) : null}
+                    {item.msg_link ? (
                       <a
                         href={item.msg_link}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-xs px-2.5 py-1 bg-blue-50 text-blue-800 rounded-md font-medium hover:bg-blue-100"
+                        className="rounded-md border border-[#EAEAEA] px-2.5 py-1 text-xs font-medium text-[#1A1A1A]"
                       >
                         Оригінал
                       </a>
-                    )}
+                    ) : null}
                   </div>
                 </div>
 
-                {(item.review_note || item.skip_reason) && (
-                  <p className="text-sm text-amber-900 bg-amber-50 rounded-lg px-3 py-2 mb-2 border border-amber-100">
+                {item.review_note || item.skip_reason ? (
+                  <p className="mb-2 rounded-md bg-[#FBF3DB] px-3 py-2 text-sm text-[#956400]">
                     {item.review_note || item.skip_reason}
                   </p>
-                )}
+                ) : null}
 
-                {item.description && (
-                  <p className="text-sm text-gray-700 line-clamp-3 mb-2">{item.description}</p>
-                )}
-                {item.raw_text_preview && !item.description && (
-                  <p className="text-sm text-gray-600 line-clamp-3 mb-2">{item.raw_text_preview}</p>
-                )}
+                {item.description ? (
+                  <p className="mb-2 line-clamp-3 text-sm text-[#2F3437]">{item.description}</p>
+                ) : null}
+                {item.raw_text_preview && !item.description ? (
+                  <p className="mb-2 line-clamp-3 text-sm text-[#787774]">{item.raw_text_preview}</p>
+                ) : null}
 
-                {item.images && item.images.length > 0 && (
-                  <div className="flex gap-2 overflow-x-auto mt-2">
+                {item.images && item.images.length > 0 ? (
+                  <div className="mt-2 flex gap-2 overflow-x-auto">
                     {item.images.slice(0, 4).map((img) => (
-                      // eslint-disable-next-line @next/next/no-img-element
                       <img
                         key={img}
                         src={parsedImageUrl(img)}
                         alt=""
-                        className="h-16 w-16 object-cover rounded-lg border"
+                        className="h-16 w-16 shrink-0 rounded-md border border-[#EAEAEA] object-cover"
                       />
                     ))}
                   </div>
-                )}
+                ) : null}
 
-                {tab === 'pending_manual' && (
-                  <p className="text-xs text-amber-800 bg-amber-50/80 rounded-md px-2 py-1.5 mt-2 inline-block">
-                    Підтвердіть у Telegram-групі модерації (кнопки ✅ / ❌)
-                  </p>
-                )}
-                {tab === 'channel_pending' && (
-                  <p className="text-xs text-blue-800 bg-blue-50 rounded-md px-2 py-1.5 mt-2 inline-block">
-                    На МП уже є — для каналу натисніть «✅ У канал» у Telegram
-                  </p>
-                )}
+                {tab === 'pending_manual' ? (
+                  <p className="mt-2 text-xs text-[#956400]">Підтвердіть у Telegram-групі модерації</p>
+                ) : null}
+                {tab === 'channel_pending' ? (
+                  <p className="mt-2 text-xs text-[#1F6C9F]">На МП уже є — для каналу підтвердіть у Telegram</p>
+                ) : null}
               </article>
             ))}
           </div>
         </>
       )}
     </div>
-  );
-}
-
-type StatTone = 'emerald' | 'amber' | 'green' | 'blue' | 'slate' | 'rose';
-
-const TONE_STYLES: Record<
-  StatTone,
-  { card: string; icon: string; value: string; ring: string }
-> = {
-  emerald: {
-    card: 'bg-gradient-to-br from-emerald-50 to-white border-emerald-200',
-    icon: 'bg-emerald-100 text-emerald-700',
-    value: 'text-emerald-900',
-    ring: 'ring-emerald-400',
-  },
-  amber: {
-    card: 'bg-gradient-to-br from-amber-50 to-white border-amber-200',
-    icon: 'bg-amber-100 text-amber-700',
-    value: 'text-amber-900',
-    ring: 'ring-amber-400',
-  },
-  green: {
-    card: 'bg-gradient-to-br from-green-50 to-white border-green-200',
-    icon: 'bg-green-100 text-green-700',
-    value: 'text-green-900',
-    ring: 'ring-green-400',
-  },
-  blue: {
-    card: 'bg-gradient-to-br from-blue-50 to-white border-blue-200',
-    icon: 'bg-blue-100 text-blue-700',
-    value: 'text-blue-900',
-    ring: 'ring-blue-400',
-  },
-  slate: {
-    card: 'bg-gradient-to-br from-slate-50 to-white border-slate-200',
-    icon: 'bg-slate-100 text-slate-600',
-    value: 'text-slate-900',
-    ring: 'ring-slate-400',
-  },
-  rose: {
-    card: 'bg-gradient-to-br from-rose-50 to-white border-rose-200',
-    icon: 'bg-rose-100 text-rose-700',
-    value: 'text-rose-900',
-    ring: 'ring-rose-400',
-  },
-};
-
-function StatCard({
-  label,
-  value,
-  period,
-  description,
-  icon: Icon,
-  tone,
-  highlight = false,
-  active = false,
-  showDescription = true,
-  onClick,
-}: {
-  label: string;
-  value: number;
-  period: string;
-  description: string;
-  icon: typeof Sparkles;
-  tone: StatTone;
-  highlight?: boolean;
-  active?: boolean;
-  showDescription?: boolean;
-  onClick: () => void;
-}) {
-  const s = TONE_STYLES[tone];
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`text-left rounded-xl border p-4 transition-all hover:shadow-md focus:outline-none focus-visible:ring-2 ${s.card} ${
-        active ? `ring-2 ${s.ring} shadow-sm` : ''
-      } ${highlight ? 'sm:col-span-2 xl:col-span-1' : ''}`}
-    >
-      <div className="flex items-start justify-between gap-2 mb-2">
-        <div className={`rounded-lg p-2 ${s.icon}`}>
-          <Icon className="h-4 w-4" />
-        </div>
-        <span className="text-[10px] uppercase tracking-wide text-gray-500 font-medium">{period}</span>
-      </div>
-      <p className="text-xs font-medium text-gray-600 mb-0.5">{label}</p>
-      <p className={`text-2xl md:text-3xl font-bold tabular-nums ${s.value}`}>
-        {formatCount(value)}
-      </p>
-      {showDescription && (
-        <p className="text-xs text-gray-600 mt-2 leading-relaxed line-clamp-3">{description}</p>
-      )}
-      <p className="text-[10px] text-gray-400 mt-2">Натисніть → список</p>
-    </button>
   );
 }

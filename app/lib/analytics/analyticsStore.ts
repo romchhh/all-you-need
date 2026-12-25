@@ -196,7 +196,7 @@ export async function getAnalyticsSummary(days = 30): Promise<AnalyticsSummary> 
        WHERE datetime(ae.createdAt) >= datetime(?)
          AND ae.eventName = 'contact_seller'
          AND ae.entityType = 'listing'
-       GROUP BY ae.entityId
+       GROUP BY ae.entityId, l.title
        ORDER BY count DESC
        LIMIT 15`,
       sinceIso
@@ -213,7 +213,7 @@ export async function getAnalyticsSummary(days = 30): Promise<AnalyticsSummary> 
        WHERE datetime(ae.createdAt) >= datetime(?)
          AND ae.eventName = 'listing_view'
          AND ae.entityType = 'listing'
-       GROUP BY ae.entityId
+       GROUP BY ae.entityId, l.title
        ORDER BY count DESC
        LIMIT 15`,
       sinceIso

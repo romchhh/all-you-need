@@ -23,8 +23,20 @@ export async function POST(
 
     const body = await request.json();
     const { status } = body;
+    const preferTelegram =
+      body.source === 'telegram' || request.nextUrl.searchParams.get('source') === 'telegram';
 
-    const validStatuses = ['pending', 'approved', 'active', 'sold', 'expired', 'hidden'];
+    const validStatuses = [
+      'pending',
+      'pending_moderation',
+      'approved',
+      'active',
+      'sold',
+      'expired',
+      'hidden',
+      'deactivated',
+      'rejected',
+    ];
     if (!status || !validStatuses.includes(status)) {
       return NextResponse.json(
         { error: 'Invalid status' },
@@ -34,6 +46,34 @@ export async function POST(
 
     // Оновлюємо статус
     const nowStr = nowSQLite();
+
+    const telegramRows = await prisma.$queryRawUnsafe(
+      `SELECT id FROM TelegramListing WHERE id = ?`,
+      listingId
+    ) as Array<{ id: number }>;
+    const marketplaceRows = await prisma.$queryRawUnsafe(
+      `SELECT id FROM Listing WHERE id = ?`,
+      listingId
+    ) as Array<{ id: number }>;
+
+    const updateTelegram = preferTelegram
+      ? telegramRows.length > 0
+      : marketplaceRows.length === 0 && telegramRows.length > 0;
+
+    if (updateTelegram) {
+      if (telegramRows.length === 0) {
+        return NextResponse.json({ error: 'Listing not found' }, { status: 404 });
+      }
+      await executeWithRetry(() =>
+        prisma.$executeRawUnsafe(
+          `UPDATE TelegramListing SET status = ?, updatedAt = ? WHERE id = ?`,
+          status,
+          nowStr,
+          listingId
+        )
+      );
+      return NextResponse.json({ success: true, status, source: 'telegram' });
+    }
     
     // Якщо статус змінюється на 'active', також оновлюємо publishedAt та moderationStatus
     if (status === 'active') {

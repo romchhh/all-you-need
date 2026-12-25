@@ -126,6 +126,8 @@ export function ListingEditor({
   const [deleting, setDeleting] = useState(false);
   const [showPackageModal, setShowPackageModal] = useState(false);
   const [buyingPackage, setBuyingPackage] = useState(false);
+  const [packagePayMethod, setPackagePayMethod] = useState<'balance' | 'direct'>('balance');
+  const [walletBalance, setWalletBalance] = useState<number | null>(null);
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
   const [conditionOpen, setConditionOpen] = useState(false);
   const [currencyOpen, setCurrencyOpen] = useState(false);
@@ -394,24 +396,33 @@ export function ListingEditor({
   ];
   const selectedCondition = conditions.find((c) => c.value === condition) || conditions[2];
   const menu = findMenuCategory(selectedNavId);
-  const chipIdle =
-    'border-[var(--tg-border)] bg-white text-[var(--tg-ink)] hover:border-[var(--tg-olive)]/40';
-  const chipOn = 'border-[var(--tg-olive)] bg-[var(--tg-lime)] text-[var(--tg-ink)]';
+  const chipIdle = 'tg-chip';
+  const chipOn = 'tg-chip tg-chip-on';
+
+  useEffect(() => {
+    if (!showPackageModal) return;
+    void fetch('/api/listings/packages')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && typeof data.walletBalance === 'number') setWalletBalance(data.walletBalance);
+      })
+      .catch(() => undefined);
+  }, [showPackageModal]);
 
   return (
-    <form onSubmit={onSubmit} className="mx-auto max-w-lg pb-36 lg:max-w-5xl">
-      <div className="mb-4 flex items-start justify-between gap-3">
+    <form onSubmit={onSubmit} className="pb-36">
+      <div className="mb-6 flex items-start justify-between gap-3">
         <div>
           <Link
-            href={withLang('/sell', lang)}
+            href={withLang(isEdit ? '/profile' : '/sell', lang)}
             className="text-[13px] font-medium text-[var(--tg-muted)] hover:text-[var(--tg-ink)]"
           >
             ← {uk ? 'Назад' : 'Назад'}
           </Link>
-          <h1 className="mt-2 text-lg font-bold leading-tight text-[var(--tg-ink)]">
+          <h1 className="tg-page-title mt-3">
             {isEdit ? t.editListing : t.createListing}
           </h1>
-          <p className="mt-1 text-[12px] text-[var(--tg-muted)]">{t.draftHint}</p>
+          <p className="tg-page-lead">{t.draftHint}</p>
         </div>
         {!isEdit ? (
           <span className="rounded-full bg-[var(--tg-lime-soft)] px-3 py-1 text-[11px] font-semibold text-[var(--tg-olive)]">
@@ -630,7 +641,7 @@ export function ListingEditor({
           <label className="mb-3 block text-sm font-medium text-[var(--tg-ink)]">
             {uk ? 'Розділ *' : 'Раздел *'}
           </label>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="flex flex-wrap gap-2">
             {WEB_CATEGORIES.map((cat) => {
               const active = selectedNavId === cat.id;
               return (
@@ -649,9 +660,7 @@ export function ListingEditor({
                       setSubcategory('');
                     }
                   }}
-                  className={`rounded-xl border-2 px-4 py-3 text-left text-sm font-medium ${
-                    active ? chipOn : chipIdle
-                  }`}
+                  className={active ? chipOn : chipIdle}
                 >
                   {t.categories[cat.localeKey]}
                 </button>
@@ -670,9 +679,7 @@ export function ListingEditor({
                 <button
                   type="button"
                   onClick={() => setSubcategory('')}
-                  className={`rounded-xl border-2 px-4 py-2 text-sm ${
-                    subcategory === '' ? chipOn : chipIdle
-                  }`}
+                  className={subcategory === '' ? chipOn : chipIdle}
                 >
                   {uk ? 'Усі типи' : 'Все типы'}
                 </button>
@@ -682,9 +689,7 @@ export function ListingEditor({
                   key={item.id}
                   type="button"
                   onClick={() => setSubcategory(item.id)}
-                  className={`rounded-xl border-2 px-4 py-2 text-sm ${
-                    subcategory === item.id ? chipOn : chipIdle
-                  }`}
+                  className={subcategory === item.id ? chipOn : chipIdle}
                 >
                   {formatSubcategoryLabel(item.id, lang === 'uk' ? 'uk' : 'ru') || item.id}
                 </button>
@@ -821,18 +826,18 @@ export function ListingEditor({
         ) : null}
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--tg-border)] bg-white/95 px-4 py-3 backdrop-blur-md safe-bottom">
-        <div className="mx-auto flex max-w-lg gap-2 lg:max-w-5xl">
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--tg-border)] bg-white/95 py-3 backdrop-blur-md safe-bottom">
+        <div className="tg-container flex gap-2">
           <Link
             href={withLang(isEdit ? '/profile' : '/sell', lang)}
-            className="flex flex-1 items-center justify-center rounded-xl border border-[var(--tg-border)] py-3 text-sm font-medium text-[var(--tg-ink)]"
+            className="inline-flex h-12 flex-1 items-center justify-center rounded-full border border-[var(--tg-border)] text-sm font-semibold text-[var(--tg-ink)]"
           >
             {uk ? 'Скасувати' : 'Отмена'}
           </Link>
           <button
             type="submit"
             disabled={loading || addingPhotos}
-            className="flex flex-1 items-center justify-center rounded-xl bg-[var(--tg-lime)] py-3 text-sm font-semibold text-[var(--tg-ink)] disabled:opacity-50"
+            className="tg-btn-lime h-12 flex-1 justify-center text-sm disabled:opacity-50"
           >
             {loading
               ? uk
@@ -856,7 +861,24 @@ export function ListingEditor({
                 ? 'Безкоштовне оголошення вже використано. Купіть пакет і спробуйте знову.'
                 : 'Бесплатное объявление уже использовано. Купите пакет и попробуйте снова.'}
             </p>
-            <div className="mt-5 grid gap-2.5">
+            <div className="mt-4 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setPackagePayMethod('balance')}
+                className={packagePayMethod === 'balance' ? 'tg-chip tg-chip-on' : 'tg-chip'}
+              >
+                {uk ? 'З балансу' : 'С баланса'}
+                {walletBalance != null ? ` · €${walletBalance.toFixed(2)}` : ''}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPackagePayMethod('direct')}
+                className={packagePayMethod === 'direct' ? 'tg-chip tg-chip-on' : 'tg-chip'}
+              >
+                {uk ? 'Карткою' : 'Картой'}
+              </button>
+            </div>
+            <div className="mt-4 grid gap-2.5">
               {(Object.keys(PACKAGE_PRICES) as PackageType[]).map((key) => {
                 const pkg = PACKAGE_PRICES[key];
                 return (
@@ -874,13 +896,19 @@ export function ListingEditor({
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
                               packageType: key,
-                              paymentMethod: 'direct',
+                              paymentMethod: packagePayMethod,
                               lang: uk ? 'uk' : 'ru',
                             }),
                           });
                           const data = await res.json();
                           if (!res.ok) {
-                            setError(data.error || t.authError);
+                            setError(
+                              data.error === 'Insufficient balance'
+                                ? uk
+                                  ? 'Недостатньо коштів на балансі'
+                                  : 'Недостаточно средств на балансе'
+                                : data.error || t.authError,
+                            );
                             return;
                           }
                           if (data.pageUrl) {
@@ -900,7 +928,7 @@ export function ListingEditor({
                         }
                       })();
                     }}
-                    className="flex items-center justify-between rounded-2xl border border-[var(--tg-border)] bg-[var(--tg-surface)]/50 px-4 py-3.5 text-left text-[13px] font-semibold"
+                    className="flex items-center justify-between rounded-2xl bg-[var(--tg-surface)] px-4 py-3.5 text-left text-[13px] font-semibold"
                   >
                     <span>
                       {pkg.count} {uk ? 'оголошень' : 'объявлений'}

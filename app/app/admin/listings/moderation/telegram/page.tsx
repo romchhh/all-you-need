@@ -223,23 +223,23 @@ export default function TelegramModerationPage() {
                         </span>
                       </div>
                       <div>
-                        <span className="text-gray-500">Категорія:</span>
-                        <span className="ml-2 font-medium text-gray-900">{listing.category}</span>
+                        <span className="text-[#787774]">Категорія:</span>
+                        <span className="ml-2 font-medium text-[#1A1A1A]">{listing.category}</span>
                       </div>
                       <div>
-                        <span className="text-gray-500">Локація:</span>
-                        <span className="ml-2 font-medium text-gray-900">{listing.location || 'Не вказано'}</span>
+                        <span className="text-[#787774]">Локація:</span>
+                        <span className="ml-2 font-medium text-[#1A1A1A]">{listing.location || 'Не вказано'}</span>
                       </div>
                       <div>
-                        <span className="text-gray-500">Користувач:</span>
-                        <span className="ml-2 font-medium text-gray-900">
+                        <span className="text-[#787774]">Користувач:</span>
+                        <span className="ml-2 font-medium text-[#1A1A1A]">
                           {listing.user.firstName || ''} {listing.user.lastName || ''}
                           {listing.user.username && ` (@${listing.user.username})`}
                         </span>
                       </div>
                       <div>
-                        <span className="text-gray-500">Створено:</span>
-                        <span className="ml-2 font-medium text-gray-900">
+                        <span className="text-[#787774]">Створено:</span>
+                        <span className="ml-2 font-medium text-[#1A1A1A]">
                           {new Date(listing.createdAt).toLocaleDateString('uk-UA', {
                             year: 'numeric',
                             month: 'long',

@@ -10,6 +10,9 @@ interface ImportResult {
   errors: string[];
 }
 
+const fileClass =
+  'block w-full text-sm text-[#787774] file:mr-3 file:rounded-md file:border-0 file:bg-[#F0EFEC] file:px-3 file:py-2 file:text-sm file:font-medium file:text-[#1A1A1A]';
+
 export default function ImportListingsPage() {
   const router = useRouter();
   const [jsonFile, setJsonFile] = useState<File | null>(null);
@@ -17,18 +20,6 @@ export default function ImportListingsPage() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [progress, setProgress] = useState('');
-
-  const handleJsonChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      setJsonFile(e.target.files[0]);
-    }
-  };
-
-  const handleZipChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      setZipFile(e.target.files[0]);
-    }
-  };
 
   const handleImport = async () => {
     if (!jsonFile) {
@@ -43,17 +34,13 @@ export default function ImportListingsPage() {
     try {
       const formData = new FormData();
       formData.append('json', jsonFile);
-      if (zipFile) {
-        formData.append('zip', zipFile);
-      }
+      if (zipFile) formData.append('zip', zipFile);
 
       const response = await fetch('/api/admin/listings/import', {
         method: 'POST',
         body: formData,
       });
-
       const data = await response.json();
-
       if (!response.ok) {
         throw new Error(data.error || 'Помилка імпорту');
       }
@@ -64,10 +51,8 @@ export default function ImportListingsPage() {
         skipped: data.skipped || 0,
         errors: data.errors || [],
       });
-
-      setProgress('Імпорт завершено!');
+      setProgress('Імпорт завершено');
     } catch (error) {
-      console.error('Import error:', error);
       setResult({
         success: 0,
         failed: 0,
@@ -80,117 +65,89 @@ export default function ImportListingsPage() {
   };
 
   return (
-    <div className="p-6 max-w-4xl mx-auto">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">
-          Імпорт оголошень
-        </h1>
-        <p className="text-gray-600">
-          Завантажте JSON файл з оголошеннями та ZIP архів з фотографіями
+    <div className="space-y-6">
+      <header>
+        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#787774]">Каталог</p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#1A1A1A]">Імпорт оголошень</h1>
+        <p className="mt-1 text-sm text-[#787774]">
+          JSON з оголошеннями та за потреби ZIP з фотографіями
         </p>
-      </div>
+      </header>
 
-      <div className="bg-white rounded-lg shadow-md p-6 space-y-6">
-        {/* JSON файл */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            JSON файл з оголошеннями <span className="text-red-500">*</span>
-          </label>
+      <section className="space-y-5 rounded-lg border border-[#EAEAEA] bg-white p-4 sm:p-5">
+        <label className="block">
+          <span className="mb-2 block text-sm font-medium text-[#1A1A1A]">JSON файл з оголошеннями</span>
           <input
             type="file"
             accept=".json,application/json"
-            onChange={handleJsonChange}
-            className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
+            onChange={(e) => setJsonFile(e.target.files?.[0] || null)}
+            className={fileClass}
             disabled={loading}
           />
-          {jsonFile && (
-            <p className="mt-2 text-sm text-gray-600">
+          {jsonFile ? (
+            <p className="mt-2 text-sm text-[#787774]">
               Вибрано: {jsonFile.name} ({(jsonFile.size / 1024).toFixed(2)} KB)
             </p>
-          )}
-        </div>
+          ) : null}
+        </label>
 
-        {/* ZIP файл */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            ZIP архів з фотографіями (опціонально)
-          </label>
+        <label className="block">
+          <span className="mb-2 block text-sm font-medium text-[#1A1A1A]">ZIP з фотографіями</span>
           <input
             type="file"
             accept=".zip,application/zip"
-            onChange={handleZipChange}
-            className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
+            onChange={(e) => setZipFile(e.target.files?.[0] || null)}
+            className={fileClass}
             disabled={loading}
           />
-          {zipFile && (
-            <p className="mt-2 text-sm text-gray-600">
+          {zipFile ? (
+            <p className="mt-2 text-sm text-[#787774]">
               Вибрано: {zipFile.name} ({(zipFile.size / 1024 / 1024).toFixed(2)} MB)
             </p>
-          )}
-        </div>
+          ) : null}
+        </label>
 
-        {/* Кнопка імпорту */}
-        <div className="flex gap-4">
+        <div className="flex flex-col gap-2 sm:flex-row">
           <button
-            onClick={handleImport}
+            type="button"
+            onClick={() => void handleImport()}
             disabled={loading || !jsonFile}
-            className="px-6 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
+            className="rounded-md bg-[#1A1A1A] px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
           >
-            {loading ? 'Імпорт...' : 'Почати імпорт'}
+            {loading ? 'Імпорт…' : 'Почати імпорт'}
           </button>
           <button
-            onClick={() => router.back()}
-            className="px-6 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300"
+            type="button"
+            onClick={() => router.push('/admin/listings?source=marketplace')}
+            className="rounded-md border border-[#EAEAEA] bg-white px-4 py-2 text-sm font-medium text-[#2F3437]"
           >
-            Назад
+            До оголошень
           </button>
         </div>
 
-        {/* Прогрес */}
-        {loading && progress && (
-          <div className="mt-4 p-4 bg-blue-50 rounded-md">
-            <p className="text-blue-800">{progress}</p>
-          </div>
-        )}
+        {loading && progress ? (
+          <div className="rounded-md bg-[#F7F6F3] px-3 py-2 text-sm text-[#1A1A1A]">{progress}</div>
+        ) : null}
 
-        {/* Результати */}
-        {result && (
-          <div className={`mt-4 p-4 rounded-md ${
-            result.failed === 0 ? 'bg-green-50' : 'bg-yellow-50'
-          }`}>
-            <h3 className="font-semibold mb-2">
-              Результати імпорту:
-            </h3>
-            <p className="text-green-700">
-              Успішно імпортовано: <strong>{result.success}</strong>
-            </p>
-            {result.failed > 0 && (
-              <p className="text-red-700 mt-1">
-                Помилок: <strong>{result.failed}</strong>
-              </p>
-            )}
-            {result.skipped > 0 && (
-              <p className="text-gray-700 mt-1">
-                Пропущено дублікатів: <strong>{result.skipped}</strong>
-              </p>
-            )}
-            {result.errors.length > 0 && (
-              <div className="mt-3">
-                <p className="font-semibold text-red-700 mb-1">Помилки:</p>
-                <ul className="list-disc list-inside text-sm text-red-600 space-y-1">
-                  {result.errors.map((error, index) => (
-                    <li key={index}>{error}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
+        {result ? (
+          <div className="rounded-md border border-[#EAEAEA] bg-[#F7F6F3] p-4 text-sm">
+            <p className="font-medium text-[#1A1A1A]">Результати імпорту</p>
+            <p className="mt-2 text-[#346538]">Успішно: {result.success}</p>
+            {result.failed > 0 ? <p className="text-[#9F2F2D]">Помилок: {result.failed}</p> : null}
+            {result.skipped > 0 ? <p className="text-[#787774]">Пропущено дублікатів: {result.skipped}</p> : null}
+            {result.errors.length > 0 ? (
+              <ul className="mt-2 list-disc space-y-1 pl-4 text-[#9F2F2D]">
+                {result.errors.map((error, index) => (
+                  <li key={index}>{error}</li>
+                ))}
+              </ul>
+            ) : null}
           </div>
-        )}
+        ) : null}
 
-        {/* Інструкція */}
-        <div className="mt-6 p-4 bg-gray-50 rounded-md">
-          <h3 className="font-semibold mb-2">Формат JSON файлу:</h3>
-          <pre className="text-xs bg-white p-3 rounded border overflow-x-auto">
+        <div className="rounded-lg bg-[#F7F6F3] p-4">
+          <h2 className="mb-2 text-sm font-semibold text-[#1A1A1A]">Формат JSON</h2>
+          <pre className="admin-table-wrap max-w-full overflow-x-auto rounded-md border border-[#EAEAEA] bg-white p-3 text-xs text-[#1A1A1A]">
 {`[
   {
     "telegramId": "123456789",
@@ -207,11 +164,11 @@ export default function ImportListingsPage() {
   }
 ]`}
           </pre>
-          <p className="text-sm text-gray-600 mt-2">
-            Фотографії в ZIP архіві повинні мати ті ж назви, що вказані в полі "images" кожного оголошення.
+          <p className="mt-2 text-sm text-[#787774]">
+            Назви фото в ZIP мають збігатися з полем images кожного оголошення.
           </p>
         </div>
-      </div>
+      </section>
     </div>
   );
 }

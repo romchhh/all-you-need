@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { categories } from '@/constants/categories';
 
 interface Listing {
@@ -38,10 +38,38 @@ interface Listing {
   favoritesCount: number;
 }
 
+const fieldClass =
+  'w-full rounded-md border border-[#EAEAEA] bg-white px-3 py-2 text-sm text-[#1A1A1A] outline-none focus:border-[#1A1A1A]';
+
+function statusLabel(status: string) {
+  const map: Record<string, string> = {
+    pending_moderation: 'На модерації',
+    pending: 'На модерації',
+    approved: 'Схвалено',
+    active: 'Активне',
+    sold: 'Продано',
+    deactivated: 'Знято',
+    rejected: 'Відхилено',
+    expired: 'Прострочено',
+    hidden: 'Приховано',
+  };
+  return map[status] || status;
+}
+
+function promotionLabel(type: string) {
+  const first = type.split(',')[0]?.trim();
+  if (first === 'vip') return 'VIP';
+  if (first === 'top_category') return 'ТОП категорії';
+  if (first === 'highlighted') return 'Виділення';
+  return type;
+}
+
 export default function AdminListingDetailPage() {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const id = params?.id as string;
+  const sourceParam = searchParams?.get('source') === 'telegram' ? 'telegram' : '';
   const [listing, setListing] = useState<Listing | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -49,47 +77,48 @@ export default function AdminListingDetailPage() {
   const [editSubcategory, setEditSubcategory] = useState<string | null>(null);
   const [savingCategory, setSavingCategory] = useState(false);
 
-  useEffect(() => {
-    if (id) {
-      fetchListing();
-    }
-  }, [id]);
+  const listingQuery = sourceParam ? `?source=${sourceParam}` : '';
 
-  const fetchListing = async () => {
+  const fetchListing = async (silent = false) => {
     try {
-      setLoading(true);
-      const response = await fetch(`/api/admin/listings/${id}`);
+      if (!silent) setLoading(true);
+      const response = await fetch(`/api/admin/listings/${id}${listingQuery}`);
       if (response.ok) {
         const data = await response.json();
         setListing(data);
         setEditCategory(data.category || '');
         setEditSubcategory(data.subcategory ?? null);
+        setError('');
       } else {
         setError('Помилка завантаження оголошення');
       }
-    } catch (err) {
+    } catch {
       setError('Помилка підключення до сервера');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
+  useEffect(() => {
+    if (id) void fetchListing();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, sourceParam]);
+
+  const isTelegram = listing?.source === 'telegram' || sourceParam === 'telegram';
+
   const handleDelete = async () => {
-    if (!confirm('Ви впевнені, що хочете видалити це оголошення?')) {
-      return;
-    }
-
+    if (!confirm('Ви впевнені, що хочете видалити це оголошення?')) return;
     try {
-      const response = await fetch(`/api/admin/listings?id=${id}`, {
-        method: 'DELETE',
-      });
-
+      const response = await fetch(
+        `/api/admin/listings?id=${id}${isTelegram ? '&source=telegram' : ''}`,
+        { method: 'DELETE' },
+      );
       if (response.ok) {
-        router.push('/admin/listings');
+        router.push(isTelegram ? '/admin/listings?source=telegram' : '/admin/listings?source=marketplace');
       } else {
         alert('Помилка видалення оголошення');
       }
-    } catch (err) {
+    } catch {
       alert('Помилка підключення до сервера');
     }
   };
@@ -98,25 +127,20 @@ export default function AdminListingDetailPage() {
     try {
       const response = await fetch(`/api/admin/listings/${id}/update-status`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ status: newStatus }),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status: newStatus,
+          source: isTelegram ? 'telegram' : undefined,
+        }),
       });
-
       if (response.ok) {
-        const result = await response.json();
-        // Оновлюємо статус локально перед перезавантаженням
-        if (listing) {
-          setListing({ ...listing, status: newStatus });
-        }
-        // Перезавантажуємо дані з сервера
-        await fetchListing();
+        if (listing) setListing({ ...listing, status: newStatus });
+        await fetchListing(true);
       } else {
-        const error = await response.json();
-        alert(`Помилка зміни статусу: ${error.error || 'Невідома помилка'}`);
+        const payload = await response.json().catch(() => ({}));
+        alert(`Помилка зміни статусу: ${payload.error || 'Невідома помилка'}`);
       }
-    } catch (err) {
+    } catch {
       alert('Помилка підключення до сервера');
     }
   };
@@ -136,18 +160,19 @@ export default function AdminListingDetailPage() {
         body: JSON.stringify({
           category: editCategory,
           subcategory: editSubcategory || null,
+          source: isTelegram ? 'telegram' : undefined,
         }),
       });
       if (response.ok) {
         if (listing) {
           setListing({ ...listing, category: editCategory, subcategory: editSubcategory });
         }
-        await fetchListing();
+        await fetchListing(true);
       } else {
         const data = await response.json();
         alert(data.error || 'Помилка зміни категорії');
       }
-    } catch (err) {
+    } catch {
       alert('Помилка підключення до сервера');
     } finally {
       setSavingCategory(false);
@@ -156,70 +181,79 @@ export default function AdminListingDetailPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-gray-900">Завантаження...</div>
+      <div className="flex min-h-[40vh] items-center justify-center text-sm text-[#787774]">
+        Завантаження…
       </div>
     );
   }
 
   if (error || !listing) {
     return (
-      <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded">
+      <div className="rounded-lg border border-[#FDEBEC] bg-[#FDEBEC] px-4 py-3 text-sm text-[#9F2F2D]">
         {error || 'Оголошення не знайдено'}
       </div>
     );
   }
 
+  const sellerName =
+    listing.seller.firstName && listing.seller.lastName
+      ? `${listing.seller.firstName} ${listing.seller.lastName}`
+      : listing.seller.firstName || listing.seller.username || 'Користувач';
+
   return (
-    <div className="space-y-4 sm:space-y-6">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
-        <div className="flex-1 min-w-0">
+    <div className="space-y-5">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 flex-1">
           <button
+            type="button"
             onClick={() => router.back()}
-            className="text-indigo-600 hover:text-indigo-900 mb-3 sm:mb-4 text-sm sm:text-base transition-colors"
+            className="mb-3 text-sm font-medium text-[#1A1A1A] underline-offset-2 hover:underline"
           >
             ← Назад
           </button>
-          <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900 break-words">
+          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#787774]">
+            {isTelegram ? 'Telegram бот' : 'Маркетплейс'}
+          </p>
+          <h1 className="mt-1 break-words text-2xl font-semibold tracking-tight text-[#1A1A1A]">
             {listing.title}
           </h1>
-          <p className="text-xs sm:text-sm text-gray-900 mt-1 sm:mt-2">
-            ID: {listing.id} • Статус: <span className="font-semibold">{listing.status}</span>
+          <p className="mt-1 text-sm text-[#787774]">
+            #{listing.id} · {statusLabel(listing.status)}
           </p>
         </div>
-        <div className="flex gap-2 flex-wrap w-full sm:w-auto">
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
           <select
             value={listing.status}
-            onChange={(e) => handleStatusChange(e.target.value)}
-            className="flex-1 sm:flex-none px-3 sm:px-4 py-2 border border-gray-300 rounded-md bg-white text-gray-900 text-sm sm:text-base"
+            onChange={(e) => void handleStatusChange(e.target.value)}
+            className={fieldClass + ' sm:w-auto'}
           >
-            <option value="pending">На модерації</option>
+            <option value="pending_moderation">На модерації</option>
+            <option value="pending">На модерації (legacy)</option>
             <option value="approved">Схвалено</option>
             <option value="active">Активне</option>
             <option value="sold">Продано</option>
+            <option value="deactivated">Знято</option>
+            <option value="rejected">Відхилено</option>
             <option value="expired">Прострочено</option>
             <option value="hidden">Приховано</option>
           </select>
           <button
-            onClick={handleDelete}
-            className="flex-1 sm:flex-none px-3 sm:px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors text-sm sm:text-base"
+            type="button"
+            onClick={() => void handleDelete()}
+            className="rounded-md bg-[#9F2F2D] px-3 py-2 text-sm font-medium text-white"
           >
             Видалити
           </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
-        <div className="lg:col-span-2 space-y-4 sm:space-y-6">
-          {/* Images */}
-          {listing.images && listing.images.length > 0 && (
-            <div className="bg-white rounded-lg shadow-md p-4 sm:p-6">
-              <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-3 sm:mb-4">
-                Зображення
-              </h2>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div className="space-y-4 lg:col-span-2">
+          {listing.images && listing.images.length > 0 ? (
+            <section className="rounded-lg border border-[#EAEAEA] bg-white p-4">
+              <h2 className="mb-3 text-sm font-semibold text-[#1A1A1A]">Зображення</h2>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {listing.images.map((image, index) => {
-                  // Використовуємо таку саму логіку як в маркетплейсі
                   let imageUrl = '';
                   if (image?.startsWith('http')) {
                     imageUrl = image;
@@ -233,7 +267,7 @@ export default function AdminListingDetailPage() {
                       key={index}
                       src={imageUrl || '/placeholder.png'}
                       alt={`${listing.title} ${index + 1}`}
-                      className="w-full h-32 sm:h-48 object-cover rounded-lg"
+                      className="h-32 w-full rounded-md object-cover sm:h-40"
                       onError={(e) => {
                         e.currentTarget.src = '/placeholder.png';
                         e.currentTarget.alt = 'Зображення недоступне';
@@ -242,53 +276,35 @@ export default function AdminListingDetailPage() {
                   );
                 })}
               </div>
-            </div>
-          )}
-          {/* Показуємо повідомлення для Telegram оголошень, якщо немає фото */}
-          {listing.source === 'telegram' && (!listing.images || listing.images.length === 0) && (
-            <div className="bg-white rounded-lg shadow-md p-4 sm:p-6">
-              <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-3 sm:mb-4">
-                Зображення
-              </h2>
-              <div className="w-full h-48 bg-gray-100 rounded-lg flex flex-col items-center justify-center border-2 border-dashed border-gray-300">
-                <span className="text-4xl mb-2">📷</span>
-                <span className="text-gray-400 text-sm text-center px-2">Telegram фото<br/>(file_id не відображається)</span>
-              </div>
-            </div>
-          )}
+            </section>
+          ) : null}
 
-          {/* Description */}
-          <div className="bg-white rounded-lg shadow-md p-4 sm:p-6">
-            <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-3 sm:mb-4">
-              Опис
-            </h2>
-            <p className="text-sm sm:text-base text-gray-900 whitespace-pre-wrap break-words">
+          {isTelegram && (!listing.images || listing.images.length === 0) ? (
+            <section className="rounded-lg border border-dashed border-[#EAEAEA] bg-white p-6 text-center text-sm text-[#787774]">
+              Telegram-фото зберігається як file_id і тут не показується
+            </section>
+          ) : null}
+
+          <section className="rounded-lg border border-[#EAEAEA] bg-white p-4">
+            <h2 className="mb-3 text-sm font-semibold text-[#1A1A1A]">Опис</h2>
+            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-[#1A1A1A]">
               {listing.description}
             </p>
-          </div>
+          </section>
         </div>
 
-        <div className="space-y-4 sm:space-y-6">
-          {/* Details */}
-          <div className="bg-white rounded-lg shadow-md p-4 sm:p-6">
-            <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-3 sm:mb-4">
-              Деталі
-            </h2>
-            <dl className="space-y-3">
+        <div className="space-y-4">
+          <section className="rounded-lg border border-[#EAEAEA] bg-white p-4">
+            <h2 className="mb-3 text-sm font-semibold text-[#1A1A1A]">Деталі</h2>
+            <dl className="space-y-3 text-sm">
               <div>
-                <dt className="text-xs sm:text-sm font-medium text-gray-900">
-                  Ціна
-                </dt>
-                <dd className="text-base sm:text-lg font-semibold text-gray-900 mt-1">
-                  {listing.isFree
-                    ? 'Free'
-                    : `${listing.price} ${listing.currency || ''}`}
+                <dt className="text-[11px] font-medium text-[#787774]">Ціна</dt>
+                <dd className="mt-1 text-lg font-semibold tabular-nums text-[#1A1A1A]">
+                  {listing.isFree ? 'Безкоштовно' : `${listing.price} ${listing.currency || ''}`}
                 </dd>
               </div>
               <div>
-                <dt className="text-xs sm:text-sm font-medium text-gray-900 mb-1">
-                  Категорія
-                </dt>
+                <dt className="mb-1 text-[11px] font-medium text-[#787774]">Категорія</dt>
                 <dd className="space-y-2">
                   <select
                     value={editCategory}
@@ -296,7 +312,7 @@ export default function AdminListingDetailPage() {
                       setEditCategory(e.target.value);
                       setEditSubcategory(null);
                     }}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md bg-white text-gray-900 text-sm"
+                    className={fieldClass}
                   >
                     {categories.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -304,11 +320,11 @@ export default function AdminListingDetailPage() {
                       </option>
                     ))}
                   </select>
-                  {subcategoriesForCategory.length > 0 && (
+                  {subcategoriesForCategory.length > 0 ? (
                     <select
                       value={editSubcategory ?? ''}
                       onChange={(e) => setEditSubcategory(e.target.value || null)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md bg-white text-gray-900 text-sm"
+                      className={fieldClass}
                     >
                       <option value="">— Підкатегорія —</option>
                       {subcategoriesForCategory.map((s) => (
@@ -317,160 +333,108 @@ export default function AdminListingDetailPage() {
                         </option>
                       ))}
                     </select>
-                  )}
+                  ) : null}
                   <button
                     type="button"
-                    onClick={handleCategoryChange}
-                    disabled={savingCategory || (editCategory === listing.category && editSubcategory === (listing.subcategory ?? null))}
-                    className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-md text-sm transition-colors"
+                    onClick={() => void handleCategoryChange()}
+                    disabled={
+                      savingCategory ||
+                      (editCategory === listing.category &&
+                        editSubcategory === (listing.subcategory ?? null))
+                    }
+                    className="rounded-md bg-[#1A1A1A] px-3 py-2 text-sm font-medium text-white disabled:opacity-40"
                   >
                     {savingCategory ? 'Збереження…' : 'Зберегти категорію'}
                   </button>
                 </dd>
               </div>
-              {listing.condition && (
+              {listing.condition ? (
                 <div>
-                  <dt className="text-xs sm:text-sm font-medium text-gray-900">
-                    Стан
-                  </dt>
-                  <dd className="text-sm sm:text-base text-gray-900 mt-1">
-                    {listing.condition}
-                  </dd>
+                  <dt className="text-[11px] font-medium text-[#787774]">Стан</dt>
+                  <dd className="mt-1 text-[#1A1A1A]">{listing.condition}</dd>
                 </div>
-              )}
+              ) : null}
               <div>
-                <dt className="text-xs sm:text-sm font-medium text-gray-900">
-                  Локація
-                </dt>
-                <dd className="text-sm sm:text-base text-gray-900 mt-1 break-words">
-                  {listing.location}
-                </dd>
+                <dt className="text-[11px] font-medium text-[#787774]">Локація</dt>
+                <dd className="mt-1 break-words text-[#1A1A1A]">{listing.location || '—'}</dd>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <dt className="text-[11px] font-medium text-[#787774]">Перегляди</dt>
+                  <dd className="mt-1 tabular-nums text-[#1A1A1A]">{listing.views}</dd>
+                </div>
+                <div>
+                  <dt className="text-[11px] font-medium text-[#787774]">В обраному</dt>
+                  <dd className="mt-1 tabular-nums text-[#1A1A1A]">{listing.favoritesCount}</dd>
+                </div>
               </div>
               <div>
-                <dt className="text-xs sm:text-sm font-medium text-gray-900">
-                  Перегляди
-                </dt>
-                <dd className="text-sm sm:text-base text-gray-900 mt-1">
-                  {listing.views}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs sm:text-sm font-medium text-gray-900">
-                  В обраному
-                </dt>
-                <dd className="text-sm sm:text-base text-gray-900 mt-1">
-                  {listing.favoritesCount}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs sm:text-sm font-medium text-gray-900">
-                  Дата створення
-                </dt>
-                <dd className="text-sm sm:text-base text-gray-900 mt-1">
+                <dt className="text-[11px] font-medium text-[#787774]">Створено</dt>
+                <dd className="mt-1 text-[#1A1A1A]">
                   {new Date(listing.createdAt).toLocaleString('uk-UA')}
                 </dd>
               </div>
-              {listing.publishedAt && (
+              {listing.publishedAt ? (
                 <div>
-                  <dt className="text-xs sm:text-sm font-medium text-gray-900">
-                    Дата публікації
-                  </dt>
-                  <dd className="text-sm sm:text-base text-gray-900 mt-1">
+                  <dt className="text-[11px] font-medium text-[#787774]">Опубліковано</dt>
+                  <dd className="mt-1 text-[#1A1A1A]">
                     {new Date(listing.publishedAt).toLocaleString('uk-UA')}
                   </dd>
                 </div>
-              )}
-              
-              {/* Інформація про рекламу */}
-              {listing.promotionType && listing.promotionEnds && (
-                <div className="pt-3 border-t border-gray-200">
-                  <dt className="text-xs sm:text-sm font-medium text-gray-900 mb-2">
-                    📢 Реклама
-                  </dt>
-                  <dd className="space-y-2">
-                    <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-gradient-to-r text-white font-semibold text-sm shadow-lg">
-                      {listing.promotionType === 'vip' && (
-                        <span className="from-purple-600 to-pink-600 bg-gradient-to-r px-3 py-1.5 rounded-lg">⭐ VIP розміщення</span>
-                      )}
-                      {listing.promotionType === 'top_category' && (
-                        <span className="from-orange-500 to-red-500 bg-gradient-to-r px-3 py-1.5 rounded-lg">🔝 ТОП категорії</span>
-                      )}
-                      {listing.promotionType === 'highlighted' && (
-                        <span className="from-yellow-500 to-amber-500 bg-gradient-to-r px-3 py-1.5 rounded-lg">✨ Виділення</span>
-                      )}
-                    </div>
-                    <div className="text-sm text-gray-900">
-                      <span className="font-medium">Активна до:</span>{' '}
-                      {new Date(listing.promotionEnds).toLocaleString('uk-UA', {
-                        year: 'numeric',
-                        month: 'long',
-                        day: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    </div>
-                    <div className="text-sm text-gray-600">
+              ) : null}
+
+              <div className="border-t border-[#F0EFEC] pt-3">
+                <dt className="text-[11px] font-medium text-[#787774]">Реклама</dt>
+                {listing.promotionType && listing.promotionEnds ? (
+                  <dd className="mt-2 space-y-1">
+                    <span className="inline-flex rounded bg-[#FBF3DB] px-2 py-0.5 text-[11px] font-medium text-[#956400]">
+                      {promotionLabel(listing.promotionType)}
+                    </span>
+                    <p className="text-[#1A1A1A]">
+                      До {new Date(listing.promotionEnds).toLocaleString('uk-UA')}
+                    </p>
+                    <p className="text-xs text-[#787774]">
                       {(() => {
-                        const now = new Date();
-                        const endsAt = new Date(listing.promotionEnds);
-                        const daysLeft = Math.ceil((endsAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+                        const daysLeft = Math.ceil(
+                          (new Date(listing.promotionEnds).getTime() - Date.now()) /
+                            (1000 * 60 * 60 * 24),
+                        );
                         if (daysLeft > 0) {
                           return `Залишилось: ${daysLeft} ${daysLeft === 1 ? 'день' : daysLeft <= 4 ? 'дні' : 'днів'}`;
-                        } else {
-                          return '⚠️ Реклама закінчилась';
                         }
+                        return 'Реклама закінчилась';
                       })()}
-                    </div>
+                    </p>
                   </dd>
-                </div>
-              )}
-              
-              {!listing.promotionType && (
-                <div className="pt-3 border-t border-gray-200">
-                  <div className="text-sm text-gray-500 italic">
-                    Реклама не куплена
-                  </div>
-                </div>
-              )}
+                ) : (
+                  <dd className="mt-1 text-[#787774]">Реклама не куплена</dd>
+                )}
+              </div>
             </dl>
-          </div>
+          </section>
 
-          {/* Seller */}
-          <div className="bg-white rounded-lg shadow-md p-4 sm:p-6">
-            <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-3 sm:mb-4">
-              Продавець
-            </h2>
-            <div className="space-y-2">
-              <p className="text-sm sm:text-base text-gray-900 font-medium break-words">
-                {listing.seller.firstName && listing.seller.lastName
-                  ? `${listing.seller.firstName} ${listing.seller.lastName}`
-                  : listing.seller.firstName ||
-                    listing.seller.username ||
-                    'Користувач'}
-              </p>
-              {listing.seller.username && (
-                <p className="text-xs sm:text-sm text-gray-900 break-words">
-                  @{listing.seller.username}
-                </p>
-              )}
-              {listing.seller.phone && (
-                <p className="text-xs sm:text-sm text-gray-900 break-words">
-                  {listing.seller.phone}
-                </p>
-              )}
-              {listing.seller.telegramId && (
-                <p className="text-xs sm:text-sm text-gray-900 break-words">
-                  Telegram ID: {listing.seller.telegramId}
-                </p>
-              )}
+          <section className="rounded-lg border border-[#EAEAEA] bg-white p-4">
+            <h2 className="mb-3 text-sm font-semibold text-[#1A1A1A]">Продавець</h2>
+            <div className="space-y-1 text-sm">
+              <p className="font-medium break-words text-[#1A1A1A]">{sellerName}</p>
+              {listing.seller.username ? (
+                <p className="break-words text-[#787774]">@{listing.seller.username}</p>
+              ) : null}
+              {listing.seller.phone ? (
+                <p className="break-words text-[#1A1A1A]">{listing.seller.phone}</p>
+              ) : null}
+              {listing.seller.telegramId ? (
+                <p className="break-words text-[#787774]">Telegram ID: {listing.seller.telegramId}</p>
+              ) : null}
               <button
+                type="button"
                 onClick={() => router.push(`/admin/users/${listing.userId}`)}
-                className="mt-2 px-3 py-1.5 bg-blue-500 hover:bg-blue-600 text-white rounded-md transition-colors text-xs sm:text-sm"
+                className="mt-3 rounded-md bg-[#1A1A1A] px-3 py-2 text-sm font-medium text-white"
               >
                 Переглянути профіль
               </button>
             </div>
-          </div>
+          </section>
         </div>
       </div>
     </div>

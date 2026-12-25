@@ -1,5 +1,7 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { ListingEditor } from '@/components/ListingEditor';
+import { pageMetadata } from '@/lib/seo';
 import { requireSessionUserId } from '@/lib/session-user';
 import { userHasPublishedBusiness } from '@/lib/listings';
 import { listingContactFlags } from '@/lib/seller-contact';
@@ -13,6 +15,19 @@ type PageProps = {
   params?: Promise<{ id: string }> | { id: string };
   searchParams?: Promise<{ lang?: string; city?: string }> | { lang?: string; city?: string };
 };
+
+export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
+  const sp = searchParams instanceof Promise ? await searchParams : searchParams;
+  const lang: Lang = await getRequestLang(sp?.lang);
+  return pageMetadata({
+    title: lang === 'uk' ? 'Редагувати оголошення' : 'Редактировать объявление',
+    description:
+      lang === 'uk' ? 'Редагування оголошення на TradeGround' : 'Редактирование объявления на TradeGround',
+    path: '/sell',
+    noIndex: true,
+    lang,
+  });
+}
 
 export default async function EditSellPage({ params, searchParams }: PageProps) {
   const p = params instanceof Promise ? await params : params;
@@ -48,6 +63,9 @@ export default async function EditSellPage({ params, searchParams }: PageProps) 
     },
   });
   if (!listing) redirect(withLang('/profile', lang));
+  if (listing.status === 'pending_moderation') {
+    redirect(withLang('/profile', lang));
+  }
 
   const originalImages = parseImageList(listing.images)
     .map((p) => toPublicUrl(p))
@@ -61,7 +79,7 @@ export default async function EditSellPage({ params, searchParams }: PageProps) 
   const contacts = await listingContactFlags(userId);
 
   return (
-    <div className="mx-auto w-full max-w-lg px-4 py-6 sm:py-8 lg:max-w-5xl">
+    <div className="tg-container py-6 sm:py-8">
       <ListingEditor
         t={t}
         lang={lang}

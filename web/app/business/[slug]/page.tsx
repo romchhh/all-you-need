@@ -12,13 +12,15 @@ import {
   User,
 } from 'lucide-react';
 import { BusinessCover } from '@/components/BusinessCover';
-import { ProductCard } from '@/components/ProductCard';
 import { RevealPhone } from '@/components/RevealPhone';
 import { UserAvatar } from '@/components/UserAvatar';
 import { getLocale, type Lang } from '@/lib/i18n';
 import { getBusinessById } from '@/lib/home';
 import { listBusinessVitrine } from '@/lib/listings';
-import { pageMetadata } from '@/lib/seo';
+import { absoluteUrl, pageMetadata } from '@/lib/seo';
+import { formatMemberSinceMonth } from '@/lib/member-since';
+import { BusinessShareButton } from '@/components/BusinessShareButton';
+import { BusinessVitrine } from '@/components/BusinessVitrine';
 import { businessHref, parseBusinessParam, sellerHref } from '@/lib/urls';
 import { formatWorkingHoursForDisplay } from '@/lib/working-hours';
 import { getRequestLang } from '@/lib/request-lang';
@@ -285,6 +287,11 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <BusinessShareButton
+                url={absoluteUrl(withLang(canonical, lang))}
+                title={business.name}
+                lang={lang}
+              />
               <BusinessFollowButton
                 businessId={business.id}
                 lang={lang}
@@ -318,8 +325,8 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
       <div className="tg-container mt-5 sm:mt-7 lg:mt-8">
         {/* Desktop: description + contacts side by side; mobile: stacked */}
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.85fr)] lg:gap-6 lg:items-start">
-          <section className="rounded-[22px] border border-[var(--tg-border)] bg-white p-5 sm:p-6 lg:p-7">
-            <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-[var(--tg-muted)]">
+          <section className="min-w-0">
+            <h2 className="text-[26px] font-bold leading-none tracking-tight text-[var(--tg-ink)] sm:text-[32px]">
               {t.description}
             </h2>
             <p className="mt-3 whitespace-pre-wrap text-[16px] leading-relaxed text-[var(--tg-ink)] sm:text-[17px]">
@@ -332,7 +339,7 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
                   ? getBusinessSphereLabel(business.category, lang)
                   : localeKey
                     ? t.categories[localeKey]
-                    : business.category;
+                    : getBusinessSphereLabel(business.category, lang);
                 const directionLabels = parseBusinessDirections(business.subcategory).map((id) =>
                   getBusinessDirectionLabel(id, lang),
                 );
@@ -355,32 +362,26 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
                 return (
                   <>
                     {categoryLabel ? (
-                      <span className="rounded-full bg-[var(--tg-surface)] px-3 py-1 text-[12px] font-semibold text-[var(--tg-olive)]">
-                        {categoryLabel}
-                      </span>
+                      <span className="tg-chip">{categoryLabel}</span>
                     ) : null}
                     {directionLabels.map((label) => (
                       <span
                         key={label}
-                        className="rounded-full bg-[var(--tg-surface)] px-3 py-1 text-[12px] font-semibold text-[var(--tg-ink)]"
+                        className="tg-chip"
                       >
                         {label}
                       </span>
                     ))}
                     {subLabel ? (
-                      <span className="rounded-full bg-[var(--tg-surface)] px-3 py-1 text-[12px] font-semibold text-[var(--tg-ink)]">
-                        {subLabel}
-                      </span>
+                      <span className="tg-chip">{subLabel}</span>
                     ) : null}
-                    <span className="rounded-full bg-[var(--tg-lime-soft)] px-3 py-1 text-[12px] font-semibold text-[var(--tg-olive)]">
-                      {areaLabel}
-                    </span>
+                    <span className="tg-chip tg-chip-on">{areaLabel}</span>
                   </>
                 );
               })()}
             </div>
 
-            {(business.address || workingHoursText || showOwner) && (
+            {(business.address || workingHoursText || showOwner || business.createdAt) && (
               <div className="mt-5 grid gap-3 border-t border-[var(--tg-border)] pt-5 sm:grid-cols-2">
                 {business.address ? (
                   <div className="flex gap-2.5 text-[14px] text-[var(--tg-ink)] sm:text-[15px]">
@@ -392,6 +393,11 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
                   <div className="flex gap-2.5 text-[14px] text-[var(--tg-ink)] sm:text-[15px]">
                     <Clock size={16} className="mt-0.5 shrink-0 text-[var(--tg-olive)]" aria-hidden />
                     <span className="whitespace-pre-wrap">{workingHoursText}</span>
+                  </div>
+                ) : null}
+                {business.createdAt ? (
+                  <div className="text-[14px] text-[var(--tg-muted)] sm:col-span-2">
+                    {t.memberSince} {formatMemberSinceMonth(new Date(business.createdAt), lang)}
                   </div>
                 ) : null}
                 {ownerHref && ownerName ? (
@@ -410,8 +416,8 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
           </section>
 
           {business.phone || contacts.length > 0 ? (
-            <aside className="h-fit rounded-[22px] border border-[var(--tg-border)] bg-white p-5 sm:p-6">
-              <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-[var(--tg-muted)]">
+            <aside className="h-fit min-w-0 lg:border-l lg:border-[var(--tg-border)] lg:pl-6">
+              <h2 className="text-[26px] font-bold leading-none tracking-tight text-[var(--tg-ink)] sm:text-[32px]">
                 {uk ? 'Контакти' : 'Контакты'}
               </h2>
               <ul className="mt-3 divide-y divide-[var(--tg-border)]">
@@ -450,11 +456,15 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
           ) : null}
         </div>
 
-        {portfolio.length > 0 ? (
-          <section className="mt-8 sm:mt-10">
-            <h2 className="text-[22px] font-bold tracking-tight text-[var(--tg-ink)] sm:text-[26px]">
-              {uk ? 'Портфоліо' : 'Портфолио'}
-            </h2>
+        <section className="mt-8 sm:mt-10">
+          <h2 className="text-[26px] font-bold leading-none tracking-tight text-[var(--tg-ink)] sm:text-[32px]">
+            {uk ? 'Портфоліо' : 'Портфолио'}
+          </h2>
+          {portfolio.length === 0 ? (
+            <p className="mt-3 text-[15px] text-[var(--tg-muted)]">
+              {uk ? 'Портфоліо поки порожнє.' : 'Портфолио пока пустое.'}
+            </p>
+          ) : (
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
               {portfolio.map((item, idx) => (
                 <figure key={`${item.url}-${idx}`} className="overflow-hidden rounded-[18px]">
@@ -472,11 +482,11 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
                 </figure>
               ))}
             </div>
-          </section>
-        ) : null}
+          )}
+        </section>
 
         <section className="mt-8 sm:mt-10">
-          <h2 className="text-[22px] font-bold tracking-tight text-[var(--tg-ink)] sm:text-[26px]">
+          <h2 className="text-[26px] font-bold leading-none tracking-tight text-[var(--tg-ink)] sm:text-[32px]">
             {t.businessListings}
             {listings.length > 0 ? (
               <span className="ml-2 text-[16px] font-medium text-[var(--tg-muted)]">
@@ -484,16 +494,7 @@ export default async function BusinessPage({ params, searchParams }: PageProps) 
               </span>
             ) : null}
           </h2>
-
-          {listings.length === 0 ? (
-            <p className="mt-3 text-[15px] text-[var(--tg-muted)]">{t.noListings}</p>
-          ) : (
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-              {listings.map((card) => (
-                <ProductCard key={card.id} card={card} />
-              ))}
-            </div>
-          )}
+          <BusinessVitrine listings={listings} lang={lang} emptyLabel={t.noListings} />
         </section>
 
         <BusinessReviewsSection

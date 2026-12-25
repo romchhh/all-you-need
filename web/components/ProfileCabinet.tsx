@@ -2,13 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import {
-  LogOut,
-  Megaphone,
-  Pencil,
-  Plus,
-  Wallet,
-} from 'lucide-react';
+import { ArrowDownLeft, LogOut, Pencil } from 'lucide-react';
 import { ProfileListingsManager } from '@/components/ProfileListingsManager';
 import { ProfileWallet } from '@/components/ProfileWallet';
 import { ProfileMenu } from '@/components/ProfileMenu';
@@ -28,8 +22,10 @@ import { BusinessStatsPanel } from '@/components/BusinessStatsPanel';
 import { BusinessOwnerReviews } from '@/components/BusinessOwnerReviews';
 import type { WebListingCard } from '@/lib/home';
 import type { BusinessProfileStatsPayload } from '@/lib/business-stats';
+import { WEB_CATEGORIES } from '@/lib/categories';
 import { withLang } from '@/lib/locale-path';
 import type { WebLocale } from '@/locales/ru';
+import { useRouter } from 'next/navigation';
 
 type ListingStats = {
   total: number;
@@ -73,6 +69,10 @@ type Props = {
   businessProfile: WebBusinessProfileData | null;
   favoritesCount: number;
   statusFilter: string;
+  categoryFilter: string;
+  personalCategories: string[];
+  personalFilterStats?: ListingStats;
+  initialMode?: ProfileViewMode;
 };
 
 function storageKey(userId: number) {
@@ -81,9 +81,9 @@ function storageKey(userId: number) {
 
 function statusLabel(status: string, lang: string) {
   const map: Record<string, { ru: string; uk: string }> = {
-    all: { ru: 'Все статусы', uk: 'Всі статуси' },
+    all: { ru: 'Все', uk: 'Всі' },
     active: { ru: 'Активные', uk: 'Активні' },
-    pending_moderation: { ru: 'На модерации', uk: 'На модерації' },
+    pending_moderation: { ru: 'Модерация', uk: 'Модерація' },
     sold: { ru: 'Проданные', uk: 'Продані' },
     deactivated: { ru: 'Снятые', uk: 'Зняті' },
     rejected: { ru: 'Отклонённые', uk: 'Відхилені' },
@@ -119,6 +119,7 @@ export function ProfileCabinet(props: Props) {
     businessAnalytics,
   } = props;
   const uk = lang === 'uk';
+  const router = useRouter();
 
   const [mode, setMode] = useState<ProfileViewMode>('personal');
   const [listingTab, setListingTab] = useState<BusinessListingTab>('active');
@@ -126,6 +127,16 @@ export function ProfileCabinet(props: Props) {
   const [walletOpen, setWalletOpen] = useState(Boolean(props.paymentSuccess));
 
   useEffect(() => {
+    if (props.initialMode === 'business' && businessProfile) {
+      setMode('business');
+      try {
+        localStorage.setItem(storageKey(userId), 'business');
+      } catch {
+        /* ignore */
+      }
+      setReady(true);
+      return;
+    }
     try {
       const stored = localStorage.getItem(storageKey(userId));
       if (stored === 'business' && businessProfile) setMode('business');
@@ -133,7 +144,7 @@ export function ProfileCabinet(props: Props) {
       /* ignore */
     }
     setReady(true);
-  }, [userId, businessProfile]);
+  }, [userId, businessProfile, props.initialMode]);
 
   function changeMode(next: ProfileViewMode) {
     if (next === 'business' && !businessProfile) {
@@ -153,7 +164,6 @@ export function ProfileCabinet(props: Props) {
     if (!businessProfile) return uk ? 'Створити' : 'Создать';
     const s = businessProfile.subscriptionStatus || 'draft';
     if (s === 'draft') return uk ? 'Чернетка' : 'Черновик';
-    // Deactivated / paused: subscription may stay active, but profile is hidden
     if (businessProfile.isPublished === false) {
       return uk ? 'Неактивний' : 'Неактивен';
     }
@@ -169,21 +179,21 @@ export function ProfileCabinet(props: Props) {
     [businessListings, listingTab],
   );
 
+  const filterStats = props.personalFilterStats || personalStats;
   const personalFilters = [
-    { key: 'all', value: personalStats.total },
-    { key: 'active', value: personalStats.active },
-    { key: 'pending_moderation', value: personalStats.pending },
-    { key: 'sold', value: personalStats.sold },
-    { key: 'deactivated', value: personalStats.deactivated ?? null },
-    { key: 'rejected', value: personalStats.rejected ?? null },
-    { key: 'expired', value: personalStats.expired ?? null },
+    { key: 'all', value: filterStats.total },
+    { key: 'active', value: filterStats.active },
+    { key: 'pending_moderation', value: filterStats.pending },
+    { key: 'sold', value: filterStats.sold },
+    { key: 'deactivated', value: filterStats.deactivated ?? null },
+    { key: 'rejected', value: filterStats.rejected ?? null },
+    { key: 'expired', value: filterStats.expired ?? null },
   ];
 
   const bizStatsForCabinet: BusinessProfileStatsPayload = {
     ...businessAnalytics,
     activeListings: businessStatsCounts.active,
     totalListings: businessStatsCounts.total,
-    // Prefer analytics pending (includes moderationStatus=pending), not narrow listing-stats count.
     pendingListings:
       typeof businessAnalytics.pendingListings === 'number'
         ? businessAnalytics.pendingListings
@@ -191,246 +201,329 @@ export function ProfileCabinet(props: Props) {
     inactiveListings: businessStatsCounts.inactive ?? 0,
   };
 
+  function categoryHref(slug: string) {
+    const qs = new URLSearchParams();
+    if (props.statusFilter && props.statusFilter !== 'all') qs.set('status', props.statusFilter);
+    if (slug !== 'all') qs.set('category', slug);
+    const query = qs.toString();
+    return `${withLang('/profile', lang)}${query ? `?${query}` : ''}`;
+  }
+
+  const draftBusiness = businessProfile?.subscriptionStatus === 'draft';
+  const hiddenBusiness =
+    Boolean(businessProfile) &&
+    businessProfile?.subscriptionStatus !== 'draft' &&
+    (businessProfile?.isPublished === false || businessProfile?.subscriptionStatus === 'expired');
+
   return (
-    <div className="pb-12 sm:pb-16">
-      <div
-        className={`mx-auto w-full pt-4 ${
-          isBusinessView ? 'max-w-[1120px] px-4' : 'max-w-[560px] px-4 lg:max-w-[1120px]'
-        }`}
-      >
-        {props.paymentSuccess ? (
-          <p className="mb-4 rounded-2xl border border-[#C8E6A0]/35 bg-[#E8F0E0] px-4 py-3 text-[13px] text-[#2D3E28]">
-            {uk
-              ? 'Оплату прийнято. Баланс або пакет оновляться за кілька секунд.'
-              : 'Оплата принята. Баланс или пакет обновятся через несколько секунд.'}
+    <div className="tg-container pb-28 pt-5 sm:pt-7 md:pb-16">
+      {props.paymentSuccess ? (
+        <p className="mb-5 rounded-2xl bg-[var(--tg-lime-soft)] px-4 py-3 text-[13px] text-[var(--tg-olive)]">
+          {uk
+            ? 'Оплату прийнято. Баланс або пакет оновляться за кілька секунд.'
+            : 'Оплата принята. Баланс или пакет обновятся через несколько секунд.'}
+        </p>
+      ) : null}
+
+      <div className="mb-5 flex items-end justify-between gap-3">
+        <div>
+          <h1 className="tg-page-title">{uk ? 'Профіль' : 'Профиль'}</h1>
+          <p className="tg-page-lead">
+            {uk ? 'Оголошення, баланс і бізнес в одному кабінеті.' : 'Объявления, баланс и бизнес в одном кабинете.'}
           </p>
-        ) : null}
+        </div>
+      </div>
 
-        {isBusinessView && businessProfile ? (
-          <>
-            <BusinessOwnerCabinet
-              lang={lang}
-              personalName={displayName}
-              personalAvatar={avatarUrl}
-              businessProfile={businessProfile}
-              businessStats={bizStatsForCabinet}
-              rating={props.rating}
-              reviewsCount={props.reviewsCount}
-              profileViewMode={mode}
-              onProfileModeChange={changeMode}
-              businessStatusLabel={businessStatusLabel}
-              listingTab={listingTab}
-              onListingTabChange={setListingTab}
-              publicBusinessHref={props.publicBusinessHref}
-              renderListings={() =>
-                visibleBusinessListings.length === 0 ? (
-                  <div className="rounded-[24px] border border-dashed border-[var(--tg-border)] bg-[var(--tg-surface)] px-6 py-12 text-center">
-                    <p className="text-[15px] font-semibold text-[var(--tg-ink)]">
-                      {uk ? 'Немає оголошень у цій вкладці' : 'Нет объявлений в этой вкладке'}
-                    </p>
-                    <Link
-                      href={`${withLang('/sell', lang)}?profileType=business`}
-                      className="tg-btn-lime mt-4 inline-flex h-11 px-5 text-[14px]"
-                    >
-                      <Plus size={16} className="text-[var(--tg-ink)]" />
-                      <span className="text-[var(--tg-ink)]">{t.createListing}</span>
-                    </Link>
-                  </div>
-                ) : (
-                  <ProfileListingsManager
-                    listings={visibleBusinessListings}
-                    lang={lang}
-                    editLabel={t.editListing}
-                    highlightPromoId={props.promoListingId}
-                  />
-                )
-              }
-            />
-            <div id="wallet" className="mt-5">
-              <ProfileWallet
-                lang={lang}
-                balance={props.balance}
-                packagesBalance={props.packagesBalance}
-              />
-            </div>
-            <BusinessStatsPanel lang={lang} />
-            <BusinessOwnerReviews lang={lang} />
-            <ProfileMenu
-              lang={lang}
-              favoritesCount={props.favoritesCount}
-              hasBusiness
-              publicSellerHref={props.publicBusinessHref || props.publicSellerHref}
-            />
-            <form action={props.logoutAction} className="mt-3">
-              <button
-                type="submit"
-                className="flex w-full items-center justify-between rounded-xl border border-[var(--tg-border)] px-4 py-3 text-sm font-medium text-[var(--tg-ink)] hover:bg-[var(--tg-surface)]"
-              >
-                <span className="inline-flex items-center gap-2">
-                  <LogOut size={18} />
-                  {t.logout}
-                </span>
-              </button>
-            </form>
-          </>
-        ) : (
-          <div className="flex flex-col lg:grid lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start lg:gap-8">
-            <div className="order-1 lg:order-none lg:col-start-1">
-              <div className="mb-3">
-                <ProfileModeSwitcherRich
-                  mode={mode}
-                  onChange={changeMode}
-                  personalName={displayName}
-                  personalAvatar={avatarUrl}
-                  businessName={
-                    businessProfile?.businessName || (uk ? 'Бізнес' : 'Бизнес')
-                  }
-                  businessLogo={businessProfile?.logo}
-                  businessStatusLabel={businessStatusLabel}
-                  lang={lang}
-                />
-              </div>
+      {draftBusiness ? (
+        <Link
+          href={withLang('/business/edit', lang)}
+          className="mb-5 flex items-center justify-between gap-3 rounded-[22px] bg-[var(--tg-lime)] px-4 py-4"
+        >
+          <span>
+            <span className="block text-[15px] font-bold text-[var(--tg-ink)]">
+              {uk ? 'Продовжити бізнес-профіль' : 'Продолжить бизнес-профиль'}
+            </span>
+            <span className="mt-0.5 block text-[13px] text-[var(--tg-olive)]">
+              {uk ? 'Чернетка ще не опублікована' : 'Черновик ещё не опубликован'}
+            </span>
+          </span>
+          <ArrowDownLeft size={16} className="text-[var(--tg-ink)]" />
+        </Link>
+      ) : null}
 
-              <div className="flex items-start gap-4 pb-4 pt-1">
-                <UserAvatar
-                  src={avatarUrl}
-                  name={displayName}
-                  className="h-16 w-16 shrink-0 rounded-full border-2 border-[var(--tg-border)] bg-[var(--tg-surface)] text-[var(--tg-ink)] lg:h-[72px] lg:w-[72px]"
-                  textClassName="text-xl"
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="mb-2 flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <h1 className="truncate text-lg font-bold text-[var(--tg-ink)] lg:text-xl">{displayName}</h1>
-                      {props.username ? (
-                        <p className="truncate text-sm text-[var(--tg-muted)]">@{props.username}</p>
-                      ) : props.email ? (
-                        <p className="truncate text-sm text-[var(--tg-muted)]">{props.email}</p>
-                      ) : null}
-                    </div>
-                    <Link
-                      href={withLang('/profile/edit', lang)}
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--tg-border)] text-[var(--tg-ink)] hover:bg-[var(--tg-surface)]"
-                      aria-label={uk ? 'Редагувати профіль' : 'Редактировать профиль'}
-                    >
-                      <Pencil size={18} />
-                    </Link>
-                  </div>
-                  <div className="mt-3 space-y-1.5">
-                    <div className="flex items-center gap-2 text-sm text-[var(--tg-muted)]">
-                      <Megaphone size={16} className="shrink-0" />
-                      <span>
-                        {personalStats.active} {uk ? 'активних' : 'активных'}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2 text-sm text-[var(--tg-muted)]">
-                      <Wallet size={16} className="shrink-0" />
-                      <span>
-                        {uk ? 'Баланс' : 'Баланс'}: €{props.balance.toFixed(2)}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+      {hiddenBusiness ? (
+        <div className="mb-5 rounded-[22px] bg-[var(--tg-surface)] px-4 py-4">
+          <p className="text-[15px] font-bold text-[var(--tg-ink)]">
+            {uk ? 'Бізнес-профіль зараз неактивний' : 'Бизнес-профиль сейчас неактивен'}
+          </p>
+          <p className="mt-1 text-[13px] text-[var(--tg-muted)]">
+            {uk
+              ? 'Вітрина прихована. Опублікуйте профіль знову або продовжіть тариф.'
+              : 'Витрина скрыта. Опубликуйте профиль снова или продлите тариф.'}
+          </p>
+          <Link
+            href={withLang('/business/edit', lang)}
+            className="tg-btn-lime mt-3 inline-flex h-10 px-4 text-[13px]"
+          >
+            {uk ? 'Відкрити налаштування' : 'Открыть настройки'}
+          </Link>
+        </div>
+      ) : null}
 
-              <div className="space-y-3 pb-4">
-                <button
-                  type="button"
-                  onClick={() => setWalletOpen((v) => !v)}
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--tg-lime)] py-3 font-semibold text-[var(--tg-ink)]"
-                >
-                  <Wallet size={20} />
-                  {uk ? 'Поповнити баланс' : 'Пополнить баланс'}
-                </button>
-                <Link
-                  href={`${withLang('/sell', lang)}?profileType=personal`}
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-[var(--tg-border)] py-3 font-semibold text-[var(--tg-ink)] hover:bg-[var(--tg-surface)]"
-                >
-                  <Plus size={20} />
-                  {t.createListing}
-                </Link>
-              </div>
-              <div className="border-t border-[var(--tg-border)] pb-4 lg:hidden" />
-            </div>
-
-            <div className="order-2 lg:order-none lg:col-start-2 lg:row-span-4">
-              {walletOpen ? (
-                <div id="wallet">
-                  <ProfileWallet
-                    lang={lang}
-                    balance={props.balance}
-                    packagesBalance={props.packagesBalance}
-                  />
-                </div>
-              ) : (
-                <div id="wallet" />
-              )}
-
-              <h2 className="mb-3 text-lg font-semibold text-[var(--tg-ink)]">{t.myListings}</h2>
-              <ProfileStatusFilter
-                lang={lang}
-                current={props.statusFilter}
-                items={personalFilters.map((item) => ({
-                  key: item.key,
-                  value: item.value,
-                  label: statusLabel(item.key, lang),
-                }))}
-              />
-
-              {personalListings.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-[var(--tg-border)] bg-[var(--tg-surface)] px-6 py-12 text-center">
+      {isBusinessView && businessProfile ? (
+        <>
+          <BusinessOwnerCabinet
+            lang={lang}
+            personalName={displayName}
+            personalAvatar={avatarUrl}
+            businessProfile={businessProfile}
+            businessStats={bizStatsForCabinet}
+            rating={props.rating}
+            reviewsCount={props.reviewsCount}
+            profileViewMode={mode}
+            onProfileModeChange={changeMode}
+            businessStatusLabel={businessStatusLabel}
+            listingTab={listingTab}
+            onListingTabChange={setListingTab}
+            publicBusinessHref={props.publicBusinessHref}
+            renderListings={() =>
+              visibleBusinessListings.length === 0 ? (
+                <div className="rounded-[22px] bg-[var(--tg-surface)] px-6 py-12 text-center">
                   <p className="text-[15px] font-semibold text-[var(--tg-ink)]">
-                    {props.statusFilter === 'all'
-                      ? t.noListings
-                      : uk
-                        ? 'Немає оголошень з цим статусом'
-                        : 'Нет объявлений с этим статусом'}
+                    {uk ? 'Немає оголошень у цій вкладці' : 'Нет объявлений в этой вкладке'}
                   </p>
                   <Link
-                    href={`${withLang('/sell', lang)}?profileType=personal`}
-                    className="mt-4 inline-flex items-center gap-2 rounded-2xl bg-[var(--tg-lime)] px-5 py-2.5 text-[14px] font-semibold text-[var(--tg-ink)]"
+                    href={`${withLang('/sell', lang)}?profileType=business`}
+                    className="tg-btn-lime mt-4 inline-flex h-11 px-5 text-[14px]"
                   >
-                    <Plus size={16} />
-                    {t.createListing}
+                    <span className="text-[var(--tg-ink)]">{t.createListing}</span>
+                    <ArrowDownLeft size={14} className="text-[var(--tg-ink)]" />
                   </Link>
                 </div>
               ) : (
                 <ProfileListingsManager
-                  listings={personalListings}
+                  listings={visibleBusinessListings}
                   lang={lang}
                   editLabel={t.editListing}
                   highlightPromoId={props.promoListingId}
                 />
-              )}
+              )
+            }
+          />
+          <div id="wallet" className="mt-8">
+            <ProfileWallet lang={lang} balance={props.balance} packagesBalance={props.packagesBalance} />
+          </div>
+          <div className="mt-8">
+            <BusinessStatsPanel lang={lang} />
+          </div>
+          <div className="mt-8">
+            <BusinessOwnerReviews lang={lang} />
+          </div>
+          <ProfileMenu
+            lang={lang}
+            favoritesCount={props.favoritesCount}
+            hasBusiness
+            publicSellerHref={props.publicBusinessHref || props.publicSellerHref}
+          />
+          <form action={props.logoutAction} className="mt-6">
+            <button
+              type="submit"
+              className="inline-flex items-center gap-2 text-[14px] font-semibold text-[var(--tg-ink)]"
+            >
+              <LogOut size={16} />
+              {t.logout}
+            </button>
+          </form>
+        </>
+      ) : (
+        <div className="grid min-w-0 gap-8 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start lg:gap-12">
+          <aside className="min-w-0 lg:sticky lg:top-24">
+            <ProfileModeSwitcherRich
+              mode={mode}
+              onChange={changeMode}
+              personalName={displayName}
+              personalAvatar={avatarUrl}
+              businessName={businessProfile?.businessName || (uk ? 'Бізнес' : 'Бизнес')}
+              businessLogo={businessProfile?.logo}
+              businessStatusLabel={businessStatusLabel}
+              lang={lang}
+            />
 
-              <div className="mt-8">
-                <BusinessOwnerReviews lang={lang} />
+            <div className="mt-5 flex items-start gap-4">
+              <UserAvatar
+                src={avatarUrl}
+                name={displayName}
+                className="h-[72px] w-[72px] shrink-0 rounded-[22px] bg-[var(--tg-header)] text-white"
+                textClassName="text-xl"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h2 className="truncate text-[22px] font-bold tracking-tight text-[var(--tg-ink)]">
+                      {displayName}
+                    </h2>
+                    <p className="truncate text-[13px] text-[var(--tg-muted)]">
+                      {props.username ? `@${props.username}` : props.email || ''}
+                    </p>
+                  </div>
+                  <Link
+                    href={withLang('/profile/edit', lang)}
+                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--tg-surface)] text-[var(--tg-ink)]"
+                    aria-label={uk ? 'Редагувати профіль' : 'Редактировать профиль'}
+                  >
+                    <Pencil size={16} />
+                  </Link>
+                </div>
+                <p className="mt-2 text-[13px] text-[var(--tg-muted)]">
+                  {personalStats.active} {uk ? 'активних' : 'активных'}
+                  {' · '}
+                  €{props.balance.toFixed(2)}
+                </p>
+                {props.onPlatform ? (
+                  <p className="mt-0.5 text-[12px] text-[var(--tg-muted)]">{props.onPlatform}</p>
+                ) : null}
               </div>
             </div>
 
-            <div className="order-3 mt-8 lg:order-none lg:col-start-1 lg:mt-2">
+            <div className="mt-5 flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => setWalletOpen((v) => !v)}
+                className="tg-btn-lime h-12 w-full justify-center text-[14px]"
+              >
+                <span className="text-[var(--tg-ink)]">{uk ? 'Поповнити баланс' : 'Пополнить баланс'}</span>
+                <ArrowDownLeft size={14} className="text-[var(--tg-ink)]" />
+              </button>
+              <Link
+                href={`${withLang('/sell', lang)}?profileType=personal`}
+                className="inline-flex h-12 w-full items-center justify-center gap-1.5 rounded-full border border-[var(--tg-border)] text-[14px] font-semibold text-[var(--tg-ink)]"
+              >
+                {t.createListing}
+              </Link>
+            </div>
+
+            <div className="mt-6 hidden lg:block">
               <ProfileMenu
                 lang={lang}
                 favoritesCount={props.favoritesCount}
                 hasBusiness={Boolean(businessProfile)}
                 publicSellerHref={props.publicSellerHref}
               />
-
-              <form action={props.logoutAction} className="mt-3">
+              <form action={props.logoutAction} className="mt-5">
                 <button
                   type="submit"
-                  className="flex w-full items-center justify-between rounded-xl border border-[var(--tg-border)] px-4 py-3 text-sm font-medium text-[var(--tg-ink)] hover:bg-[var(--tg-surface)]"
+                  className="inline-flex items-center gap-2 text-[14px] font-semibold text-[var(--tg-ink)]"
                 >
-                  <span className="inline-flex items-center gap-2">
-                    <LogOut size={18} />
-                    {t.logout}
-                  </span>
+                  <LogOut size={16} />
+                  {t.logout}
                 </button>
               </form>
             </div>
+          </aside>
 
-            <div id="channel-listings" className="order-4 lg:order-none lg:col-start-2">
+          <div className="min-w-0">
+            {walletOpen ? (
+              <div id="wallet" className="mb-8">
+                <ProfileWallet lang={lang} balance={props.balance} packagesBalance={props.packagesBalance} />
+              </div>
+            ) : (
+              <div id="wallet" />
+            )}
+
+            <div className="mb-4 flex items-end justify-between gap-3">
+              <h2 className="text-[26px] font-bold leading-none tracking-tight text-[var(--tg-ink)] sm:text-[32px]">
+                {t.myListings}
+              </h2>
+              <span className="text-[13px] text-[var(--tg-muted)]">{filterStats.total}</span>
+            </div>
+
+            <ProfileStatusFilter
+              lang={lang}
+              current={props.statusFilter}
+              category={props.categoryFilter}
+              items={personalFilters.map((item) => ({
+                key: item.key,
+                value: item.value,
+                label: statusLabel(item.key, lang),
+              }))}
+            />
+
+            {props.personalCategories.length > 0 ? (
+              <div className="mb-5 flex max-w-full min-w-0 gap-2 overflow-x-auto pb-1 scrollbar-hide">
+                <button
+                  type="button"
+                  onClick={() => router.push(categoryHref('all'))}
+                  className={`tg-chip ${props.categoryFilter === 'all' ? 'tg-chip-on' : ''}`}
+                >
+                  {uk ? 'Усі розділи' : 'Все разделы'}
+                </button>
+                {props.personalCategories.map((slug) => {
+                  const cat = WEB_CATEGORIES.find((item) => item.slug === slug);
+                  if (!cat) return null;
+                  return (
+                    <button
+                      key={slug}
+                      type="button"
+                      onClick={() => router.push(categoryHref(slug))}
+                      className={`tg-chip ${props.categoryFilter === slug ? 'tg-chip-on' : ''}`}
+                    >
+                      {t.categories[cat.localeKey]}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+
+            {personalListings.length === 0 ? (
+              <div className="rounded-[22px] bg-[var(--tg-surface)] px-6 py-12 text-center">
+                <p className="text-[15px] font-semibold text-[var(--tg-ink)]">
+                  {props.statusFilter === 'all' && props.categoryFilter === 'all'
+                    ? t.noListings
+                    : uk
+                      ? 'Немає оголошень за цим фільтром'
+                      : 'Нет объявлений по этому фильтру'}
+                </p>
+                <Link
+                  href={`${withLang('/sell', lang)}?profileType=personal`}
+                  className="tg-btn-lime mt-4 inline-flex h-11 px-5 text-[14px]"
+                >
+                  <span className="text-[var(--tg-ink)]">{t.createListing}</span>
+                  <ArrowDownLeft size={14} className="text-[var(--tg-ink)]" />
+                </Link>
+              </div>
+            ) : (
+              <ProfileListingsManager
+                listings={personalListings}
+                lang={lang}
+                editLabel={t.editListing}
+                highlightPromoId={props.promoListingId}
+              />
+            )}
+
+            <div className="mt-10">
+              <BusinessOwnerReviews lang={lang} />
+            </div>
+
+            <div id="channel-listings" className="mt-10">
               <ProfileChannelListings lang={lang} />
+            </div>
+
+            <div className="mt-8 lg:hidden">
+              <ProfileMenu
+                lang={lang}
+                favoritesCount={props.favoritesCount}
+                hasBusiness={Boolean(businessProfile)}
+                publicSellerHref={props.publicSellerHref}
+              />
+              <form action={props.logoutAction} className="mt-5">
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-2 text-[14px] font-semibold text-[var(--tg-ink)]"
+                >
+                  <LogOut size={16} />
+                  {t.logout}
+                </button>
+              </form>
             </div>
             {props.scrollToChannel ? (
               <script
@@ -440,8 +533,8 @@ export function ProfileCabinet(props: Props) {
               />
             ) : null}
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

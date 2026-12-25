@@ -1,11 +1,60 @@
-import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { NextRequest, NextResponse } from 'next/server';
+import { ensurePricingSourceColumn, prisma } from '@/lib/prisma';
 import { requireSessionUserId } from '@/lib/session-user';
 import { getRequestLang } from '@/lib/request-lang';
 import { apiError } from '@/lib/api-errors';
 
-/** Mini App parity: hide storefront, expire plan, move listings back to personal. */
-export async function POST() {
+async function lockedListingIds(userId: number): Promise<Set<number>> {
+  await ensurePricingSourceColumn();
+  const now = new Date();
+  const rows = await prisma.promotionPurchase.findMany({
+    where: {
+      userId,
+      listingId: { not: null },
+      pricingSource: { in: ['business_discount', 'business_credit'] },
+      status: { in: ['active', 'paid', 'completed'] },
+      endsAt: { gt: now },
+    },
+    select: { listingId: true },
+  });
+  return new Set(rows.map((row) => row.listingId).filter((id): id is number => !!id));
+}
+
+export async function GET() {
+  const lang = await getRequestLang();
+  try {
+    const userId = await requireSessionUserId();
+    if (userId == null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const [listings, locked] = await Promise.all([
+      prisma.listing.findMany({
+        where: { userId, profileType: 'business' },
+        select: { id: true, title: true, status: true },
+        orderBy: { id: 'desc' },
+        take: 200,
+      }),
+      lockedListingIds(userId),
+    ]);
+    return NextResponse.json({
+      listings: listings.map((row) => ({
+        id: row.id,
+        title: row.title,
+        status: row.status,
+        locked: locked.has(row.id),
+      })),
+    });
+  } catch (error) {
+    console.error('[GET /api/business-profile/deactivate]', error);
+    return NextResponse.json(
+      { error: apiError(lang, 'Не вдалося завантажити оголошення', 'Не удалось загрузить объявления') },
+      { status: 500 },
+    );
+  }
+}
+
+/** Pause business profile and optionally move unlocked listings back to personal. */
+export async function POST(request: NextRequest) {
   const lang = await getRequestLang();
   try {
     const userId = await requireSessionUserId();
@@ -26,27 +75,44 @@ export async function POST() {
       );
     }
 
+    const body = (await request.json().catch(() => ({}))) as { moveListingIds?: unknown };
+    const requested = Array.isArray(body.moveListingIds)
+      ? body.moveListingIds.map((id) => Number(id)).filter((id) => Number.isFinite(id) && id > 0)
+      : null;
+
+    const [businessListings, locked] = await Promise.all([
+      prisma.listing.findMany({
+        where: { userId, profileType: 'business' },
+        select: { id: true },
+      }),
+      lockedListingIds(userId),
+    ]);
+    const businessIds = new Set(businessListings.map((row) => row.id));
+    const moveIds =
+      requested == null
+        ? businessListings.map((row) => row.id).filter((id) => !locked.has(id))
+        : requested.filter((id) => businessIds.has(id) && !locked.has(id));
+
     const now = new Date();
-    await prisma.listing.updateMany({
-      where: { userId, profileType: 'business' },
-      data: { profileType: 'personal', updatedAt: now },
-    });
+    if (moveIds.length > 0) {
+      await prisma.listing.updateMany({
+        where: { userId, id: { in: moveIds }, profileType: 'business' },
+        data: { profileType: 'personal', updatedAt: now },
+      });
+    }
     await prisma.businessProfile.update({
       where: { id: profile.id },
       data: {
-        subscriptionStatus: 'expired',
         isPublished: false,
-        highlightCreditsRemaining: 0,
-        topCreditsRemaining: 0,
         updatedAt: now,
       },
     });
-    await prisma.businessSubscriptionPurchase.updateMany({
-      where: { businessProfileId: profile.id, status: 'active' },
-      data: { status: 'expired' },
-    });
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({
+      ok: true,
+      movedToPersonal: moveIds,
+      lockedListingIds: [...locked],
+    });
   } catch (error) {
     console.error('[POST /api/business-profile/deactivate]', error);
     return NextResponse.json(

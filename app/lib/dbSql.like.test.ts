@@ -63,5 +63,8 @@ describe('search subscription SQL', () => {
     expect(adaptSql(`datetime(l.promotionEnds) > datetime('now')`)).toBe(
       'l."promotionEnds" > NOW()'
     );
+    expect(adaptSql(`datetime(created_at) >= datetime('now', ?)`)).toBe(
+      'created_at::timestamp >= NOW() + CAST(? AS INTERVAL)'
+    );
   });
 });

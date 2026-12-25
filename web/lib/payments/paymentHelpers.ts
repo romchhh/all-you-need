@@ -1,4 +1,4 @@
-import { prisma } from '@/lib/prisma';
+import { ensurePricingSourceColumn, prisma } from '@/lib/prisma';
 import {
   PACKAGE_PRICES,
   PROMOTION_PRICES,
@@ -178,6 +178,7 @@ export async function createPromotionPurchaseRecord(
   const now = new Date();
   const endsAt = new Date();
   endsAt.setDate(endsAt.getDate() + promotionInfo.duration);
+  await ensurePricingSourceColumn();
 
   if (invoiceId) {
     await prisma.$executeRawUnsafe(

@@ -79,9 +79,30 @@ export async function PUT(request: NextRequest, context: Ctx) {
 
     const existing = await prisma.listing.findFirst({
       where: { id: listingId, userId },
-      select: { profileType: true },
+      select: { profileType: true, status: true },
     });
     if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    const pendingStatusOnly =
+      Boolean(update.status) &&
+      update.title == null &&
+      update.description == null &&
+      update.price == null &&
+      update.imagesJson == null &&
+      update.profileType == null &&
+      update.category == null &&
+      update.location == null;
+    if (existing.status === 'pending_moderation' && !pendingStatusOnly) {
+      return NextResponse.json(
+        {
+          error: apiError(
+            lang,
+            'Оголошення на модерації не можна редагувати.',
+            'Объявление на модерации нельзя редактировать.',
+          ),
+        },
+        { status: 400 },
+      );
+    }
     const nextProfile =
       update.profileType === 'business' ||
       (update.profileType == null && existing.profileType === 'business')

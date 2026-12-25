@@ -9,6 +9,7 @@ import {
   isBusinessProfilePubliclyVisible,
   publishedBusinessWhere,
 } from '@/lib/business-visibility';
+import { businessSphereCategoryIds } from '@/lib/business-spheres';
 
 export type WebBusinessCard = {
   id: number;
@@ -238,7 +239,9 @@ function businessCatalogWhere(
       ],
     });
   }
-  if (filters?.sphere) and.push({ category: filters.sphere });
+  if (filters?.sphere) {
+    and.push({ category: { in: businessSphereCategoryIds(filters.sphere) } });
+  }
   if (filters?.direction) {
     and.push({ subcategory: { contains: filters.direction, mode: 'insensitive' } });
   }
@@ -309,6 +312,7 @@ export type WebBusinessDetail = WebBusinessCard & {
   workingHours: string | null;
   portfolioImages: string | null;
   fullDescription: string;
+  createdAt: string | null;
 };
 
 export async function getBusinessById(
@@ -342,6 +346,7 @@ export async function getBusinessById(
         website: true,
         workingHours: true,
         portfolioImages: true,
+        createdAt: true,
       },
     });
     if (!b) return null;
@@ -365,6 +370,7 @@ export async function getBusinessById(
       workingHours: b.workingHours,
       portfolioImages: b.portfolioImages,
       fullDescription: (b.description || '').trim(),
+      createdAt: b.createdAt ? b.createdAt.toISOString() : null,
     };
   } catch (error) {
     console.error('[getBusinessById]', error);

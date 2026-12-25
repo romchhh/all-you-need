@@ -2,16 +2,7 @@
 
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import {
-  ChevronRight,
-  Eye,
-  Heart,
-  MessageCircle,
-  Rocket,
-  Settings,
-  Star,
-  Users,
-} from 'lucide-react';
+import { ChevronRight, Settings, Star, Users } from 'lucide-react';
 import {
   ProfileModeSwitcherRich,
   type ProfileViewMode,
@@ -105,25 +96,21 @@ export function BusinessOwnerCabinet({
       key: 'views',
       label: uk ? 'Перегляди' : 'Просмотры',
       value: businessStats.profileViews + businessStats.listingViews,
-      icon: Eye,
     },
     {
       key: 'inquiries',
       label: uk ? 'Звернення' : 'Обращения',
       value: businessStats.contactClicks,
-      icon: MessageCircle,
     },
     {
       key: 'favorites',
       label: uk ? 'Обране' : 'Избранное',
       value: businessStats.favoritesTotal,
-      icon: Heart,
     },
     {
       key: 'reviews',
       label: uk ? 'Відгуки' : 'Отзывы',
       value: reviewsCount,
-      icon: Star,
     },
   ] as const;
 
@@ -146,257 +133,183 @@ export function BusinessOwnerCabinet({
   ];
 
   return (
-    <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
-      <div className="space-y-4">
-      <ProfileModeSwitcherRich
-        mode={profileViewMode}
-        onChange={onProfileModeChange}
-        personalName={personalName}
-        personalAvatar={personalAvatar}
-        businessName={businessProfile.businessName}
-        businessLogo={businessProfile.logo}
-        businessStatusLabel={businessStatusLabel}
-        lang={lang}
-      />
+    <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] lg:items-start lg:gap-12">
+      <div className="min-w-0">
+        <ProfileModeSwitcherRich
+          mode={profileViewMode}
+          onChange={onProfileModeChange}
+          personalName={personalName}
+          personalAvatar={personalAvatar}
+          businessName={businessProfile.businessName}
+          businessLogo={businessProfile.logo}
+          businessStatusLabel={businessStatusLabel}
+          lang={lang}
+        />
 
-      {/* Identity */}
-      <div className="tg-section-card">
-        <div className="mb-4 flex items-start gap-4">
-          <div className="h-20 w-20 shrink-0 overflow-hidden rounded-full border-2 border-white bg-[var(--tg-header)] shadow-[0_10px_24px_rgba(30,32,29,0.16)] sm:h-24 sm:w-24">
+        <div className="mt-5 flex items-start gap-4">
+          <div className="h-[72px] w-[72px] shrink-0 overflow-hidden rounded-[22px] bg-[var(--tg-header)]">
             {businessProfile.logo ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={businessProfile.logo} alt="" className="h-full w-full object-cover" />
             ) : (
-              <div className="flex h-full w-full items-center justify-center bg-[#3F5331]/30 text-3xl font-bold text-[var(--tg-lime)]">
+              <div className="flex h-full w-full items-center justify-center text-xl font-bold text-[var(--tg-lime)]">
                 {businessProfile.businessName.charAt(0)}
               </div>
             )}
           </div>
-          <div className="min-w-0 flex-1 pt-1">
-            <div className="mb-1 flex flex-wrap items-center gap-2">
-              <h2 className="truncate text-xl font-bold text-[var(--tg-ink)]">
-                {businessProfile.businessName}
-              </h2>
-              <span className="shrink-0 rounded px-2 py-0.5 text-[10px] font-bold tracking-wide bg-[var(--tg-lime)] text-[var(--tg-ink)]">
-                {planBadge}
-              </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h2 className="truncate text-[22px] font-bold tracking-tight text-[var(--tg-ink)]">
+                  {businessProfile.businessName}
+                </h2>
+                <p className="mt-1 text-[13px] text-[var(--tg-muted)]">
+                  {[planBadge, businessProfile.city].filter(Boolean).join(' · ')}
+                </p>
+              </div>
+              <Link
+                href={withLang('/business/edit', lang)}
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--tg-surface)] text-[var(--tg-ink)]"
+                aria-label={uk ? 'Налаштування' : 'Настройки'}
+              >
+                <Settings size={16} />
+              </Link>
             </div>
-            {businessProfile.city ? (
-              <p className="mb-1 text-sm text-[var(--tg-muted)]">{businessProfile.city}</p>
-            ) : null}
             {showRating ? (
-              <div className="mb-1 flex items-center gap-1 text-sm text-[var(--tg-muted)]">
-                <Star size={14} className="fill-amber-400 text-amber-400" />
-                <span>
-                  {rating.toFixed(1)} · {reviewsCount} {reviewsCountLabel(reviewsCount, uk ? 'uk' : 'ru')}
-                </span>
-              </div>
-            ) : null}
-            <div className="flex flex-col gap-0.5 text-sm text-[var(--tg-muted)]">
-              <div className="flex items-center gap-1">
-                <Users size={14} className="shrink-0" />
-                <span>
-                  {businessStats.followersCount} {uk ? 'підписників' : 'подписчиков'}
-                </span>
-              </div>
-              <p className="pl-5 text-[11px] leading-snug opacity-90">
-                {uk
-                  ? 'Отримують сповіщення в Telegram про нові оголошення'
-                  : 'Получают уведомления в Telegram о новых объявлениях'}
+              <p className="mt-2 inline-flex items-center gap-1 text-[13px] text-[var(--tg-ink)]">
+                <Star size={13} className="fill-[var(--tg-star)] text-[var(--tg-star)]" />
+                {rating.toFixed(1)} · {reviewsCount} {reviewsCountLabel(reviewsCount, uk ? 'uk' : 'ru')}
               </p>
-            </div>
+            ) : null}
+            <p className="mt-2 inline-flex items-center gap-1.5 text-[13px] text-[var(--tg-muted)]">
+              <Users size={14} />
+              {businessStats.followersCount} {uk ? 'підписників' : 'подписчиков'}
+            </p>
           </div>
         </div>
 
         {businessProfile.description ? (
-          <p className="mb-4 line-clamp-4 text-sm leading-relaxed text-[var(--tg-muted)]">
+          <p className="mt-4 line-clamp-3 text-[14px] leading-relaxed text-[var(--tg-muted)]">
             {businessProfile.description}
           </p>
         ) : null}
 
-        <div className="flex gap-2">
+        <div className="mt-5 flex flex-col gap-2">
           {publicBusinessHref ? (
-            <Link
-              href={publicBusinessHref}
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-[var(--tg-border)] px-4 py-2.5 text-[13px] font-semibold text-[var(--tg-ink)]"
-            >
-              <Eye size={16} />
-              {uk ? 'Переглянути профіль' : 'Смотреть профиль'}
+            <Link href={publicBusinessHref} className="tg-btn-lime h-12 w-full justify-center text-[14px]">
+              <span className="text-[var(--tg-ink)]">{uk ? 'Переглянути профіль' : 'Смотреть профиль'}</span>
             </Link>
           ) : null}
-          <BusinessVisibilityButton
-            published={businessProfile.isPublished !== false}
-            lang={lang}
-          />
-          <Link
-            href={withLang('/business/edit', lang)}
-            aria-label={uk ? 'Налаштування' : 'Настройки'}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--tg-border)] text-[var(--tg-ink)]"
-          >
-            <Settings size={18} />
-          </Link>
-        </div>
-      </div>
-
-      {/* Tariff */}
-      <div className="tg-section-card">
-        <p className="text-sm font-semibold tracking-tight text-[var(--tg-ink)]">
-          {uk ? `Ваш тариф: ${planBadge}` : `Ваш тариф: ${planBadge}`}
-        </p>
-        <p
-          className={`mt-1 text-xs font-medium ${
-            businessProfile.isPublished === false || proEnded
-              ? 'text-red-600'
-              : 'text-[var(--tg-olive)]'
-          }`}
-        >
-          {businessProfile.isPublished === false
-            ? uk
-              ? 'Неактивний · профіль приховано'
-              : 'Неактивен · профиль скрыт'
-            : proEnded && renewalDate
-              ? uk
-                ? `Pro закінчився ${renewalDate}`
-                : `Pro закончился ${renewalDate}`
-              : isPro && renewalDate
-                ? uk
-                  ? `Активний до ${renewalDate}`
-                  : `Активен до ${renewalDate}`
-                : uk
-                  ? 'Активний'
-                  : 'Активен'}
-        </p>
-
-        {isPro ? (
-          <div className="mt-3 grid grid-cols-2 gap-3">
-            <div>
-              <p className="text-xs text-[var(--tg-muted)]">
-                {uk ? 'Highlight залишилось' : 'Highlight осталось'}
-              </p>
-              <p className="text-sm font-bold tabular-nums text-[var(--tg-ink)]">
-                {highlightRemaining} / {planCredits.highlight}
-              </p>
+          <div className="flex gap-2">
+            <div className="min-w-0 flex-1">
+              <BusinessVisibilityButton published={businessProfile.isPublished !== false} lang={lang} />
             </div>
-            <div>
-              <p className="text-xs text-[var(--tg-muted)]">
-                {uk ? 'ТОП залишилось' : 'ТОП осталось'}
-              </p>
-              <p className="text-sm font-bold tabular-nums text-[var(--tg-ink)]">
-                {topRemaining} / {planCredits.top}
-              </p>
-            </div>
+            <Link
+              href={`${withLang('/sell', lang)}?profileType=business`}
+              className="inline-flex h-11 flex-1 items-center justify-center rounded-full border border-[var(--tg-border)] text-[13px] font-semibold text-[var(--tg-ink)]"
+            >
+              {uk ? 'Нове оголошення' : 'Новое объявление'}
+            </Link>
           </div>
-        ) : (
-          <p className="mt-3 text-sm leading-relaxed text-[var(--tg-muted)]">
-            {uk
-              ? 'Безкоштовний бізнес-профіль. Оновіть до Pro для кредитів реклами.'
-              : 'Бесплатный бизнес-профиль. Обновите до Pro для кредитов рекламы.'}
+        </div>
+
+        <div className="mt-8 border-t border-[var(--tg-border)] pt-6">
+          <p className="text-[15px] font-bold tracking-tight text-[var(--tg-ink)]">
+            {uk ? `Тариф ${planBadge}` : `Тариф ${planBadge}`}
           </p>
-        )}
-
-        <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-[var(--tg-lime)]/25 px-3 py-2.5 text-sm">
-          <span className="text-[var(--tg-ink)]">
-            {uk ? 'Знижка на рекламу' : 'Скидка на рекламу'}
-          </span>
-          <span className="font-bold tabular-nums text-[var(--tg-olive)]">{promoDiscount}%</span>
-        </div>
-
-        <Link
-          href={`${withLang('/business/edit', lang)}#tariff`}
-          className="mt-3 inline-flex w-full items-center justify-center gap-1 rounded-full border border-[var(--tg-border)] px-4 py-2.5 text-[13px] font-semibold text-[var(--tg-ink)]"
-        >
-          {isPro
-            ? uk
-              ? 'Змінити тариф'
-              : 'Сменить тариф'
-            : uk
-              ? 'Керувати тарифом'
-              : 'Управлять тарифом'}
-          <ChevronRight size={16} />
-        </Link>
-        {businessProfile.subscriptionStatus !== 'draft' ? (
-          <BusinessDeactivateButton lang={lang} />
-        ) : null}
-      </div>
-
-      {/* 30-day KPIs */}
-      <div className="overflow-hidden rounded-[24px] border border-[var(--tg-border)] bg-white shadow-[0_1px_0_rgba(30,32,29,0.03)]">
-        <div className="flex items-center justify-between border-b border-[var(--tg-border)] px-4 py-3">
-          <h3 className="text-sm font-semibold text-[var(--tg-ink)]">
-            {uk ? 'Результати за 30 днів' : 'Результаты за 30 дней'}
-          </h3>
-          <Link
-            href={withLang('/business/edit', lang)}
-            className="text-xs font-semibold text-[var(--tg-olive)]"
+          <p
+            className={`mt-1 text-[13px] ${
+              businessProfile.isPublished === false || proEnded ? 'text-red-600' : 'text-[var(--tg-muted)]'
+            }`}
           >
-            {uk ? 'Усі ›' : 'Все ›'}
+            {businessProfile.isPublished === false
+              ? uk
+                ? 'Профіль приховано'
+                : 'Профиль скрыт'
+              : proEnded && renewalDate
+                ? uk
+                  ? `Pro закінчився ${renewalDate}`
+                  : `Pro закончился ${renewalDate}`
+                : isPro && renewalDate
+                  ? uk
+                    ? `Активний до ${renewalDate}`
+                    : `Активен до ${renewalDate}`
+                  : uk
+                    ? 'Активний'
+                    : 'Активен'}
+          </p>
+          {isPro ? (
+            <p className="mt-3 text-[13px] text-[var(--tg-muted)]">
+              Highlight {highlightRemaining}/{planCredits.highlight}
+              {' · '}
+              {uk ? 'ТОП' : 'ТОП'} {topRemaining}/{planCredits.top}
+            </p>
+          ) : (
+            <p className="mt-3 text-[13px] leading-relaxed text-[var(--tg-muted)]">
+              {uk
+                ? 'Безкоштовний бізнес-профіль. Pro додає кредити реклами.'
+                : 'Бесплатный бизнес-профиль. Pro добавляет кредиты рекламы.'}
+            </p>
+          )}
+          <p className="mt-3 text-[13px] text-[var(--tg-ink)]">
+            {uk ? 'Знижка на рекламу' : 'Скидка на рекламу'}{' '}
+            <span className="font-bold">{promoDiscount}%</span>
+          </p>
+          <Link
+            href={`${withLang('/business/edit', lang)}#tariff`}
+            className="mt-4 inline-flex items-center gap-0.5 text-[13px] font-semibold text-[var(--tg-ink)]"
+          >
+            {isPro ? (uk ? 'Змінити тариф' : 'Сменить тариф') : uk ? 'Керувати тарифом' : 'Управлять тарифом'}
+            <ChevronRight size={15} />
           </Link>
+          {businessProfile.subscriptionStatus !== 'draft' ? <BusinessDeactivateButton lang={lang} /> : null}
         </div>
-        <div className="grid grid-cols-2 divide-x divide-y divide-[var(--tg-border)] sm:grid-cols-4 sm:divide-y-0 lg:grid-cols-2 lg:divide-y">
-          {kpiItems.map(({ key, label, value, icon: Icon }) => (
-            <div key={key} className="px-1 py-4 text-center">
-              <Icon size={16} className="mx-auto mb-2 text-[var(--tg-olive)]" />
-              <div className="text-lg font-bold tabular-nums leading-none text-[var(--tg-ink)]">
-                {value.toLocaleString(uk ? 'uk-UA' : 'ru-RU')}
+
+        <div className="mt-8 border-t border-[var(--tg-border)] pt-6">
+          <div className="mb-4 flex items-end justify-between gap-3">
+            <h3 className="text-[15px] font-bold tracking-tight text-[var(--tg-ink)]">
+              {uk ? 'За 30 днів' : 'За 30 дней'}
+            </h3>
+            <Link href={withLang('/profile/analytics', lang)} className="text-[13px] font-medium text-[var(--tg-ink)]">
+              {uk ? 'Усі' : 'Все'}
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            {kpiItems.map(({ key, label, value }) => (
+              <div key={key}>
+                <p className="text-[22px] font-bold leading-none tracking-tight text-[var(--tg-ink)]">
+                  {value.toLocaleString(uk ? 'uk-UA' : 'ru-RU')}
+                </p>
+                <p className="mt-1 text-[12px] text-[var(--tg-muted)]">{label}</p>
               </div>
-              <div className="mt-2 text-[10px] leading-tight text-[var(--tg-muted)]">{label}</div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </div>
 
-      </div>
-
-      <div className="space-y-4">
-      {/* Listings header + tabs */}
-      <div className="overflow-hidden rounded-[22px] border border-[var(--tg-border)] bg-white">
-        <div className="flex items-center justify-between gap-2 border-b border-[var(--tg-border)] px-4 py-3">
-          <h3 className="text-sm font-semibold text-[var(--tg-ink)]">
-            {uk ? 'Оголошення бізнесу' : 'Объявления бизнеса'}
-          </h3>
-          <Link
-            href={`${withLang('/sell', lang)}?profileType=business`}
-            className="rounded-full border border-[var(--tg-border)] px-3 py-1.5 text-[11px] font-semibold text-[var(--tg-ink)]"
-          >
-            + {uk ? 'Додати' : 'Добавить'}
-          </Link>
+      <div className="min-w-0">
+        <div className="mb-4 flex items-end justify-between gap-3">
+          <h2 className="text-[26px] font-bold leading-none tracking-tight text-[var(--tg-ink)] sm:text-[32px]">
+            {uk ? 'Оголошення' : 'Объявления'}
+          </h2>
+          <span className="text-[13px] text-[var(--tg-muted)]">{businessStats.totalListings}</span>
         </div>
-
-        <div className="flex gap-1 border-b border-[var(--tg-border)] p-2">
+        <div className="mb-5 flex max-w-full min-w-0 gap-2 overflow-x-auto pb-1 scrollbar-hide">
           {listingTabs.map((tab) => (
             <button
               key={tab.id}
               type="button"
               onClick={() => onListingTabChange(tab.id)}
-              className={`flex-1 rounded-xl px-2 py-2 text-xs font-semibold transition-colors ${
-                listingTab === tab.id
-                  ? 'bg-[var(--tg-lime)] text-[var(--tg-ink)]'
-                  : 'text-[var(--tg-muted)] hover:bg-[var(--tg-surface)]'
-              }`}
+              className={`tg-chip ${listingTab === tab.id ? 'tg-chip-on' : ''}`}
             >
-              {tab.label} {tab.count}
+              {tab.label}
+              <span className={listingTab === tab.id ? 'text-[var(--tg-ink)]/70' : 'text-[var(--tg-olive)]/70'}>
+                {tab.count}
+              </span>
             </button>
           ))}
         </div>
-
-        <div className="p-3">
-          <Link
-            href={withLang('/profile', lang)}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[var(--tg-header)] px-4 py-3 text-[13px] font-semibold text-white"
-            onClick={(e) => {
-              // stay on page — promo is per-listing below
-              e.preventDefault();
-              const el = document.getElementById('business-listings');
-              el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }}
-          >
-            <Rocket size={16} />
-            {uk ? 'Рекламувати оголошення' : 'Рекламировать объявления'}
-          </Link>
-        </div>
-      </div>
-
-      <div id="business-listings">{renderListings()}</div>
+        <div id="business-listings">{renderListings()}</div>
       </div>
     </div>
   );

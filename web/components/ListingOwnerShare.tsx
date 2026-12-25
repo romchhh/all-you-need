@@ -7,12 +7,14 @@ type Chat = { id: number; title: string; inviteLink: string | null };
 export function ListingOwnerShare({
   listingId,
   lang,
+  initialOpen = false,
 }: {
   listingId: number;
   lang: string;
+  initialOpen?: boolean;
 }) {
   const uk = lang === 'uk';
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
   const [catalog, setCatalog] = useState<Chat[]>([]);
   const [mine, setMine] = useState<Chat[]>([]);
   const [selectedCatalog, setSelectedCatalog] = useState<number[]>([]);

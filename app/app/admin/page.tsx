@@ -86,6 +86,21 @@ function statusTone(status: string): string {
   return 'bg-[#F0EFEC] text-[#787774]';
 }
 
+function statusLabel(status: string): string {
+  const map: Record<string, string> = {
+    pending_moderation: 'На модерації',
+    pending: 'На модерації',
+    approved: 'Схвалені',
+    active: 'Активні',
+    sold: 'Продані',
+    deactivated: 'Зняті',
+    rejected: 'Відхилені',
+    expired: 'Прострочені',
+    hidden: 'Приховані',
+  };
+  return map[status] || status;
+}
+
 export default function AdminDashboardPage() {
   const router = useRouter();
   const [stats, setStats] = useState<Stats | null>(null);
@@ -232,10 +247,10 @@ export default function AdminDashboardPage() {
             <button
               key={status}
               type="button"
-              onClick={() => router.push(`/admin/listings?status=${status}`)}
+              onClick={() => router.push(`/admin/listings?source=marketplace&status=${status}`)}
               className="rounded-lg border border-[#EAEAEA] bg-white px-3 py-3 text-left transition-colors hover:bg-[#FAFAF9]"
             >
-              <p className="truncate text-xs capitalize text-[#787774]">{status}</p>
+              <p className="truncate text-xs text-[#787774]">{statusLabel(status)}</p>
               <p className="mt-1 text-lg font-semibold tabular-nums text-[#1A1A1A]">
                 {Number(count).toLocaleString()}
               </p>

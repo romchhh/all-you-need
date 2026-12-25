@@ -262,17 +262,23 @@ export default function AdminUserDetailPage() {
     }
   };
 
+  const avatarSrc = user?.avatar
+    ? user.avatar.startsWith('http')
+      ? user.avatar
+      : `/api/images/${user.avatar.replace(/^\//, '')}`
+    : '';
+
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-gray-900">Завантаження...</div>
+      <div className="flex min-h-[40vh] items-center justify-center text-sm text-[#787774]">
+        Завантаження…
       </div>
     );
   }
 
   if (error || !user) {
     return (
-      <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded">
+      <div className="rounded-lg border border-[#FDEBEC] bg-[#FDEBEC] px-4 py-3 text-sm text-[#9F2F2D]">
         {error || 'Користувач не знайдено'}
       </div>
     );
@@ -287,12 +293,10 @@ export default function AdminUserDetailPage() {
     value: number | string;
     subtitle?: string;
   }) => (
-    <div className="rounded-lg border border-[#EAEAEA] bg-white p-4 sm:p-6">
-      <p className="text-xs sm:text-sm font-medium text-gray-900 truncate">{title}</p>
-      <p className="text-2xl sm:text-3xl font-bold text-gray-900 mt-1 sm:mt-2">{value}</p>
-      {subtitle && (
-        <p className="text-xs text-gray-900 mt-1 truncate">{subtitle}</p>
-      )}
+    <div className="rounded-lg border border-[#EAEAEA] bg-white p-4">
+      <p className="truncate text-[11px] font-medium uppercase tracking-[0.06em] text-[#787774]">{title}</p>
+      <p className="mt-2 truncate text-2xl font-semibold tracking-tight tabular-nums text-[#1A1A1A]">{value}</p>
+      {subtitle ? <p className="mt-1 truncate text-xs text-[#787774]">{subtitle}</p> : null}
     </div>
   );
 
@@ -307,11 +311,11 @@ export default function AdminUserDetailPage() {
             ← Назад
           </button>
           <div className="flex items-center gap-3 sm:gap-4">
-            {user.avatar ? (
+            {avatarSrc ? (
               <img
-                src={user.avatar.startsWith('http') ? user.avatar : user.avatar}
+                src={avatarSrc}
                 alt={user.fullName}
-                className="h-12 w-12 sm:h-16 sm:w-16 rounded-full flex-shrink-0"
+                className="h-12 w-12 shrink-0 rounded-full object-cover sm:h-16 sm:w-16"
                 onError={(e) => {
                   e.currentTarget.style.display = 'none';
                   if (e.currentTarget.nextElementSibling) {
@@ -320,22 +324,24 @@ export default function AdminUserDetailPage() {
                 }}
               />
             ) : null}
-            {!user.avatar && (
-              <div className="h-12 w-12 sm:h-16 sm:w-16 rounded-full bg-gray-300 flex items-center justify-center flex-shrink-0">
-                <span className="text-xl sm:text-2xl text-gray-900">
-                  {user.fullName.charAt(0).toUpperCase()}
-                </span>
-              </div>
-            )}
+            <div
+              className={`h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#F0EFEC] sm:h-16 sm:w-16 ${
+                avatarSrc ? 'hidden' : 'flex'
+              }`}
+            >
+              <span className="text-xl text-[#1A1A1A] sm:text-2xl">
+                {user.fullName.charAt(0).toUpperCase()}
+              </span>
+            </div>
             <div className="min-w-0 flex-1">
-              <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900 break-words">
+              <h1 className="break-words text-2xl font-semibold tracking-tight text-[#1A1A1A]">
                 {user.fullName}
               </h1>
-              {user.username && (
-                <p className="text-xs sm:text-sm text-gray-900 mt-1 break-words">@{user.username}</p>
-              )}
-              <p className="text-xs sm:text-sm text-gray-900 mt-1 break-words">
-                ID: {user.id} • Telegram ID: {user.telegramId}
+              {user.username ? (
+                <p className="mt-1 break-words text-sm text-[#787774]">@{user.username}</p>
+              ) : null}
+              <p className="mt-1 break-words text-sm text-[#787774]">
+                ID: {user.id} · Telegram ID: {user.telegramId}
               </p>
             </div>
           </div>
@@ -344,18 +350,16 @@ export default function AdminUserDetailPage() {
           <button
             onClick={handleToggleStatus}
             disabled={updating || deleting}
-            className={`w-full sm:w-auto px-3 sm:px-4 py-2 rounded-md transition-colors text-sm sm:text-base ${
-              user.isActive
-                ? 'bg-red-600 hover:bg-red-700 text-white'
-                : 'bg-green-600 hover:bg-green-700 text-white'
-            } disabled:opacity-50 disabled:cursor-not-allowed`}
+            className={`w-full rounded-md px-3 py-2 text-sm font-medium text-white sm:w-auto disabled:cursor-not-allowed disabled:opacity-50 ${
+              user.isActive ? 'bg-[#9F2F2D]' : 'bg-[#1A1A1A]'
+            }`}
           >
             {updating ? 'Обробка...' : user.isActive ? 'Заблокувати' : 'Розблокувати'}
           </button>
           <button
             onClick={handleDeleteUser}
             disabled={updating || deleting}
-            className="w-full sm:w-auto px-3 sm:px-4 py-2 rounded-md bg-gray-800 hover:bg-gray-900 text-white transition-colors text-sm sm:text-base disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full rounded-md border border-[#EAEAEA] bg-white px-3 py-2 text-sm font-medium text-[#9F2F2D] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           >
             {deleting ? 'Видалення...' : 'Видалити користувача'}
           </button>
@@ -385,15 +389,13 @@ export default function AdminUserDetailPage() {
 
       {/* Нарахування на баланс */}
       <div className="rounded-lg border border-[#EAEAEA] bg-white p-4 sm:p-6">
-        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-3 sm:mb-4">
-          Нарахувати на баланс
-        </h2>
-        <p className="text-sm text-gray-600 mb-3">
-          Додайте кошти на баланс користувача (наприклад, за співпрацю). Сума вказується в EUR.
+        <h2 className="mb-2 text-sm font-semibold text-[#1A1A1A]">Нарахувати на баланс</h2>
+        <p className="mb-3 text-sm text-[#787774]">
+          Додайте кошти на баланс користувача. Сума вказується в EUR.
         </p>
-        <form onSubmit={handleCreditBalance} className="flex flex-wrap items-end gap-3">
-          <div>
-            <label htmlFor="credit-amount" className="block text-xs font-medium text-gray-700 mb-1">
+        <form onSubmit={handleCreditBalance} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="w-full sm:w-40">
+            <label htmlFor="credit-amount" className="mb-1 block text-[11px] font-medium text-[#787774]">
               Сума (EUR)
             </label>
             <input
@@ -403,69 +405,57 @@ export default function AdminUserDetailPage() {
               placeholder="0.00"
               value={creditAmount}
               onChange={(e) => setCreditAmount(e.target.value)}
-              className="w-full sm:w-32 px-3 py-2 border border-gray-300 rounded-md text-gray-900 focus:ring-indigo-500 focus:border-indigo-500"
+              className="w-full rounded-md border border-[#EAEAEA] bg-white px-3 py-2 text-sm text-[#1A1A1A] outline-none focus:border-[#1A1A1A]"
               disabled={crediting}
             />
           </div>
           <button
             type="submit"
             disabled={crediting || !creditAmount.trim()}
-            className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            className="rounded-md bg-[#1A1A1A] px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {crediting ? 'Нарахування...' : 'Нарахувати'}
+            {crediting ? 'Нарахування…' : 'Нарахувати'}
           </button>
         </form>
-        {creditMessage && (
+        {creditMessage ? (
           <div
-            className={`mt-3 px-3 py-2 rounded-md text-sm ${
+            className={`mt-3 rounded-md px-3 py-2 text-sm ${
               creditMessage.type === 'success'
-                ? 'bg-green-50 text-green-800 border border-green-200'
-                : 'bg-red-50 text-red-800 border border-red-200'
+                ? 'border border-[#EDF3EC] bg-[#EDF3EC] text-[#346538]'
+                : 'border border-[#FDEBEC] bg-[#FDEBEC] text-[#9F2F2D]'
             }`}
           >
             {creditMessage.text}
           </div>
-        )}
+        ) : null}
       </div>
 
       {/* Контактна інформація */}
       <div className="rounded-lg border border-[#EAEAEA] bg-white p-4 sm:p-6">
-        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-3 sm:mb-4">
-          Контактна інформація
-        </h2>
-        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+        <h2 className="mb-3 text-sm font-semibold text-[#1A1A1A]">Контактна інформація</h2>
+        <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
-            <dt className="text-xs sm:text-sm font-medium text-gray-900">Ім'я</dt>
-            <dd className="text-sm sm:text-base text-gray-900 mt-1 break-words">
-              {user.firstName || 'Не вказано'}
-            </dd>
+            <dt className="text-[11px] font-medium text-[#787774]">Ім'я</dt>
+            <dd className="mt-1 break-words text-sm text-[#1A1A1A]">{user.firstName || 'Не вказано'}</dd>
           </div>
           <div>
-            <dt className="text-xs sm:text-sm font-medium text-gray-900">Прізвище</dt>
-            <dd className="text-sm sm:text-base text-gray-900 mt-1 break-words">
-              {user.lastName || 'Не вказано'}
-            </dd>
+            <dt className="text-[11px] font-medium text-[#787774]">Прізвище</dt>
+            <dd className="mt-1 break-words text-sm text-[#1A1A1A]">{user.lastName || 'Не вказано'}</dd>
           </div>
           <div>
-            <dt className="text-xs sm:text-sm font-medium text-gray-900">Телефон</dt>
-            <dd className="text-sm sm:text-base text-gray-900 mt-1 break-words">
-              {user.phone || 'Не вказано'}
-            </dd>
+            <dt className="text-[11px] font-medium text-[#787774]">Телефон</dt>
+            <dd className="mt-1 break-words text-sm text-[#1A1A1A]">{user.phone || 'Не вказано'}</dd>
           </div>
           <div>
-            <dt className="text-xs sm:text-sm font-medium text-gray-900">Дата реєстрації</dt>
-            <dd className="text-sm sm:text-base text-gray-900 mt-1">
-              {new Date(user.createdAt).toLocaleString('uk-UA')}
-            </dd>
+            <dt className="text-[11px] font-medium text-[#787774]">Дата реєстрації</dt>
+            <dd className="mt-1 text-sm text-[#1A1A1A]">{new Date(user.createdAt).toLocaleString('uk-UA')}</dd>
           </div>
         </dl>
       </div>
 
       {/* Статистика оголошень */}
       <div>
-        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-3 sm:mb-4">
-          Статистика оголошень
-        </h2>
+        <h2 className="mb-3 text-sm font-semibold text-[#1A1A1A]">Статистика оголошень</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
           <StatCard
             title="Всього оголошень"
@@ -496,18 +486,17 @@ export default function AdminUserDetailPage() {
 
       {/* Оголошення користувача та нарахування реклами */}
       <div>
-        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-3 sm:mb-4">
-          Оголошення користувача
-        </h2>
-        <p className="text-sm text-gray-600 mb-3">
-          До 100 оголошень. Реклама нараховується без списання з балансу (запис у PromotionPurchase, метод admin).
+        <h2 className="mb-2 text-sm font-semibold text-[#1A1A1A]">Оголошення користувача</h2>
+        <p className="mb-3 text-sm text-[#787774]">
+          До 100 оголошень. Рекламу можна нарахувати без списання з балансу.
         </p>
         {!user.recentListings?.length ? (
           <div className="rounded-lg border border-[#EAEAEA] bg-white p-6 text-sm text-[#787774]">
             Немає оголошень
           </div>
         ) : (
-          <div className="rounded-lg border border-[#EAEAEA] bg-white overflow-hidden">
+          <>
+          <div className="hidden overflow-hidden rounded-lg border border-[#EAEAEA] bg-white lg:block">
             <div className="admin-table-wrap">
               <table>
                 <thead>
@@ -638,13 +627,88 @@ export default function AdminUserDetailPage() {
               </table>
             </div>
           </div>
+          <div className="space-y-2 lg:hidden">
+            {user.recentListings.map((listing) => {
+              const d = grantDraft(listing.id);
+              return (
+                <div key={listing.id} className="rounded-lg border border-[#EAEAEA] bg-white p-3">
+                  <p className="text-sm font-medium text-[#1A1A1A]">{listing.title}</p>
+                  <p className="mt-1 text-xs text-[#787774]">
+                    #{listing.id} · {listing.status} · {listing.views} перегл.
+                  </p>
+                  <p className="mt-1 text-xs text-[#2F3437]">{formatListingPromo(listing)}</p>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <select
+                      value={d.type}
+                      onChange={(e) =>
+                        setGrantForm((prev) => ({
+                          ...prev,
+                          [listing.id]: { ...d, type: e.target.value },
+                        }))
+                      }
+                      className="min-w-0 flex-1 rounded-md border border-[#EAEAEA] bg-white px-2 py-2 text-xs text-[#1A1A1A]"
+                      disabled={grantingId === listing.id}
+                    >
+                      {PROMO_OPTIONS.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="number"
+                      min={1}
+                      max={90}
+                      value={d.days}
+                      onChange={(e) =>
+                        setGrantForm((prev) => ({
+                          ...prev,
+                          [listing.id]: {
+                            ...d,
+                            days: Math.min(90, Math.max(1, parseInt(e.target.value, 10) || 7)),
+                          },
+                        }))
+                      }
+                      className="w-16 rounded-md border border-[#EAEAEA] px-2 py-2 text-xs text-[#1A1A1A]"
+                      disabled={grantingId === listing.id}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void handleGrantPromotion(listing.id)}
+                      disabled={grantingId === listing.id}
+                      className="rounded-md bg-[#1A1A1A] px-3 py-2 text-xs font-medium text-white disabled:opacity-50"
+                    >
+                      {grantingId === listing.id ? '…' : 'Нарахувати'}
+                    </button>
+                  </div>
+                  {grantFlash?.listingId === listing.id ? (
+                    <p
+                      className={`mt-2 text-xs ${
+                        grantFlash.kind === 'ok' ? 'text-[#346538]' : 'text-[#9F2F2D]'
+                      }`}
+                    >
+                      {grantFlash.text}
+                    </p>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => router.push(`/admin/listings/${listing.id}`)}
+                    className="mt-3 w-full rounded-md border border-[#EAEAEA] px-3 py-2 text-xs font-medium text-[#1A1A1A]"
+                  >
+                    Відкрити оголошення
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          </>
         )}
       </div>
 
       {/* Перегляд всіх оголошень користувача */}
       <div>
         <button
-          onClick={() => router.push(`/admin/listings?userId=${user.id}`)}
+          onClick={() => router.push(`/admin/listings?source=marketplace&userId=${user.id}`)}
           className="w-full rounded-md bg-[#1A1A1A] px-4 py-2 text-sm font-medium text-white sm:w-auto"
         >
           Переглянути всі оголошення користувача

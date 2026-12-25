@@ -1,4 +1,4 @@
-import { prisma } from '@/lib/prisma';
+import { ensurePricingSourceColumn, prisma } from '@/lib/prisma';
 
 export type BusinessProfileStatsPayload = {
   followersCount: number;
@@ -198,6 +198,7 @@ export async function getWebBusinessProAnalytics(userId: number): Promise<{
     },
   });
 
+  await ensurePricingSourceColumn();
   const promotions = await prisma.promotionPurchase.findMany({
     where: {
       userId,

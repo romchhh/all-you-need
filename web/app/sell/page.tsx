@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { SellHub } from '@/components/SellHub';
-import { requireSessionUserId } from '@/lib/session-user';
+import { getSessionUser, requireSessionUserId } from '@/lib/session-user';
 import { getLocale, type Lang } from '@/lib/i18n';
 import { pageMetadata } from '@/lib/seo';
 import { getRequestLang } from '@/lib/request-lang';
@@ -36,6 +36,7 @@ export default async function SellPage({ searchParams }: PageProps) {
       `${withLang('/login', lang)}?callbackUrl=${encodeURIComponent(withLang('/sell', lang))}`,
     );
   }
+  const user = await getSessionUser();
 
   const profileType =
     sp?.profileType === 'business' || sp?.profileType === 'personal'
@@ -43,8 +44,14 @@ export default async function SellPage({ searchParams }: PageProps) {
       : undefined;
 
   return (
-    <div className="tg-container py-8 sm:py-10">
-      <SellHub t={t} lang={lang} ownerKey={`user:${userId}`} profileType={profileType} />
+    <div className="tg-container py-6 sm:py-8">
+      <SellHub
+        t={t}
+        lang={lang}
+        ownerKey={`user:${userId}`}
+        profileType={profileType}
+        hasBusiness={Boolean(user?.businessProfile)}
+      />
     </div>
   );
 }

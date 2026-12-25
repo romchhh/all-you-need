@@ -3,78 +3,26 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { DollarSign, Edit2, Eye, Megaphone, RotateCcw, Trash2 } from 'lucide-react';
+import { Eye, Megaphone, Share2 } from 'lucide-react';
 import { ListingAutoCover } from '@/components/ListingAutoCover';
 import { ListingPromoButtons } from '@/components/ListingPromoButtons';
 import type { WebListingCard } from '@/lib/home';
 import { withLang } from '@/lib/locale-path';
-
-function statusMeta(status: string | undefined, uk: boolean) {
-  const map: Record<string, { label: string; stripe: string; card: string; badge: string }> = {
-    active: {
-      label: uk ? 'Активне' : 'Активное',
-      stripe: '',
-      card: 'border-[var(--tg-border)] bg-white',
-      badge: '',
-    },
-    approved: {
-      label: uk ? 'Активне' : 'Активное',
-      stripe: '',
-      card: 'border-[var(--tg-border)] bg-white',
-      badge: '',
-    },
-    pending_moderation: {
-      label: uk ? 'На модерації' : 'На модерации',
-      stripe: 'bg-amber-500',
-      card: 'border-amber-400 bg-amber-50',
-      badge: 'bg-amber-600 text-white',
-    },
-    sold: {
-      label: uk ? 'Продано' : 'Продано',
-      stripe: 'bg-emerald-600',
-      card: 'border-[var(--tg-border)] bg-[var(--tg-surface)]',
-      badge: 'bg-emerald-600 text-white',
-    },
-    deactivated: {
-      label: uk ? 'Зняте' : 'Снято',
-      stripe: 'bg-orange-500',
-      card: 'border-orange-300 bg-orange-50',
-      badge: 'bg-orange-600 text-white',
-    },
-    hidden: {
-      label: uk ? 'Зняте' : 'Снято',
-      stripe: 'bg-orange-500',
-      card: 'border-orange-300 bg-orange-50',
-      badge: 'bg-orange-600 text-white',
-    },
-    rejected: {
-      label: uk ? 'Відхилено' : 'Отклонено',
-      stripe: 'bg-red-600',
-      card: 'border-red-300 bg-red-50',
-      badge: 'bg-red-600 text-white',
-    },
-    expired: {
-      label: uk ? 'Закінчилось' : 'Истекло',
-      stripe: 'bg-orange-500',
-      card: 'border-orange-300 bg-orange-50',
-      badge: 'bg-orange-600 text-white',
-    },
-  };
-  return (
-    map[status || ''] || {
-      label: status || '—',
-      stripe: '',
-      card: 'border-[var(--tg-border)] bg-white',
-      badge: 'bg-[var(--tg-header)] text-white',
-    }
-  );
-}
+import { formatListingStatus, formatPromotionLabel } from '@/lib/listing-status';
+import { PACKAGE_PRICES, type PackageType } from '@/lib/payments/paymentConstants';
 
 function formatDate(iso: string | null | undefined, uk: boolean) {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   return d.toLocaleDateString(uk ? 'uk-UA' : 'ru-RU');
+}
+
+function daysLeft(iso: string | null | undefined) {
+  if (!iso) return null;
+  const ms = new Date(iso).getTime() - Date.now();
+  if (!Number.isFinite(ms)) return null;
+  return Math.ceil(ms / 86400000);
 }
 
 export function ProfileListingsManager({
@@ -93,6 +41,8 @@ export function ProfileListingsManager({
   const [busyId, setBusyId] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [promoOpenId, setPromoOpenId] = useState<number | null>(highlightPromoId ?? null);
+  const [packageForId, setPackageForId] = useState<number | null>(null);
+  const [buyingPackage, setBuyingPackage] = useState(false);
 
   async function setStatus(id: number, status: string) {
     if (status === 'sold') {
@@ -158,17 +108,22 @@ export function ProfileListingsManager({
       const res = await fetch(`/api/listings/${id}/reactivate`, { method: 'POST' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        if (data.needsPackage) {
+          setPackageForId(id);
+          setError(
+            uk
+              ? 'Немає пакетів оголошень. Оберіть пакет нижче.'
+              : 'Нет пакетов объявлений. Выберите пакет ниже.',
+          );
+          return;
+        }
         setError(
-          data.needsPackage
-            ? uk
-              ? 'Немає пакетів — купіть у гаманці вище'
-              : 'Нет пакетов — купите в кошельке выше'
-            : data.needsContact
-              ? data.error ||
+          data.needsContact
+            ? data.error ||
                 (uk
                   ? 'Додайте телефон або Telegram у профілі'
                   : 'Добавьте телефон или Telegram в профиле')
-              : data.error || (uk ? 'Не вдалося відновити' : 'Не удалось возобновить'),
+            : data.error || (uk ? 'Не вдалося відновити' : 'Не удалось возобновить'),
         );
         return;
       }
@@ -177,6 +132,40 @@ export function ProfileListingsManager({
       setError(uk ? 'Не вдалося відновити' : 'Не удалось возобновить');
     } finally {
       setBusyId(null);
+    }
+  }
+
+  async function buyPackage(packageType: PackageType, paymentMethod: 'balance' | 'direct') {
+    setBuyingPackage(true);
+    setError('');
+    try {
+      const res = await fetch('/api/listings/packages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ packageType, paymentMethod, lang: uk ? 'uk' : 'ru' }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(
+          data.error === 'Insufficient balance'
+            ? uk
+              ? 'Недостатньо коштів на балансі'
+              : 'Недостаточно средств на балансе'
+            : data.error || (uk ? 'Не вдалося купити пакет' : 'Не удалось купить пакет'),
+        );
+        return;
+      }
+      if (data.pageUrl) {
+        window.location.href = data.pageUrl;
+        return;
+      }
+      const listingId = packageForId;
+      setPackageForId(null);
+      if (listingId) await reactivate(listingId);
+    } catch {
+      setError(uk ? 'Не вдалося купити пакет' : 'Не удалось купить пакет');
+    } finally {
+      setBuyingPackage(false);
     }
   }
 
@@ -209,249 +198,229 @@ export function ProfileListingsManager({
       {error ? (
         <p className="mb-4 rounded-2xl bg-red-50 px-4 py-3 text-[13px] text-red-600">{error}</p>
       ) : null}
-      <div className="space-y-3">
+      {packageForId ? (
+        <div className="mb-4 rounded-[22px] bg-[var(--tg-lime-soft)] px-4 py-4">
+          <p className="text-[14px] font-semibold text-[var(--tg-ink)]">
+            {uk ? 'Пакет оголошень' : 'Пакет объявлений'}
+          </p>
+          <div className="mt-3 grid gap-2">
+            {(Object.keys(PACKAGE_PRICES) as PackageType[]).map((key) => {
+              const pkg = PACKAGE_PRICES[key];
+              return (
+                <div key={key} className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[13px] font-medium text-[var(--tg-ink)]">
+                    {pkg.count} · €{pkg.price}
+                  </span>
+                  <span className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={buyingPackage}
+                      onClick={() => void buyPackage(key, 'balance')}
+                      className="tg-btn-lime h-8 px-3 text-[12px]"
+                    >
+                      {uk ? 'З балансу' : 'С баланса'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={buyingPackage}
+                      onClick={() => void buyPackage(key, 'direct')}
+                      className="inline-flex h-8 items-center rounded-full border border-[var(--tg-border)] px-3 text-[12px] font-semibold"
+                    >
+                      {uk ? 'Карткою' : 'Картой'}
+                    </button>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+      <div className="divide-y divide-[var(--tg-border)] border-y border-[var(--tg-border)]">
         {listings.map((card) => {
-          const meta = statusMeta(card.status, uk);
           const busy = busyId === card.id;
           const isActive = card.status === 'active' || card.status === 'approved';
           const isPending = card.status === 'pending_moderation';
           const isSold = card.status === 'sold';
-          const isRejected = card.status === 'rejected';
-          const isDeactivated =
+          const needsReactivate =
             card.status === 'deactivated' ||
             card.status === 'hidden' ||
-            card.status === 'expired';
-          const needsReactivate =
-            isDeactivated || isSold || isRejected;
-          const muted = !isActive;
+            card.status === 'expired' ||
+            card.status === 'sold' ||
+            card.status === 'rejected';
+          const promo = formatPromotionLabel(card.promotionType, lang === 'uk' ? 'uk' : 'ru', card.promotionEnds);
+          const promoDays = daysLeft(card.promotionEnds);
+          const expireDays = isActive ? daysLeft(card.expiresAt) : null;
           const href = withLang(card.href, lang);
 
           return (
-            <article
-              key={card.id}
-              className={`relative overflow-hidden rounded-2xl border-2 ${meta.card}`}
-            >
-              {meta.stripe ? <div className={`absolute inset-x-0 top-0 z-20 h-1 ${meta.stripe}`} /> : null}
-              {meta.badge ? (
-                <div className="absolute left-3 top-3 z-10">
-                  <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${meta.badge}`}>
-                    {meta.label}
-                  </span>
-                </div>
-              ) : null}
-
-              <div className={`flex items-start gap-3 p-3 ${meta.badge ? 'pt-12' : ''}`}>
-                <div className="flex shrink-0 flex-col items-center gap-1.5">
-                  <Link
-                    href={href}
-                    className="relative h-24 w-24 overflow-hidden rounded-xl bg-[var(--tg-surface)]"
-                  >
-                    {card.imageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={card.imageUrl}
-                        alt=""
-                        className={`h-full w-full object-cover ${muted ? 'opacity-50 grayscale' : ''}`}
-                      />
-                    ) : (
-                      <ListingAutoCover
-                        listingId={card.id}
-                        title={card.title}
-                        description={card.description}
-                        category={card.category}
-                        subcategory={card.subcategory}
-                        size="sm"
-                        showTitle={false}
-                        layout="fill"
-                      />
-                    )}
-                  </Link>
-                  {card.views != null ? (
-                    <span className="inline-flex items-center gap-0.5 text-[11px] text-[var(--tg-muted)]">
-                      <Eye size={12} />
-                      {card.views}
-                    </span>
-                  ) : null}
-                </div>
+            <article key={card.id} className="py-4">
+              <div className="flex items-start gap-3">
+                <Link
+                  href={href}
+                  className="relative h-[88px] w-[88px] shrink-0 overflow-hidden rounded-2xl bg-[#eceee8]"
+                >
+                  {card.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={card.imageUrl}
+                      alt=""
+                      className={`h-full w-full object-cover ${isActive ? '' : 'opacity-60'}`}
+                    />
+                  ) : (
+                    <ListingAutoCover
+                      listingId={card.id}
+                      title={card.title}
+                      description={card.description}
+                      category={card.category}
+                      subcategory={card.subcategory}
+                      size="sm"
+                      showTitle={false}
+                      layout="fill"
+                    />
+                  )}
+                </Link>
 
                 <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="tg-chip h-6 px-2 text-[11px]">
+                      {formatListingStatus(card.status, lang === 'uk' ? 'uk' : 'ru')}
+                    </span>
+                    {promo ? (
+                      <span className="tg-chip tg-chip-on h-6 px-2 text-[11px]">
+                        {promo}
+                        {promoDays != null && promoDays > 0 ? ` · ${promoDays}д` : ''}
+                      </span>
+                    ) : null}
+                  </div>
                   <Link
                     href={href}
-                    className={`line-clamp-2 text-sm font-semibold ${
-                      muted ? 'text-[var(--tg-muted)] line-through' : 'text-[var(--tg-ink)]'
-                    }`}
+                    className="mt-1.5 line-clamp-2 text-[15px] font-semibold leading-snug text-[var(--tg-ink)]"
                   >
                     {card.title}
                   </Link>
-                  <p
-                    className={`mt-1 text-base font-bold ${
-                      muted ? 'text-[var(--tg-muted)] line-through' : 'text-[var(--tg-ink)]'
-                    }`}
-                  >
+                  <p className="mt-1 text-[16px] font-bold tracking-tight text-[var(--tg-ink)]">
                     {card.priceLabel}
                   </p>
-                  {isPending ? (
-                    <p className="mt-2 text-sm font-bold text-amber-700">
-                      {uk ? 'На модерації' : 'На модерации'}
+                  <p className="mt-1 text-[12px] text-[var(--tg-muted)]">
+                    {card.city}
+                    {card.timeAgo ? ` · ${card.timeAgo}` : ''}
+                    {card.views != null ? (
+                      <>
+                        {' · '}
+                        <Eye size={12} className="mb-0.5 inline" /> {card.views}
+                      </>
+                    ) : null}
+                  </p>
+                  {card.expiresAt && isActive ? (
+                    <p className="mt-0.5 text-[12px] text-[var(--tg-muted)]">
+                      {expireDays != null && expireDays <= 3
+                        ? uk
+                          ? `Закінчується через ${Math.max(expireDays, 0)} дн.`
+                          : `Заканчивается через ${Math.max(expireDays, 0)} дн.`
+                        : `${uk ? 'Діє до ' : 'Действует до '}${formatDate(card.expiresAt, uk)}`}
                     </p>
                   ) : null}
-                  {isSold ? (
-                    <p className="mt-2 text-sm font-bold text-emerald-700">
-                      {uk ? 'Продано' : 'Продано'}
-                    </p>
-                  ) : null}
-                  {isDeactivated && !isPending ? (
-                    <p className="mt-2 text-sm font-bold text-orange-700">{meta.label}</p>
-                  ) : null}
-                  {isRejected ? (
-                    <p className="mt-2 text-sm font-bold text-red-700">{meta.label}</p>
-                  ) : null}
-                  {isRejected && card.rejectionReason ? (
+                  {card.status === 'rejected' && card.rejectionReason ? (
                     <p className="mt-1 text-[12px] leading-snug text-red-700">
                       {uk ? 'Причина: ' : 'Причина: '}
                       {card.rejectionReason}
                     </p>
                   ) : null}
-                  <p className="mt-2 text-[11px] text-[var(--tg-muted)]">
-                    {card.city}
-                    {card.timeAgo ? ` · ${card.timeAgo}` : ''}
-                  </p>
-                  {card.expiresAt && isActive ? (
-                    <p className="mt-0.5 text-[11px] text-[var(--tg-muted)]">
-                      {uk ? 'Діє до ' : 'Действует до '}
-                      {formatDate(card.expiresAt, uk)}
-                    </p>
-                  ) : null}
-                  {isActive ? (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void toggleAutoRenew(card.id, !card.autoRenew)}
-                      className="mt-2 text-[11px] font-medium text-[var(--tg-olive)] disabled:opacity-50"
-                    >
-                      {card.autoRenew
-                        ? uk
-                          ? 'Автопродовження: увімк.'
-                          : 'Автопродление: вкл.'
-                        : uk
-                          ? 'Автопродовження: вимк.'
-                          : 'Автопродление: выкл.'}
-                    </button>
-                  ) : null}
-                </div>
-
-                <div className="flex shrink-0 flex-col gap-2 self-start">
-                  {!isSold ? (
-                    isPending ? (
-                      <span
-                        className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-[var(--tg-border)] text-[var(--tg-muted)] opacity-60"
-                        title={
-                          uk
-                            ? 'Не можна редагувати під час модерації'
-                            : 'Нельзя редактировать во время модерации'
-                        }
-                      >
-                        <Edit2 size={14} />
-                      </span>
-                    ) : (
-                      <Link
-                        href={withLang(`/sell/${card.id}`, lang)}
-                        aria-label={editLabel}
-                        className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-[var(--tg-olive)] text-[var(--tg-olive)] hover:bg-[var(--tg-lime-soft)]"
-                      >
-                        <Edit2 size={14} />
-                      </Link>
-                    )
-                  ) : null}
-                  {!isSold && !isPending && !isRejected ? (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void setStatus(card.id, 'sold')}
-                      aria-label={uk ? 'Продано' : 'Продано'}
-                      className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-[var(--tg-olive)] text-[var(--tg-olive)] hover:bg-[var(--tg-lime-soft)] disabled:opacity-50"
-                    >
-                      <DollarSign size={14} />
-                    </button>
-                  ) : null}
                 </div>
               </div>
 
-              {!isSold ? (
-                <div className="space-y-2 px-3 pb-3">
-                  {needsReactivate ? (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void reactivate(card.id)}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[var(--tg-border)] py-2.5 text-sm font-semibold text-[var(--tg-ink)] disabled:opacity-50"
-                    >
-                      <RotateCcw size={16} />
-                      {uk ? 'Відновити' : 'Возобновить'}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={isPending}
-                      onClick={() =>
-                        setPromoOpenId((id) => (id === card.id ? null : card.id))
-                      }
-                      className={`flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold ${
-                        isPending
-                          ? 'border-2 border-[var(--tg-border)] text-[var(--tg-muted)]'
-                          : 'bg-[var(--tg-lime)] text-[var(--tg-ink)]'
-                      }`}
-                    >
-                      <Megaphone size={16} />
-                      {isPending
-                        ? uk
-                          ? 'Реклама після модерації'
-                          : 'Реклама после модерации'
-                        : uk
-                          ? 'Рекламувати'
-                          : 'Рекламировать'}
-                    </button>
-                  )}
-                  {promoOpenId === card.id && isActive ? (
-                    <ListingPromoButtons listingId={card.id} lang={lang} />
-                  ) : null}
-                  <div className="flex items-center justify-between px-1 pt-0.5">
-                    {isActive ? (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void setStatus(card.id, 'deactivated')}
-                        className="text-[12px] font-medium text-[var(--tg-muted)] disabled:opacity-50"
-                      >
-                        {uk ? 'Зняти з публікації' : 'Снять с публикации'}
-                      </button>
-                    ) : (
-                      <span />
-                    )}
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void removeListing(card.id)}
-                      className="inline-flex items-center gap-1 text-[12px] font-medium text-red-600 disabled:opacity-50"
-                    >
-                      <Trash2 size={13} />
-                      {uk ? 'Видалити' : 'Удалить'}
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="flex justify-end px-3 pb-3">
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                {!isSold && !isPending ? (
+                  <Link
+                    href={withLang(`/sell/${card.id}`, lang)}
+                    className="inline-flex h-9 items-center rounded-full border border-[var(--tg-border)] px-3.5 text-[13px] font-semibold text-[var(--tg-ink)]"
+                  >
+                    {editLabel}
+                  </Link>
+                ) : isPending ? (
+                  <span className="inline-flex h-9 items-center rounded-full bg-[var(--tg-surface)] px-3.5 text-[13px] font-medium text-[var(--tg-muted)]">
+                    {uk ? 'Редагування після модерації' : 'Редактирование после модерации'}
+                  </span>
+                ) : null}
+                {isActive ? (
+                  <button
+                    type="button"
+                    onClick={() => setPromoOpenId((id) => (id === card.id ? null : card.id))}
+                    className="tg-btn-lime h-9 px-3.5 text-[13px]"
+                  >
+                    <Megaphone size={14} />
+                    {uk ? 'Рекламувати' : 'Рекламировать'}
+                  </button>
+                ) : null}
+                {isActive ? (
+                  <Link
+                    href={`${href}?share=1`}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--tg-border)] px-3.5 text-[13px] font-semibold text-[var(--tg-ink)]"
+                  >
+                    <Share2 size={14} />
+                    {uk ? 'Розповсюдити' : 'Распространить'}
+                  </Link>
+                ) : null}
+                {needsReactivate ? (
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => void removeListing(card.id)}
-                    className="inline-flex items-center gap-1 text-[12px] font-medium text-red-600 disabled:opacity-50"
+                    onClick={() => void reactivate(card.id)}
+                    className="tg-btn-lime h-9 px-3.5 text-[13px] disabled:opacity-50"
                   >
-                    <Trash2 size={13} />
-                    {uk ? 'Видалити' : 'Удалить'}
+                    {uk ? 'Відновити' : 'Возобновить'}
                   </button>
+                ) : null}
+                {isActive ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void setStatus(card.id, 'sold')}
+                    className="text-[13px] font-medium text-[var(--tg-olive)] disabled:opacity-50"
+                  >
+                    {uk ? 'Продано' : 'Продано'}
+                  </button>
+                ) : null}
+                {isActive ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void setStatus(card.id, 'deactivated')}
+                    className="text-[13px] font-medium text-[var(--tg-muted)] disabled:opacity-50"
+                  >
+                    {uk ? 'Зняти' : 'Снять'}
+                  </button>
+                ) : null}
+                {isActive ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void toggleAutoRenew(card.id, !card.autoRenew)}
+                    className="text-[13px] font-medium text-[var(--tg-muted)] disabled:opacity-50"
+                  >
+                    {card.autoRenew
+                      ? uk
+                        ? 'Автопродовження увімк.'
+                        : 'Автопродление вкл.'
+                      : uk
+                        ? 'Автопродовження вимк.'
+                        : 'Автопродление выкл.'}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void removeListing(card.id)}
+                  className="ml-auto text-[13px] font-medium text-red-600 disabled:opacity-50"
+                >
+                  {uk ? 'Видалити' : 'Удалить'}
+                </button>
+              </div>
+              {promoOpenId === card.id && isActive ? (
+                <div className="mt-3">
+                  <ListingPromoButtons listingId={card.id} lang={lang} />
                 </div>
-              )}
+              ) : null}
             </article>
           );
         })}

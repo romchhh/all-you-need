@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { categories } from '@/constants/categories';
 
 interface Listing {
   id: number;
@@ -35,12 +36,31 @@ interface Listing {
   favoritesCount: number;
 }
 
-type ListingsTab = 'website' | 'mini_app' | 'telegram';
+type ListingsTab = 'marketplace' | 'website' | 'mini_app' | 'telegram';
+
+const LISTING_STATUSES = new Set([
+  'all',
+  'pending_moderation',
+  'pending',
+  'approved',
+  'active',
+  'sold',
+  'deactivated',
+  'expired',
+  'rejected',
+  'hidden',
+]);
 
 function normalizeListingsTab(raw: string | null): ListingsTab {
   if (raw === 'telegram') return 'telegram';
-  if (raw === 'mini_app' || raw === 'marketplace') return 'mini_app';
-  return 'website';
+  if (raw === 'mini_app') return 'mini_app';
+  if (raw === 'website' || raw === 'web') return 'website';
+  return 'marketplace';
+}
+
+function normalizeStatus(raw: string | null): string {
+  if (raw && LISTING_STATUSES.has(raw)) return raw;
+  return 'all';
 }
 
 function sourceLabel(listing: Listing): string {
@@ -73,11 +93,15 @@ export default function AdminListingsPage() {
     normalizeListingsTab(searchParams?.get('source') || null),
   );
 
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState(() =>
+    normalizeStatus(searchParams?.get('status') || null),
+  );
   const [dateFromFilter, setDateFromFilter] = useState('');
   const [dateToFilter, setDateToFilter] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [searchFilter, setSearchFilter] = useState('');
+  const [searchDraft, setSearchDraft] = useState('');
+  const [userIdFilter, setUserIdFilter] = useState(() => searchParams?.get('userId') || '');
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [showBulkActions, setShowBulkActions] = useState(false);
 
@@ -91,6 +115,7 @@ export default function AdminListingsPage() {
       if (dateToFilter) params.set('dateTo', dateToFilter);
       if (categoryFilter !== 'all') params.set('category', categoryFilter);
       if (searchFilter) params.set('search', searchFilter);
+      if (userIdFilter) params.set('userId', userIdFilter);
       params.set('limit', limit.toString());
       params.set('offset', ((page - 1) * limit).toString());
 
@@ -111,12 +136,21 @@ export default function AdminListingsPage() {
 
   useEffect(() => {
     void fetchListings();
-  }, [page, statusFilter, dateFromFilter, dateToFilter, categoryFilter, searchFilter, activeTab]);
+  }, [page, statusFilter, dateFromFilter, dateToFilter, categoryFilter, searchFilter, activeTab, userIdFilter]);
 
-  const handleDelete = async (id: number) => {
+  const listingSourceParam = (listing: Listing) =>
+    listing.source === 'telegram' || listing.createdVia === 'telegram_bot' || activeTab === 'telegram'
+      ? 'telegram'
+      : '';
+
+  const handleDelete = async (listing: Listing) => {
     if (!confirm('Ви впевнені, що хочете видалити це оголошення?')) return;
     try {
-      const response = await fetch(`/api/admin/listings?id=${id}`, { method: 'DELETE' });
+      const source = listingSourceParam(listing);
+      const response = await fetch(
+        `/api/admin/listings?id=${listing.id}${source ? `&source=${source}` : ''}`,
+        { method: 'DELETE' },
+      );
       if (response.ok) void fetchListings();
       else alert('Помилка видалення оголошення');
     } catch {
@@ -124,11 +158,14 @@ export default function AdminListingsPage() {
     }
   };
 
-  const handleView = (id: number) => router.push(`/admin/listings/${id}`);
+  const handleView = (listing: Listing) => {
+    const source = listingSourceParam(listing);
+    router.push(`/admin/listings/${listing.id}${source ? `?source=${source}` : ''}`);
+  };
 
   const handleApplyFilters = () => {
+    setSearchFilter(searchDraft);
     setPage(1);
-    void fetchListings();
   };
 
   const handleResetFilters = () => {
@@ -137,7 +174,10 @@ export default function AdminListingsPage() {
     setDateToFilter('');
     setCategoryFilter('all');
     setSearchFilter('');
+    setSearchDraft('');
+    setUserIdFilter('');
     setPage(1);
+    router.replace(`/admin/listings?source=${activeTab}`);
     setSelectedIds(new Set());
     setShowBulkActions(false);
   };
@@ -147,11 +187,18 @@ export default function AdminListingsPage() {
     setPage(1);
     setSelectedIds(new Set());
     setShowBulkActions(false);
-    router.push(`/admin/listings?source=${tab}`);
+    const qs = new URLSearchParams();
+    qs.set('source', tab);
+    if (statusFilter !== 'all') qs.set('status', statusFilter);
+    if (userIdFilter) qs.set('userId', userIdFilter);
+    router.push(`/admin/listings?${qs.toString()}`);
   };
 
   useEffect(() => {
     setActiveTab(normalizeListingsTab(searchParams?.get('source') || null));
+    setStatusFilter(normalizeStatus(searchParams?.get('status') || null));
+    setUserIdFilter(searchParams?.get('userId') || '');
+    setPage(1);
   }, [searchParams]);
 
   const handleSelectAll = () => {
@@ -177,9 +224,15 @@ export default function AdminListingsPage() {
     if (!confirm(`Ви впевнені, що хочете видалити ${selectedIds.size} оголошень?`)) return;
     try {
       await Promise.all(
-        Array.from(selectedIds).map((id) =>
-          fetch(`/api/admin/listings?id=${id}`, { method: 'DELETE' }),
-        ),
+        listings
+          .filter((listing) => selectedIds.has(listing.id))
+          .map((listing) => {
+            const source = listingSourceParam(listing);
+            return fetch(
+              `/api/admin/listings?id=${listing.id}${source ? `&source=${source}` : ''}`,
+              { method: 'DELETE' },
+            );
+          }),
       );
       setSelectedIds(new Set());
       setShowBulkActions(false);
@@ -194,13 +247,18 @@ export default function AdminListingsPage() {
     if (!confirm(`Змінити статус ${selectedIds.size} оголошень на "${newStatus}"?`)) return;
     try {
       await Promise.all(
-        Array.from(selectedIds).map((id) =>
-          fetch(`/api/admin/listings/${id}/update-status`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status: newStatus }),
-          }),
-        ),
+        listings
+          .filter((listing) => selectedIds.has(listing.id))
+          .map((listing) =>
+            fetch(`/api/admin/listings/${listing.id}/update-status`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                status: newStatus,
+                source: listingSourceParam(listing) || undefined,
+              }),
+            }),
+          ),
       );
       setSelectedIds(new Set());
       setShowBulkActions(false);
@@ -219,6 +277,7 @@ export default function AdminListingsPage() {
   }
 
   const tabs: { id: ListingsTab; label: string }[] = [
+    { id: 'marketplace', label: 'Усі МП' },
     { id: 'website', label: 'Сайт' },
     { id: 'mini_app', label: 'Mini App' },
     { id: 'telegram', label: 'Telegram бот' },
@@ -229,7 +288,10 @@ export default function AdminListingsPage() {
       <header>
         <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#787774]">Каталог</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#1A1A1A]">Оголошення</h1>
-        <p className="mt-1 text-sm text-[#787774]">Усього: {total.toLocaleString()}</p>
+        <p className="mt-1 text-sm text-[#787774]">
+          Усього: {total.toLocaleString()}
+          {userIdFilter ? ` · користувач #${userIdFilter}` : ''}
+        </p>
       </header>
 
       <div className="flex flex-wrap gap-1 rounded-lg border border-[#EAEAEA] bg-white p-1">
@@ -266,6 +328,8 @@ export default function AdminListingsPage() {
               <option value="active">Активні</option>
               <option value="sold">Продані</option>
               <option value="deactivated">Зняті</option>
+              <option value="hidden">Приховані</option>
+              <option value="rejected">Відхилені</option>
               <option value="expired">Прострочені</option>
             </select>
           </label>
@@ -287,12 +351,33 @@ export default function AdminListingsPage() {
               className={fieldClass}
             />
           </label>
-          <label className="block sm:col-span-2 lg:col-span-3">
+          <label className="block">
+            <span className="mb-1 block text-[11px] font-medium text-[#787774]">Категорія</span>
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className={fieldClass}
+            >
+              <option value="all">Всі</option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block sm:col-span-2 lg:col-span-2">
             <span className="mb-1 block text-[11px] font-medium text-[#787774]">Пошук</span>
             <input
               type="text"
-              value={searchFilter}
-              onChange={(e) => setSearchFilter(e.target.value)}
+              value={searchDraft}
+              onChange={(e) => setSearchDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  setSearchFilter(searchDraft);
+                  setPage(1);
+                }
+              }}
               placeholder="Назва, опис, локація…"
               className={fieldClass}
             />
@@ -413,7 +498,7 @@ export default function AdminListingsPage() {
                   <div className="flex flex-wrap justify-end gap-2">
                     <button
                       type="button"
-                      onClick={() => handleView(listing.id)}
+                      onClick={() => handleView(listing)}
                       className="text-xs font-medium text-[#1A1A1A] underline-offset-2 hover:underline"
                     >
                       Відкрити
@@ -427,7 +512,7 @@ export default function AdminListingsPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => void handleDelete(listing.id)}
+                      onClick={() => void handleDelete(listing)}
                       className="text-xs font-medium text-[#9F2F2D] underline-offset-2 hover:underline"
                     >
                       Видалити
@@ -439,6 +524,12 @@ export default function AdminListingsPage() {
           </tbody>
         </table>
       </div>
+
+      {listings.length === 0 && !loading ? (
+        <div className="rounded-lg border border-[#EAEAEA] bg-white px-4 py-8 text-center text-sm text-[#787774]">
+          Оголошень за цими фільтрами немає
+        </div>
+      ) : null}
 
       <div className="space-y-2 lg:hidden">
         {listings.map((listing) => (
@@ -467,7 +558,7 @@ export default function AdminListingsPage() {
                 <div className="mt-3 grid grid-cols-3 gap-2">
                   <button
                     type="button"
-                    onClick={() => handleView(listing.id)}
+                    onClick={() => handleView(listing)}
                     className="rounded-md bg-[#1A1A1A] px-2 py-2 text-xs font-medium text-white"
                   >
                     Відкрити
@@ -481,7 +572,7 @@ export default function AdminListingsPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => void handleDelete(listing.id)}
+                    onClick={() => void handleDelete(listing)}
                     className="rounded-md border border-[#FDEBEC] bg-[#FDEBEC] px-2 py-2 text-xs font-medium text-[#9F2F2D]"
                   >
                     Видалити

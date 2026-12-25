@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { ensurePricingSourceColumn, prisma } from '@/lib/prisma';
 import { requireSessionUserId } from '@/lib/session-user';
 
 export async function GET() {
@@ -9,6 +9,7 @@ export async function GET() {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    await ensurePricingSourceColumn();
     const [transactions, packages, promotions] = await Promise.all([
       prisma.transaction.findMany({
         where: { userId },

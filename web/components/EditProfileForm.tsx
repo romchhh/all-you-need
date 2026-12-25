@@ -114,24 +114,24 @@ export function EditProfileForm({
   }
 
   return (
-    <form
-      onSubmit={onSubmit}
-      className="mx-auto flex w-full max-w-lg flex-col overflow-hidden rounded-3xl border-2 border-[var(--tg-border)] bg-white shadow-xl lg:max-w-3xl"
-    >
-      <div className="flex items-center justify-between border-b border-[var(--tg-border)] px-6 py-4">
-        <h1 className="text-xl font-bold text-[var(--tg-ink)]">
-          {uk ? 'Редагувати профіль' : 'Редактировать профиль'}
-        </h1>
+    <form onSubmit={onSubmit} className="mx-auto flex w-full max-w-3xl flex-col">
+      <div className="mb-6 flex items-start justify-between gap-3">
+        <div>
+          <h1 className="tg-page-title">{uk ? 'Редагувати профіль' : 'Редактировать профиль'}</h1>
+          <p className="tg-page-lead">
+            {uk ? 'Імʼя, фото і контакти, які бачать покупці.' : 'Имя, фото и контакты, которые видят покупатели.'}
+          </p>
+        </div>
         <Link
           href={withLang('/profile', lang)}
           aria-label={uk ? 'Закрити' : 'Закрыть'}
           className="text-[var(--tg-muted)] hover:text-[var(--tg-ink)]"
         >
-          <X size={24} />
+          <X size={22} />
         </Link>
       </div>
 
-      <div className="px-6 py-4 lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start lg:gap-8">
+      <div className="lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start lg:gap-8">
         <div className="mb-6 flex flex-col items-center lg:mb-0 lg:rounded-2xl lg:bg-[var(--tg-surface)] lg:px-4 lg:py-6">
           <label className="mb-2 block text-sm font-medium text-[var(--tg-ink)]">
             {uk ? 'Фото' : 'Фото'}
@@ -174,7 +174,7 @@ export function EditProfileForm({
             value={firstName}
             onChange={(e) => setFirstName(e.target.value)}
             required
-            className="w-full rounded-xl border border-[var(--tg-border)] bg-white px-4 py-3 text-[var(--tg-ink)] outline-none focus:border-[var(--tg-olive)] focus:ring-2 focus:ring-[var(--tg-olive)]/20"
+            className="tg-field"
           />
         </div>
 
@@ -185,7 +185,7 @@ export function EditProfileForm({
           <input
             value={lastName}
             onChange={(e) => setLastName(e.target.value)}
-            className="w-full rounded-xl border border-[var(--tg-border)] bg-white px-4 py-3 text-[var(--tg-ink)] outline-none focus:border-[var(--tg-olive)] focus:ring-2 focus:ring-[var(--tg-olive)]/20"
+            className="tg-field"
           />
         </div>
 
@@ -198,11 +198,7 @@ export function EditProfileForm({
             value={phone}
             onChange={(e) => onPhoneChange(e.target.value)}
             placeholder="+49…"
-            className={`w-full rounded-xl border px-4 py-3 text-[var(--tg-ink)] outline-none focus:ring-2 ${
-              phoneError
-                ? 'border-red-500 focus:ring-red-500/40'
-                : 'border-[var(--tg-border)] focus:border-[var(--tg-olive)] focus:ring-[var(--tg-olive)]/20'
-            }`}
+            className={`tg-field ${phoneError ? '!border-red-500' : ''}`}
           />
           {phoneError ? <p className="mt-1 text-sm text-red-500">{phoneError}</p> : null}
           <p className="mt-1 text-xs text-[var(--tg-muted)]">
@@ -282,17 +278,17 @@ export function EditProfileForm({
         </div>
       </div>
 
-      <div className="flex gap-3 border-t border-[var(--tg-border)] px-6 py-4">
+      <div className="mt-6 flex gap-3">
         <Link
           href={withLang('/profile', lang)}
-          className="flex flex-1 items-center justify-center rounded-xl border border-[var(--tg-border)] px-4 py-3 text-sm font-medium text-[var(--tg-ink)] hover:bg-[var(--tg-surface)]"
+          className="inline-flex h-12 flex-1 items-center justify-center rounded-full border border-[var(--tg-border)] px-4 text-sm font-semibold text-[var(--tg-ink)]"
         >
           {uk ? 'Скасувати' : 'Отмена'}
         </Link>
         <button
           type="submit"
           disabled={loading || !firstName.trim()}
-          className="flex-1 rounded-xl bg-[var(--tg-lime)] px-4 py-3 text-sm font-medium text-[var(--tg-ink)] disabled:opacity-50"
+          className="tg-btn-lime h-12 flex-1 justify-center text-sm disabled:opacity-50"
         >
           {loading ? (uk ? 'Збереження...' : 'Сохранение...') : uk ? 'Зберегти' : 'Сохранить'}
         </button>

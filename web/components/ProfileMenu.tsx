@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ChevronRight } from 'lucide-react';
+import { ArrowDownLeft } from 'lucide-react';
 import { withLang } from '@/lib/locale-path';
 
 export function ProfileMenu({
@@ -15,12 +15,11 @@ export function ProfileMenu({
 }) {
   const uk = lang === 'uk';
 
-  const rows: Array<{ href: string; label: string; hint?: string; emphasize?: boolean }> = [
+  const rows: Array<{ href: string; label: string; hint?: string }> = [
     {
       href: withLang('/subscriptions', lang),
       label: uk ? 'Підписки' : 'Подписки',
       hint: uk ? 'Міста, пошук і бізнеси' : 'Города, поиск и бизнесы',
-      emphasize: true,
     },
     {
       href: withLang('/profile/notifications', lang),
@@ -58,33 +57,30 @@ export function ProfileMenu({
       href: withLang('/help', lang),
       label: uk ? 'Допомога' : 'Помощь',
     },
-    {
-      href: withLang('/privacy', lang),
-      label: uk ? 'Політика конфіденційності' : 'Политика конфиденциальности',
-    },
   ];
 
   return (
-    <section className="mt-6 space-y-2.5 border-t border-[var(--tg-border)] pt-5">
-      {rows.map((row) => (
-        <Link
-          key={row.href}
-          href={row.href}
-          className={`flex w-full items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 transition-colors ${
-            row.emphasize
-              ? 'border-[var(--tg-olive)]/20 bg-white hover:bg-[var(--tg-lime-soft)]/60'
-              : 'border-[var(--tg-border)] bg-transparent hover:bg-[var(--tg-surface)]'
-          }`}
-        >
-          <span className="min-w-0 text-left">
-            <span className="block text-sm font-semibold text-[var(--tg-ink)]">{row.label}</span>
-            {row.hint ? (
-              <span className="mt-0.5 block truncate text-xs text-[var(--tg-muted)]">{row.hint}</span>
-            ) : null}
-          </span>
-          <ChevronRight size={18} className="shrink-0 text-[var(--tg-muted)]" />
-        </Link>
-      ))}
+    <section className="mt-2">
+      <h2 className="text-[22px] font-bold tracking-tight text-[var(--tg-ink)]">
+        {uk ? 'Кабінет' : 'Кабинет'}
+      </h2>
+      <div className="mt-3 divide-y divide-[var(--tg-border)] border-y border-[var(--tg-border)]">
+        {rows.map((row) => (
+          <Link
+            key={row.href}
+            href={row.href}
+            className="flex items-center justify-between gap-3 py-3.5 text-[var(--tg-ink)] hover:opacity-70"
+          >
+            <span className="min-w-0">
+              <span className="block text-[15px] font-semibold">{row.label}</span>
+              {row.hint ? (
+                <span className="mt-0.5 block truncate text-[12px] text-[var(--tg-muted)]">{row.hint}</span>
+              ) : null}
+            </span>
+            <ArrowDownLeft size={14} className="shrink-0" aria-hidden />
+          </Link>
+        ))}
+      </div>
     </section>
   );
 }

@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { ProfileCabinet } from '@/components/ProfileCabinet';
 import { getSessionUser } from '@/lib/session-user';
-import { getUserListingStats, listCatalog } from '@/lib/listings';
+import { getUserListingStats, listCatalog, listOwnerCategorySlugs } from '@/lib/listings';
+import { WEB_CATEGORIES } from '@/lib/categories';
 import { countPublicFavorites } from '@/lib/favorites';
 import { getLocale, type Lang } from '@/lib/i18n';
 import { logout } from '@/lib/auth-actions';
@@ -23,6 +24,8 @@ type PageProps = {
         payment?: string;
         promo?: string;
         tab?: string;
+        category?: string;
+        mode?: string;
       }>
     | {
         lang?: string;
@@ -31,6 +34,8 @@ type PageProps = {
         payment?: string;
         promo?: string;
         tab?: string;
+        category?: string;
+        mode?: string;
       };
 };
 
@@ -68,6 +73,9 @@ export default async function ProfilePage({ searchParams }: PageProps) {
       : 'all';
 
   const hasBusiness = Boolean(user.businessProfile);
+  const categoryFilter = WEB_CATEGORIES.some((cat) => cat.slug === sp?.category)
+    ? sp?.category
+    : undefined;
 
   const [
     personalListings,
@@ -76,12 +84,15 @@ export default async function ProfilePage({ searchParams }: PageProps) {
     businessStatsCounts,
     businessAnalytics,
     favoriteIds,
+    personalCategories,
+    personalFilterStats,
   ] = await Promise.all([
     listCatalog({
       lang,
       userId: user.id,
       status: statusFilter,
-      limit: 120,
+      categorySlug: categoryFilter,
+      limit: 200,
       profileType: hasBusiness ? 'personal' : undefined,
     }),
     hasBusiness
@@ -89,7 +100,7 @@ export default async function ProfilePage({ searchParams }: PageProps) {
           lang,
           userId: user.id,
           status: 'all',
-          limit: 120,
+          limit: 200,
           profileType: 'business',
         })
       : Promise.resolve([]),
@@ -109,6 +120,10 @@ export default async function ProfilePage({ searchParams }: PageProps) {
         }),
     hasBusiness ? getWebBusinessStats(user.id) : Promise.resolve(null),
     countPublicFavorites(user.id),
+    listOwnerCategorySlugs(user.id, hasBusiness ? 'personal' : undefined),
+    categoryFilter
+      ? getUserListingStats(user.id, hasBusiness ? 'personal' : undefined, categoryFilter)
+      : Promise.resolve(null),
   ]);
 
   const displayName =
@@ -182,6 +197,10 @@ export default async function ProfilePage({ searchParams }: PageProps) {
       }
       favoritesCount={favoriteIds}
       statusFilter={statusFilter}
+      categoryFilter={categoryFilter || 'all'}
+      personalCategories={personalCategories}
+      personalFilterStats={personalFilterStats || undefined}
+      initialMode={sp?.mode === 'business' ? 'business' : undefined}
     />
   );
 }

@@ -55,7 +55,7 @@ export function ListingGallery({
   // Same frame as Mini App ImageGallery / ListingDetail:
   // mobile h-[min(58svh,620px)], desktop max-h-[min(520px,62vh)]
   const frameClass =
-    'relative w-full min-w-0 max-w-full overflow-hidden rounded-[24px] bg-white h-[min(58svh,620px)] min-h-[260px] lg:h-[min(62vh,520px)] lg:min-h-[360px] lg:max-h-[min(520px,62vh)]';
+    'relative w-full min-w-0 max-w-full overflow-hidden rounded-[24px] bg-[#eceee8] h-[min(58svh,620px)] min-h-[260px] lg:h-[min(62vh,520px)] lg:min-h-[360px] lg:max-h-[min(520px,62vh)]';
 
   if (showAutoCover) {
     return (
@@ -86,7 +86,7 @@ export function ListingGallery({
             <button
               key={`${src}-${index}`}
               type="button"
-              className="relative flex h-full max-w-full shrink-0 grow-0 basis-full snap-start cursor-zoom-in items-center justify-center overflow-hidden bg-white"
+              className="relative flex h-full max-w-full shrink-0 grow-0 basis-full snap-start cursor-zoom-in items-center justify-center overflow-hidden bg-[#eceee8]"
               onClick={() => setLightboxIndex(index)}
               aria-label={`${title} ${index + 1}`}
             >
@@ -105,7 +105,7 @@ export function ListingGallery({
                 <img
                   src={src}
                   alt={`${title} ${index + 1}`}
-                  className="block h-auto max-h-full w-full max-w-full select-none object-contain"
+                  className="block h-full w-full max-w-full select-none object-cover"
                   draggable={false}
                   loading={index === 0 ? 'eager' : 'lazy'}
                   onError={() =>

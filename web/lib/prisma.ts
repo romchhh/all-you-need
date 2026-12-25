@@ -5,6 +5,7 @@ import { toPgParams } from '@/lib/dbSql';
 const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient;
   createdViaEnsured?: boolean;
+  pricingSourceEnsured?: boolean;
   rawSqlPatched?: boolean;
 };
 
@@ -59,5 +60,25 @@ export async function ensureCreatedViaColumn(): Promise<void> {
     }
   } finally {
     globalForPrisma.createdViaEnsured = true;
+  }
+}
+
+/** Ensure PromotionPurchase.pricingSource exists (local/prod DB may lag behind schema). */
+export async function ensurePricingSourceColumn(): Promise<void> {
+  if (globalForPrisma.pricingSourceEnsured) return;
+  try {
+    await prisma.$executeRawUnsafe(
+      `ALTER TABLE "PromotionPurchase" ADD COLUMN IF NOT EXISTS "pricingSource" TEXT NOT NULL DEFAULT 'catalog'`,
+    );
+    await prisma.$executeRawUnsafe(
+      `CREATE INDEX IF NOT EXISTS "PromotionPurchase_pricingSource_idx" ON "PromotionPurchase" ("pricingSource")`,
+    );
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    if (!/already exists|duplicate column/i.test(msg)) {
+      console.warn('[ensurePricingSourceColumn]', msg);
+    }
+  } finally {
+    globalForPrisma.pricingSourceEnsured = true;
   }
 }

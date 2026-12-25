@@ -43,8 +43,14 @@ export async function GET(request: NextRequest) {
     const source = normalizeSource(searchParams.get('source'));
     const status = searchParams.get('status');
     const dateFrom = searchParams.get('dateFrom');
-    const dateTo = searchParams.get('dateTo');
+    const dateToRaw = searchParams.get('dateTo');
+    const dateTo = dateToRaw && /^\d{4}-\d{2}-\d{2}$/.test(dateToRaw)
+      ? `${dateToRaw}T23:59:59.999Z`
+      : dateToRaw;
     const search = searchParams.get('search');
+    const category = searchParams.get('category');
+    const userIdRaw = searchParams.get('userId');
+    const userId = userIdRaw ? parseInt(userIdRaw, 10) : NaN;
     const limit = parseInt(searchParams.get('limit') || '50', 10);
     const offset = parseInt(searchParams.get('offset') || '0', 10);
 
@@ -67,6 +73,14 @@ export async function GET(request: NextRequest) {
       if (dateTo) {
         whereClause += ' AND tl.createdAt <= ?';
         params.push(new Date(dateTo).toISOString());
+      }
+      if (category && category !== 'all') {
+        whereClause += ' AND tl.category = ?';
+        params.push(category);
+      }
+      if (Number.isFinite(userId) && userId > 0) {
+        whereClause += ' AND tl.userId = ?';
+        params.push(userId);
       }
       if (search) {
         const pattern = sqlLikeContainsPattern(search);
@@ -170,6 +184,14 @@ export async function GET(request: NextRequest) {
     if (dateTo) {
       whereClause += ' AND l.createdAt <= ?';
       params.push(new Date(dateTo).toISOString());
+    }
+    if (category && category !== 'all') {
+      whereClause += ' AND l.category = ?';
+      params.push(category);
+    }
+    if (Number.isFinite(userId) && userId > 0) {
+      whereClause += ' AND l.userId = ?';
+      params.push(userId);
     }
     if (search) {
       const pattern = sqlLikeContainsPattern(search);

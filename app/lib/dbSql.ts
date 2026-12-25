@@ -586,11 +586,12 @@ export function adaptSql(sql: string): string {
   s = s.replace(/datetime\(([^,)]+),\s*'-(\d+)\s+days'\)/gi, "$1 - INTERVAL '$2 days'");
   s = s.replace(/datetime\(([^,)]+),\s*'-(\d+)\s+hours'\)/gi, "$1 - INTERVAL '$2 hours'");
   s = s.replace(/datetime\(([^,)]+),\s*'\+(\d+)\s+days'\)/gi, "$1 + INTERVAL '$2 days'");
+  // Must run before the generic datetime(col, ?) rewrite, otherwise 'now' becomes a literal.
+  s = s.replace(/datetime\('now',\s*\?\)/gi, 'NOW() + CAST(? AS INTERVAL)');
   s = s.replace(/datetime\(([^,)]+),\s*\?\)/gi, '$1 + CAST(? AS INTERVAL)');
   s = s.replace(/datetime\(\?\)/gi, '?::timestamp');
   s = s.replace(/INSERT OR IGNORE INTO/gi, 'INSERT INTO');
   s = s.replace(/INTEGER PRIMARY KEY AUTOINCREMENT/gi, 'SERIAL PRIMARY KEY');
-  s = s.replace(/datetime\('now',\s*\?\)/gi, 'NOW() + CAST(? AS INTERVAL)');
   s = s.replace(/ON CONFLICT\s*\(/gi, 'ON CONFLICT (');
   s = s.replace(
     /SELECT name FROM sqlite_master WHERE type='table' AND name='([^']+)'/gi,

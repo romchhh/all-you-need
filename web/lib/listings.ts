@@ -1,6 +1,6 @@
 import { ensureCreatedViaColumn, prisma } from '@/lib/prisma';
 import { cityLabel } from '@/lib/cities';
-import { categoryListingWhere } from '@/lib/categories';
+import { categoryListingWhere, JOB_SUBCATEGORIES, WEB_CATEGORIES } from '@/lib/categories';
 import { formatPriceLabel, formatRelativeTime } from '@/lib/listing-format';
 import { firstPhotoUrl, parseImageList, toPublicUrl } from '@/lib/media';
 import { businessHref, listingHref, sellerHref } from '@/lib/urls';
@@ -121,7 +121,7 @@ export async function listBusinessVitrine(
   userId: number,
   linkedListingIds: string | null | undefined,
   lang: Lang,
-  limit = 60,
+  limit = 200,
 ): Promise<WebListingCard[]> {
   try {
     const config = parseListingDisplayConfig(linkedListingIds);
@@ -452,24 +452,59 @@ export async function listPublicCardsByIds(
     .map((row) => mapCard(row, lang));
 }
 
+export async function listOwnerCategorySlugs(
+  userId: number,
+  profileType?: 'personal' | 'business',
+): Promise<string[]> {
+  const rows = await prisma.listing.findMany({
+    where: {
+      userId,
+      ...(profileType === 'business'
+        ? { profileType: 'business' }
+        : profileType === 'personal'
+          ? { profileType: { not: 'business' } }
+          : {}),
+    },
+    select: { category: true, subcategory: true },
+    take: 500,
+  });
+  const present = new Set<string>();
+  for (const row of rows) {
+    const category = row.category || '';
+    const subcategory = row.subcategory || '';
+    const isJob = JOB_SUBCATEGORIES.includes(subcategory as (typeof JOB_SUBCATEGORIES)[number]);
+    for (const cat of WEB_CATEGORIES) {
+      if (!cat.dbIds.includes(category)) continue;
+      if (cat.id === 'jobs' && isJob) present.add(cat.slug);
+      else if (cat.id === 'services' && category === 'services_work' && !isJob) present.add(cat.slug);
+      else if (cat.id !== 'jobs' && cat.id !== 'services') present.add(cat.slug);
+    }
+  }
+  return WEB_CATEGORIES.map((cat) => cat.slug).filter((slug) => present.has(slug));
+}
+
 export async function getUserListingStats(
   userId: number,
   profileType?: 'personal' | 'business',
+  categorySlug?: string,
 ) {
+  const categoryWhere =
+    categorySlug && categorySlug !== 'all' ? categoryListingWhere(categorySlug) : {};
   function withProfile(extra: Record<string, unknown> = {}) {
+    const scoped = { ...categoryWhere, ...extra };
     if (profileType === 'business') {
-      return { userId, profileType: 'business', ...extra };
+      return { userId, profileType: 'business', ...scoped };
     }
     if (profileType === 'personal') {
       return {
         userId,
         AND: [
           { profileType: { not: 'business' } },
-          extra,
+          scoped,
         ],
       };
     }
-    return { userId, ...extra };
+    return { userId, ...scoped };
   }
 
   const inactiveStatuses = ['deactivated', 'hidden', 'expired', 'sold', 'rejected'];
@@ -541,6 +576,8 @@ export type ListingDetail = {
   profileType: string;
   expiresAt: string | null;
   autoRenew: boolean;
+  promotionType: string | null;
+  promotionEnds: string | null;
   userId: number;
   originalPostUrl: string | null;
   contactUsername: string | null;
@@ -568,6 +605,8 @@ const listingDetailSelect = {
   profileType: true,
   expiresAt: true,
   autoRenew: true,
+  promotionType: true,
+  promotionEnds: true,
   userId: true,
   publishedAt: true,
   createdAt: true,
@@ -708,6 +747,8 @@ export async function getListingDetail(id: number, lang: Lang): Promise<ListingD
       profileType: row.profileType,
       expiresAt: row.expiresAt ? new Date(row.expiresAt).toISOString() : null,
       autoRenew: !!row.autoRenew,
+      promotionType: row.promotionType || null,
+      promotionEnds: row.promotionEnds ? new Date(row.promotionEnds).toISOString() : null,
       userId: row.userId,
       seller,
     };

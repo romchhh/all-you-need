@@ -108,8 +108,45 @@ export const BUSINESS_DIRECTIONS_BY_SPHERE: Record<BusinessSphereId, readonly st
   other: [],
 };
 
+/** Old listing-category ids still stored on some business profiles. */
+const LEGACY_BUSINESS_SPHERE: Record<string, BusinessSphereId> = {
+  services_work: 'other',
+  services: 'other',
+  auto: 'auto_transport',
+  beauty_wellness: 'beauty_care',
+  electronics: 'retail',
+  appliances: 'retail',
+  fashion: 'retail',
+  furniture: 'retail',
+  kids: 'retail',
+  home: 'home_services',
+  pets: 'other',
+  hobby: 'health_sport',
+  hobby_sports: 'health_sport',
+  realestate: 'real_estate',
+  realty: 'real_estate',
+};
+
 export function isValidBusinessSphere(id: string): id is BusinessSphereId {
   return (BUSINESS_SPHERE_IDS as readonly string[]).includes(id);
+}
+
+export function resolveBusinessSphere(category?: string | null): string {
+  const raw = category?.trim() || '';
+  if (!raw) return '';
+  if (isValidBusinessSphere(raw)) return raw;
+  return LEGACY_BUSINESS_SPHERE[raw] || raw;
+}
+
+export function businessSphereCategoryIds(sphere: string): string[] {
+  const resolved = resolveBusinessSphere(sphere);
+  const ids = new Set<string>();
+  if (resolved) ids.add(resolved);
+  if (sphere.trim()) ids.add(sphere.trim());
+  for (const [legacy, mapped] of Object.entries(LEGACY_BUSINESS_SPHERE)) {
+    if (mapped === resolved) ids.add(legacy);
+  }
+  return [...ids];
 }
 
 export function getDirectionsForSphere(sphere: string): readonly string[] {
@@ -176,8 +213,9 @@ export function normalizeBusinessDirections(sphere: string, directions: string[]
 }
 
 export function getBusinessSphereLabel(sphereId: string, lang: BusinessLang = 'uk'): string {
-  if (isValidBusinessSphere(sphereId)) {
-    return resolveBusinessLabel(BUSINESS_SPHERE_LABELS, sphereId, lang);
+  const resolved = resolveBusinessSphere(sphereId);
+  if (isValidBusinessSphere(resolved)) {
+    return resolveBusinessLabel(BUSINESS_SPHERE_LABELS, resolved, lang);
   }
   return sphereId;
 }
@@ -216,7 +254,7 @@ export function legacyFieldsToBusinessActivity(
   category?: string | null,
   subcategory?: string | null
 ): { sphere: string; directions: string[] } {
-  const sphere = category?.trim() || '';
+  const sphere = resolveBusinessSphere(category);
   return {
     sphere,
     directions: sphere ? normalizeBusinessDirections(sphere, parseBusinessDirections(subcategory)) : [],

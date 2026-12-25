@@ -1,9 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import AdminSidebar from '@/components/admin/AdminSidebar';
-import { TrendingUp, Package, Megaphone, Wallet, Calendar, ArrowUp, ArrowDown } from 'lucide-react';
 
 interface FinanceStats {
   period: string;
@@ -36,276 +34,239 @@ interface FinanceStats {
   }>;
 }
 
+const PERIODS = ['day', 'week', 'month', 'year', 'all'] as const;
+
+function formatCurrency(amount: number) {
+  return new Intl.NumberFormat('uk-UA', {
+    style: 'currency',
+    currency: 'EUR',
+    minimumFractionDigits: 2,
+  }).format(amount);
+}
+
+function promotionName(type: string) {
+  const names: Record<string, string> = {
+    highlighted: 'Виділення',
+    top_category: 'ТОП категорії',
+    vip: 'VIP',
+  };
+  return names[type] || type;
+}
+
+function periodName(period: string) {
+  const names: Record<string, string> = {
+    day: 'День',
+    week: 'Тиждень',
+    month: 'Місяць',
+    year: 'Рік',
+    all: 'Весь час',
+  };
+  return names[period] || period;
+}
+
+function share(part: number, total: number) {
+  if (total <= 0) return '0%';
+  return `${((part / total) * 100).toFixed(1)}%`;
+}
+
 export default function FinancesPage() {
   const router = useRouter();
   const [stats, setStats] = useState<FinanceStats | null>(null);
   const [loading, setLoading] = useState(true);
-  const [period, setPeriod] = useState<'day' | 'week' | 'month' | 'year' | 'all'>('week');
+  const [error, setError] = useState('');
+  const [period, setPeriod] = useState<(typeof PERIODS)[number]>('week');
 
   useEffect(() => {
-    fetchStats();
-  }, [period]);
-
-  const fetchStats = async () => {
-    try {
-      setLoading(true);
-      const response = await fetch(`/api/admin/finances?period=${period}`);
-      
-      if (response.status === 401) {
-        router.push('/admin/login');
-        return;
+    let cancelled = false;
+    async function load() {
+      try {
+        setLoading(true);
+        setError('');
+        const response = await fetch(`/api/admin/finances?period=${period}`);
+        if (response.status === 401) {
+          router.push('/admin/login');
+          return;
+        }
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data?.packages || !data?.promotions || !data?.balanceTopUps) {
+          if (!cancelled) {
+            setStats(null);
+            setError(data.error || 'Не вдалося завантажити фінанси');
+          }
+          return;
+        }
+        if (!cancelled) setStats(data);
+      } catch {
+        if (!cancelled) {
+          setStats(null);
+          setError('Помилка підключення до сервера');
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-
-      const data = await response.json();
-      setStats(data);
-    } catch (error) {
-      console.error('Error fetching finance stats:', error);
-    } finally {
-      setLoading(false);
     }
-  };
-
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('uk-UA', {
-      style: 'currency',
-      currency: 'EUR',
-      minimumFractionDigits: 2,
-    }).format(amount);
-  };
-
-  const getPromotionName = (type: string) => {
-    const names: Record<string, string> = {
-      highlighted: 'Виділення',
-      top_category: 'ТОП категорії',
-      vip: 'VIP',
+    void load();
+    return () => {
+      cancelled = true;
     };
-    return names[type] || type;
-  };
-
-  const getPeriodName = (p: string) => {
-    const names: Record<string, string> = {
-      day: 'День',
-      week: 'Тиждень',
-      month: 'Місяць',
-      year: 'Рік',
-      all: 'Весь час',
-    };
-    return names[p] || p;
-  };
+  }, [period, router]);
 
   if (loading) {
     return (
-      <>
-        <AdminSidebar />
-        <div className="flex items-center justify-center h-screen">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500"></div>
-        </div>
-      </>
+      <div className="flex min-h-[40vh] items-center justify-center text-sm text-[#787774]">
+        Завантаження…
+      </div>
     );
   }
 
-  if (!stats) {
+  if (error || !stats) {
     return (
-      <>
-        <AdminSidebar />
-        <div className="p-6">
-          <p className="text-red-500">Помилка завантаження статистики</p>
-        </div>
-      </>
+      <div className="rounded-lg border border-[#FDEBEC] bg-[#FDEBEC] px-4 py-3 text-sm text-[#9F2F2D]">
+        {error || 'Помилка завантаження статистики'}
+      </div>
     );
   }
+
+  const rows = [
+    {
+      label: 'Пакети оголошень, пряма оплата',
+      amount: stats.packages.directRevenue,
+    },
+    {
+      label: 'Реклама, пряма оплата',
+      amount: stats.promotions.directRevenue,
+    },
+    {
+      label: 'Поповнення балансу',
+      amount: stats.balanceTopUps.totalAmount,
+    },
+  ];
 
   return (
-    <>
-      <AdminSidebar />
-      <div className="p-6 space-y-6">
-        {/* Заголовок */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">Фінанси</h1>
-            <p className="text-gray-600 mt-1">Статистика доходів та платежів</p>
-          </div>
-          
-          {/* Вибір періоду */}
-          <div className="flex gap-2">
-            {(['day', 'week', 'month', 'year', 'all'] as const).map((p) => (
-              <button
-                key={p}
-                onClick={() => setPeriod(p)}
-                className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-                  period === p
-                    ? 'bg-blue-500 text-white'
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                }`}
-              >
-                {getPeriodName(p)}
-              </button>
+    <div className="space-y-6">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#787774]">Система</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#1A1A1A]">Фінанси</h1>
+          <p className="mt-1 text-sm text-[#787774]">Доходи за період: {periodName(period)}</p>
+        </div>
+        <div className="flex max-w-full gap-1 overflow-x-auto rounded-lg border border-[#EAEAEA] bg-white p-1">
+          {PERIODS.map((item) => (
+            <button
+              key={item}
+              type="button"
+              onClick={() => setPeriod(item)}
+              className={`shrink-0 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+                period === item ? 'bg-[#1A1A1A] text-white' : 'text-[#2F3437] hover:bg-[#F0EFEC]'
+              }`}
+            >
+              {periodName(item)}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      <section className="rounded-lg border border-[#EAEAEA] bg-white p-4 sm:p-5">
+        <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#787774]">
+          Загальний дохід
+        </p>
+        <p className="mt-2 text-3xl font-semibold tracking-tight tabular-nums text-[#1A1A1A] sm:text-4xl">
+          {formatCurrency(stats.totalRevenue)}
+        </p>
+      </section>
+
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <article className="rounded-lg border border-[#EAEAEA] bg-white p-4">
+          <p className="text-sm font-semibold text-[#1A1A1A]">Пакети оголошень</p>
+          <p className="mt-3 text-2xl font-semibold tabular-nums text-[#1A1A1A]">
+            {stats.packages.totalPurchases}
+          </p>
+          <p className="mt-1 text-xs text-[#787774]">Продано</p>
+          <dl className="mt-4 space-y-2 text-sm">
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-[#787774]">Пряма оплата</dt>
+              <dd className="font-medium tabular-nums text-[#1A1A1A]">
+                {formatCurrency(stats.packages.directRevenue)}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-[#787774]">З балансу</dt>
+              <dd className="tabular-nums text-[#1A1A1A]">
+                {formatCurrency(stats.packages.balanceRevenue)}
+              </dd>
+            </div>
+          </dl>
+        </article>
+
+        <article className="rounded-lg border border-[#EAEAEA] bg-white p-4">
+          <p className="text-sm font-semibold text-[#1A1A1A]">Реклама</p>
+          <p className="mt-3 text-2xl font-semibold tabular-nums text-[#1A1A1A]">
+            {stats.promotions.totalPurchases}
+          </p>
+          <p className="mt-1 text-xs text-[#787774]">Куплено</p>
+          <dl className="mt-4 space-y-2 text-sm">
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-[#787774]">Пряма оплата</dt>
+              <dd className="font-medium tabular-nums text-[#1A1A1A]">
+                {formatCurrency(stats.promotions.directRevenue)}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-[#787774]">З балансу</dt>
+              <dd className="tabular-nums text-[#1A1A1A]">
+                {formatCurrency(stats.promotions.balanceRevenue)}
+              </dd>
+            </div>
+          </dl>
+        </article>
+
+        <article className="rounded-lg border border-[#EAEAEA] bg-white p-4">
+          <p className="text-sm font-semibold text-[#1A1A1A]">Поповнення</p>
+          <p className="mt-3 text-2xl font-semibold tabular-nums text-[#1A1A1A]">
+            {stats.balanceTopUps.totalTopUps}
+          </p>
+          <p className="mt-1 text-xs text-[#787774]">Транзакцій</p>
+          <p className="mt-4 text-sm font-medium tabular-nums text-[#1A1A1A]">
+            {formatCurrency(stats.balanceTopUps.totalAmount)}
+          </p>
+        </article>
+      </div>
+
+      {stats.promotions.byType.length > 0 ? (
+        <section className="rounded-lg border border-[#EAEAEA] bg-white p-4">
+          <h2 className="text-sm font-semibold text-[#1A1A1A]">Типи реклами</h2>
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+            {stats.promotions.byType.map((promo) => (
+              <div key={promo.type} className="rounded-lg bg-[#F7F6F3] px-3 py-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-medium text-[#1A1A1A]">{promotionName(promo.type)}</p>
+                  <p className="text-xs tabular-nums text-[#787774]">{promo.count} шт</p>
+                </div>
+                <p className="mt-2 text-lg font-semibold tabular-nums text-[#1A1A1A]">
+                  {formatCurrency(promo.revenue)}
+                </p>
+              </div>
             ))}
           </div>
+        </section>
+      ) : null}
+
+      <section className="rounded-lg border border-[#EAEAEA] bg-white p-4">
+        <h2 className="text-sm font-semibold text-[#1A1A1A]">Структура доходу</h2>
+        <div className="mt-3 divide-y divide-[#F0EFEC]">
+          {rows.map((row) => (
+            <div key={row.label} className="flex items-center justify-between gap-3 py-3">
+              <p className="min-w-0 text-sm text-[#1A1A1A]">{row.label}</p>
+              <div className="shrink-0 text-right">
+                <p className="text-sm font-semibold tabular-nums text-[#1A1A1A]">
+                  {formatCurrency(row.amount)}
+                </p>
+                <p className="text-xs tabular-nums text-[#787774]">{share(row.amount, stats.totalRevenue)}</p>
+              </div>
+            </div>
+          ))}
         </div>
-
-        {/* Загальний дохід */}
-        <div className="bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl p-8 text-white shadow-lg">
-          <div className="flex items-center gap-3 mb-4">
-            <TrendingUp size={32} />
-            <h2 className="text-2xl font-bold">Загальний дохід</h2>
-          </div>
-          <div className="text-5xl font-bold mb-2">{formatCurrency(stats.totalRevenue)}</div>
-          <p className="text-blue-100">За період: {getPeriodName(period)}</p>
-        </div>
-
-        {/* Картки статистики */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {/* Пакети оголошень */}
-          <div className="bg-white rounded-xl p-6 shadow-md border border-gray-200">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="bg-green-100 p-3 rounded-lg">
-                <Package size={24} className="text-green-600" />
-              </div>
-              <h3 className="text-lg font-bold text-gray-900">Пакети оголошень</h3>
-            </div>
-            <div className="space-y-3">
-              <div>
-                <p className="text-sm text-gray-600">Продано</p>
-                <p className="text-2xl font-bold text-gray-900">{stats.packages.totalPurchases}</p>
-              </div>
-              <div>
-                <p className="text-sm text-gray-600">Дохід (пряма оплата)</p>
-                <p className="text-xl font-bold text-green-600">
-                  {formatCurrency(stats.packages.directRevenue)}
-                </p>
-              </div>
-              <div>
-                <p className="text-sm text-gray-600">З балансу</p>
-                <p className="text-lg text-gray-700">
-                  {formatCurrency(stats.packages.balanceRevenue)}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Реклама */}
-          <div className="bg-white rounded-xl p-6 shadow-md border border-gray-200">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="bg-purple-100 p-3 rounded-lg">
-                <Megaphone size={24} className="text-purple-600" />
-              </div>
-              <h3 className="text-lg font-bold text-gray-900">Реклама</h3>
-            </div>
-            <div className="space-y-3">
-              <div>
-                <p className="text-sm text-gray-600">Куплено</p>
-                <p className="text-2xl font-bold text-gray-900">{stats.promotions.totalPurchases}</p>
-              </div>
-              <div>
-                <p className="text-sm text-gray-600">Дохід (пряма оплата)</p>
-                <p className="text-xl font-bold text-purple-600">
-                  {formatCurrency(stats.promotions.directRevenue)}
-                </p>
-              </div>
-              <div>
-                <p className="text-sm text-gray-600">З балансу</p>
-                <p className="text-lg text-gray-700">
-                  {formatCurrency(stats.promotions.balanceRevenue)}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Поповнення балансу */}
-          <div className="bg-white rounded-xl p-6 shadow-md border border-gray-200">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="bg-blue-100 p-3 rounded-lg">
-                <Wallet size={24} className="text-blue-600" />
-              </div>
-              <h3 className="text-lg font-bold text-gray-900">Поповнення</h3>
-            </div>
-            <div className="space-y-3">
-              <div>
-                <p className="text-sm text-gray-600">Транзакцій</p>
-                <p className="text-2xl font-bold text-gray-900">{stats.balanceTopUps.totalTopUps}</p>
-              </div>
-              <div>
-                <p className="text-sm text-gray-600">Сума</p>
-                <p className="text-xl font-bold text-blue-600">
-                  {formatCurrency(stats.balanceTopUps.totalAmount)}
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Статистика по типам реклами */}
-        {stats.promotions.byType.length > 0 && (
-          <div className="bg-white rounded-xl p-6 shadow-md border border-gray-200">
-            <h3 className="text-lg font-bold text-gray-900 mb-4">Статистика по типам реклами</h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {stats.promotions.byType.map((promo) => (
-                <div key={promo.type} className="bg-gray-50 rounded-lg p-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <h4 className="font-semibold text-gray-900">{getPromotionName(promo.type)}</h4>
-                    <span className="text-sm text-gray-600">{promo.count} шт</span>
-                  </div>
-                  <p className="text-xl font-bold text-purple-600">
-                    {formatCurrency(promo.revenue)}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Детальна статистика */}
-        <div className="bg-white rounded-xl p-6 shadow-md border border-gray-200">
-          <h3 className="text-lg font-bold text-gray-900 mb-4">Структура доходу</h3>
-          <div className="space-y-4">
-            <div className="flex items-center justify-between p-4 bg-green-50 rounded-lg">
-              <div className="flex items-center gap-3">
-                <Package size={20} className="text-green-600" />
-                <span className="font-medium text-gray-900">Пакети оголошень (пряма оплата)</span>
-              </div>
-              <div className="text-right">
-                <p className="font-bold text-green-600">{formatCurrency(stats.packages.directRevenue)}</p>
-                <p className="text-sm text-gray-600">
-                  {stats.totalRevenue > 0 
-                    ? `${((stats.packages.directRevenue / stats.totalRevenue) * 100).toFixed(1)}%` 
-                    : '0%'}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between p-4 bg-purple-50 rounded-lg">
-              <div className="flex items-center gap-3">
-                <Megaphone size={20} className="text-purple-600" />
-                <span className="font-medium text-gray-900">Реклама (пряма оплата)</span>
-              </div>
-              <div className="text-right">
-                <p className="font-bold text-purple-600">{formatCurrency(stats.promotions.directRevenue)}</p>
-                <p className="text-sm text-gray-600">
-                  {stats.totalRevenue > 0 
-                    ? `${((stats.promotions.directRevenue / stats.totalRevenue) * 100).toFixed(1)}%` 
-                    : '0%'}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between p-4 bg-blue-50 rounded-lg">
-              <div className="flex items-center gap-3">
-                <Wallet size={20} className="text-blue-600" />
-                <span className="font-medium text-gray-900">Поповнення балансу</span>
-              </div>
-              <div className="text-right">
-                <p className="font-bold text-blue-600">{formatCurrency(stats.balanceTopUps.totalAmount)}</p>
-                <p className="text-sm text-gray-600">
-                  {stats.totalRevenue > 0 
-                    ? `${((stats.balanceTopUps.totalAmount / stats.totalRevenue) * 100).toFixed(1)}%` 
-                    : '0%'}
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </>
+      </section>
+    </div>
   );
 }

@@ -21,6 +21,87 @@ export async function GET(
     }
 
     const currencyColumnExists = await ensureCurrencyColumn();
+    const preferTelegram = request.nextUrl.searchParams.get('source') === 'telegram';
+
+    if (preferTelegram) {
+      try {
+        const telegramOnly = await executeWithRetry(() =>
+          prisma.$queryRawUnsafe(
+            `SELECT 
+              tl.id,
+              tl.userId,
+              tl.title,
+              tl.description,
+              tl.price,
+              COALESCE(tl.currency, 'EUR') as currency,
+              0 as isFree,
+              tl.category,
+              tl.subcategory,
+              tl.condition,
+              tl.location,
+              0 as views,
+              tl.status,
+              tl.images,
+              NULL as tags,
+              tl.createdAt,
+              COALESCE(tl.updatedAt, tl.createdAt) as updatedAt,
+              tl.publishedAt,
+              NULL as promotionType,
+              NULL as promotionEnds,
+              u.username as sellerUsername,
+              u.firstName as sellerFirstName,
+              u.lastName as sellerLastName,
+              u.avatar as sellerAvatar,
+              u.phone as sellerPhone,
+              CAST(u.telegramId AS TEXT) as sellerTelegramId,
+              0 as favoritesCount,
+              'telegram' as source
+            FROM TelegramListing tl
+            JOIN User u ON tl.userId = u.id
+            WHERE tl.id = ?`,
+            listingId
+          ) as Promise<Array<any>>
+        );
+        if (telegramOnly[0]) {
+          const listing = telegramOnly[0];
+          return NextResponse.json({
+            id: listing.id,
+            userId: listing.userId,
+            title: listing.title,
+            description: listing.description,
+            price: String(listing.price || '0'),
+            currency: listing.currency || null,
+            isFree: false,
+            category: listing.category,
+            subcategory: listing.subcategory,
+            condition: listing.condition,
+            location: listing.location,
+            views: 0,
+            status: listing.status,
+            images: [],
+            tags: [],
+            createdAt: listing.createdAt,
+            updatedAt: listing.updatedAt,
+            publishedAt: listing.publishedAt,
+            promotionType: null,
+            promotionEnds: null,
+            source: 'telegram',
+            seller: {
+              id: listing.userId,
+              username: listing.sellerUsername,
+              firstName: listing.sellerFirstName,
+              lastName: listing.sellerLastName,
+              avatar: listing.sellerAvatar,
+              phone: listing.sellerPhone,
+              telegramId: listing.sellerTelegramId?.toString() || '',
+            },
+            favoritesCount: 0,
+          });
+        }
+      } catch (telegramError: any) {
+        console.warn('[Admin Listings Detail] TelegramListing lookup failed:', telegramError.message);
+      }
+    }
 
     // Спочатку шукаємо в таблиці Listing
     let listings = await executeWithRetry(() =>
@@ -221,6 +302,24 @@ export async function PATCH(
 
     const nowStr = new Date().toISOString().replace('T', ' ').substring(0, 19);
     const subValue = subcategory == null || subcategory === '' ? null : String(subcategory);
+    const preferTelegram =
+      body.source === 'telegram' || request.nextUrl.searchParams.get('source') === 'telegram';
+
+    if (preferTelegram) {
+      const telegramResult = await executeWithRetry(() =>
+        prisma.$executeRawUnsafe(
+          `UPDATE TelegramListing SET category = ?, subcategory = ?, updatedAt = ? WHERE id = ?`,
+          category,
+          subValue,
+          nowStr,
+          listingId
+        )
+      );
+      if (Number(telegramResult) === 0) {
+        return NextResponse.json({ error: 'Listing not found' }, { status: 404 });
+      }
+      return NextResponse.json({ success: true, category, subcategory: subValue });
+    }
 
     // Оновлюємо Listing; якщо запис не знайдено (0 змін), оновлюємо TelegramListing
     const listingResult = await executeWithRetry(() =>

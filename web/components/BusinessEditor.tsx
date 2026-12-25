@@ -24,6 +24,7 @@ import {
   getDirectionsForSphere,
   isValidBusinessSphere,
   legacyFieldsToBusinessActivity,
+  resolveBusinessSphere,
   serializeBusinessDirections,
   toCustomDirection,
 } from '@/lib/business-spheres';
@@ -85,9 +86,7 @@ export function BusinessEditor({
   const uk = lang === 'uk';
   const initialActivity = legacyFieldsToBusinessActivity(initial?.category, initial?.subcategory);
   const [businessName, setBusinessName] = useState(initial?.businessName || '');
-  const [category, setCategory] = useState(
-    isValidBusinessSphere(initialActivity.sphere) ? initialActivity.sphere : initialActivity.sphere || '',
-  );
+  const [category, setCategory] = useState(resolveBusinessSphere(initialActivity.sphere));
   const [directions, setDirections] = useState<string[]>(initialActivity.directions);
   const [customDirection, setCustomDirection] = useState('');
   const [serviceRadiusKm, setServiceRadiusKm] = useState(
@@ -342,13 +341,15 @@ export function BusinessEditor({
   }
 
   return (
-    <form onSubmit={onSubmit} className="mx-auto max-w-2xl space-y-4 pb-10 lg:max-w-5xl">
+    <form onSubmit={onSubmit} className="mx-auto max-w-5xl space-y-4 pb-10">
       <div className="mb-2">
-        <h1 className="text-[28px] font-bold tracking-tight text-[var(--tg-ink)] text-balance sm:text-[34px]">
-          {t.businessCabinet}
-        </h1>
-        <p className="mt-1.5 max-w-lg text-[13px] leading-relaxed text-[var(--tg-muted)]">
-          {t.businessCtaSubtitle}
+        <h1 className="tg-page-title">{t.businessCabinet}</h1>
+        <p className="tg-page-lead">
+          {initial?.businessName
+            ? uk
+              ? 'Дані, контакти, портфоліо і тариф.'
+              : 'Данные, контакты, портфолио и тариф.'
+            : t.businessCtaSubtitle}
         </p>
       </div>
 
@@ -721,23 +722,69 @@ export function BusinessEditor({
             {uk ? 'До 12 робіт для вітрини' : 'До 12 работ для витрины'}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2.5">
+        <div className="grid gap-3 sm:grid-cols-2">
           {portfolioKeep.map((item, idx) => (
-            <div key={`${item.url}-${idx}`} className="group relative">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={item.url}
-                alt=""
-                className="h-[72px] w-[72px] rounded-2xl object-cover ring-1 ring-[var(--tg-border)]"
-              />
-              <button
-                type="button"
-                className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-[var(--tg-header)] text-white shadow-sm"
-                onClick={() => setPortfolioKeep((prev) => prev.filter((_, i) => i !== idx))}
-                aria-label="Remove"
-              >
-                <X size={12} />
-              </button>
+            <div key={`${item.url}-${idx}`} className="flex gap-3 rounded-2xl bg-[var(--tg-surface)] p-2.5">
+              <div className="relative shrink-0">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={item.url}
+                  alt=""
+                  className="h-[72px] w-[72px] rounded-2xl object-cover"
+                />
+                <button
+                  type="button"
+                  className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-[var(--tg-header)] text-white shadow-sm"
+                  onClick={() => setPortfolioKeep((prev) => prev.filter((_, i) => i !== idx))}
+                  aria-label="Remove"
+                >
+                  <X size={12} />
+                </button>
+              </div>
+              <div className="min-w-0 flex-1">
+                <input
+                  value={item.description || ''}
+                  onChange={(e) =>
+                    setPortfolioKeep((prev) =>
+                      prev.map((row, i) =>
+                        i === idx ? { ...row, description: e.target.value.slice(0, 200) } : row,
+                      ),
+                    )
+                  }
+                  placeholder={uk ? 'Підпис' : 'Подпись'}
+                  className="tg-field !py-2 !text-[13px]"
+                />
+                <div className="mt-2 flex gap-2">
+                  <button
+                    type="button"
+                    disabled={idx === 0}
+                    onClick={() =>
+                      setPortfolioKeep((prev) => {
+                        const next = [...prev];
+                        [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+                        return next;
+                      })
+                    }
+                    className="text-[12px] font-semibold text-[var(--tg-olive)] disabled:opacity-40"
+                  >
+                    {uk ? 'Вище' : 'Выше'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={idx === portfolioKeep.length - 1}
+                    onClick={() =>
+                      setPortfolioKeep((prev) => {
+                        const next = [...prev];
+                        [next[idx + 1], next[idx]] = [next[idx], next[idx + 1]];
+                        return next;
+                      })
+                    }
+                    className="text-[12px] font-semibold text-[var(--tg-olive)] disabled:opacity-40"
+                  >
+                    {uk ? 'Нижче' : 'Ниже'}
+                  </button>
+                </div>
+              </div>
             </div>
           ))}
           {portfolioFiles.map((file, idx) => (
