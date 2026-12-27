@@ -45,7 +45,7 @@ function withCityCookie(res: NextResponse, cityParam: string | null): NextRespon
   return res;
 }
 
-export default auth((req) => {
+export default auth(async (req) => {
   const { pathname, searchParams } = req.nextUrl;
 
   if (
@@ -70,6 +70,25 @@ export default auth((req) => {
 
   const cityParam = searchParams.get('city');
   const listingParam = searchParams.get('listing');
+  const numericListing = pathname.match(/^\/(uk\/)?listing\/(\d+)$/);
+  if (numericListing) {
+    try {
+      const canonicalRes = await fetch(
+        new URL(`/api/listings/canonical?id=${numericListing[2]}`, req.nextUrl.origin),
+        { headers: { cookie: req.headers.get('cookie') || '' } },
+      );
+      if (canonicalRes.ok) {
+        const data = (await canonicalRes.json()) as { href?: string };
+        if (data.href) {
+          const url = req.nextUrl.clone();
+          url.pathname = numericListing[1] ? `/uk${data.href}` : data.href;
+          return NextResponse.redirect(url, 308);
+        }
+      }
+    } catch {
+      /* fall through to listing page redirect */
+    }
+  }
   if (pathname === '/bazaar' || pathname === '/uk/bazaar') {
     const url = req.nextUrl.clone();
     const uk = pathname.startsWith('/uk/');

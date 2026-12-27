@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireSessionUserId } from '@/lib/session-user';
-import { createMonobankInvoiceForUser } from '@/lib/payments/monobank';
+import { createMonobankInvoiceForUser, monobankUserError } from '@/lib/payments/monobank';
 import {
   BUSINESS_PLANS,
   BUSINESS_SUBSCRIPTION_DAYS,
@@ -62,6 +62,20 @@ export async function POST(request: NextRequest) {
         (profile.plan || '').toLowerCase() === 'business' &&
         profile.subscriptionStatus === 'active'
       ) {
+        if (!profile.isPublished) {
+          await prisma.businessProfile.update({
+            where: { id: profile.id },
+            data: { isPublished: true, updatedAt: new Date() },
+          });
+          const { applyManualBusinessListings } = await import('@/lib/listings');
+          await applyManualBusinessListings(userId);
+          return NextResponse.json({
+            ok: true,
+            activated: true,
+            republished: true,
+            plan: 'business',
+          });
+        }
         return NextResponse.json({ ok: true, activated: true, plan: 'business', already: true });
       }
 
@@ -189,8 +203,8 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('[POST /api/business-profile/subscribe]', error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Subscribe failed' },
-      { status: 500 },
+      { error: monobankUserError(error, 'uk') },
+      { status: 502 },
     );
   }
 }

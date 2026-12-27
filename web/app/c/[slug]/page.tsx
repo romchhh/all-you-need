@@ -17,7 +17,7 @@ import { listingsCountLabel } from '@/lib/catalog-filters';
 import { EmptyState } from '@/components/EmptyState';
 import { SearchFiltersBar } from '@/components/SearchFiltersBar';
 import { findMenuCategory } from '@/lib/category-menu';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 
 type PageProps = {
   params?: Promise<{ slug: string }> | { slug: string };
@@ -81,7 +81,8 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
     redirect(`${withLang('/search', lang)}?${params.toString()}`);
   }
   const localeKey = resolveLocaleKey(slug);
-  const categoryTitle = localeKey ? t.categories[localeKey] : slug;
+  if (!localeKey) notFound();
+  const categoryTitle = t.categories[localeKey];
   const sub = (sp?.sub || '').trim();
   const subLabel = sub ? formatSubcategoryLabel(sub, lang) : null;
   const title = subLabel || categoryTitle;
@@ -171,7 +172,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
         </div>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-[28px] font-bold tracking-tight text-[var(--tg-ink)] sm:text-[32px]">
+            <h1 className="tg-page-title">
               {title}
             </h1>
             <p className="mt-2 text-[14px] text-[var(--tg-muted)]">

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import Link from 'next/link';
 import { NotificationsInbox } from '@/components/NotificationsInbox';
 import { getSessionUser } from '@/lib/session-user';
 import { getRequestLang } from '@/lib/request-lang';
@@ -34,7 +35,13 @@ export default async function NotificationsPage({ searchParams }: PageProps) {
   }
   return (
     <div className="tg-container max-w-2xl py-8 sm:py-12">
-      <h1 className="text-[26px] font-bold tracking-tight text-[var(--tg-ink)]">
+      <Link
+        href={withLang('/profile', lang)}
+        className="text-[13px] font-medium text-[var(--tg-muted)] hover:text-[var(--tg-ink)]"
+      >
+        ← {lang === 'uk' ? 'До профілю' : 'К профилю'}
+      </Link>
+      <h1 className="tg-page-title mt-2">
         {lang === 'uk' ? 'Сповіщення' : 'Уведомления'}
       </h1>
       <p className="mt-2 text-[14px] text-[var(--tg-muted)]">

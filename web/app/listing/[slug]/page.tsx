@@ -88,6 +88,17 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
   const isPublic = !!listing && isPubliclyVisible(listing);
 
   if (!listing || (!isPublic && !isOwner)) notFound();
+  const canEditListing = listing.status !== 'pending_moderation' && listing.status !== 'sold';
+  const ownerHint =
+    listing.status === 'pending_moderation'
+      ? lang === 'uk'
+        ? 'Редагування після модерації'
+        : 'Редактирование после модерации'
+      : listing.status === 'sold'
+        ? lang === 'uk'
+          ? 'Продане оголошення'
+          : 'Проданное объявление'
+        : undefined;
 
   const canonical = listingHref(listing.id, listing.title);
   const qs = new URLSearchParams();
@@ -123,7 +134,7 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
   const [similar, sellerOthers] = await hydrateFavoriteGroups([similarRaw, sellerOthersRaw]);
 
   return (
-    <div className="tg-container max-w-full overflow-x-hidden py-5 pb-24 sm:py-8">
+    <div className="tg-container max-w-full overflow-x-hidden py-5 pb-40 sm:py-8">
       {isPublic ? <ListingViewTracker listingId={listing.id} /> : null}
       <JsonLd
         data={[
@@ -193,6 +204,17 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
           <h1 className="mt-3 text-[26px] font-bold leading-tight tracking-tight text-[var(--tg-ink)] sm:text-[32px]">
             {listing.title}
           </h1>
+          {listing.seller.kind === 'business' || isOwner ? (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {listing.seller.kind === 'business' ? (
+                <span className="inline-flex rounded-full bg-[var(--tg-header)] px-2.5 py-1 text-[11px] font-semibold text-[var(--tg-lime)]">
+                  {lang === 'uk' ? 'Бізнес' : 'Бизнес'}
+                </span>
+              ) : (
+                <span className="tg-chip">{lang === 'uk' ? 'Особисте' : 'Личное'}</span>
+              )}
+            </div>
+          ) : null}
           {isOwner && formatPromotionLabel(listing.promotionType, lang, listing.promotionEnds) ? (
             <p className="mt-3 inline-flex rounded-full bg-[var(--tg-lime)] px-3 py-1 text-[12px] font-semibold text-[var(--tg-ink)]">
               {formatPromotionLabel(listing.promotionType, lang, listing.promotionEnds)}
@@ -300,6 +322,8 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
               isOwner={isOwner}
               editHref={withLang(`/sell/${listing.id}`, lang)}
               editLabel={t.editListing}
+              canEdit={canEditListing}
+              ownerHint={ownerHint}
             />
           </div>
           {isOwner && isPublic ? (
@@ -373,6 +397,8 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
               isOwner={isOwner}
               editHref={withLang(`/sell/${listing.id}`, lang)}
               editLabel={t.editListing}
+              canEdit={canEditListing}
+              ownerHint={ownerHint}
             />
           </div>
         </div>

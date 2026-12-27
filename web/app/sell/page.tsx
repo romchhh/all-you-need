@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { SellHub } from '@/components/SellHub';
 import { getSessionUser, requireSessionUserId } from '@/lib/session-user';
+import { userHasPublishedBusiness } from '@/lib/listings';
 import { getLocale, type Lang } from '@/lib/i18n';
 import { pageMetadata } from '@/lib/seo';
 import { getRequestLang } from '@/lib/request-lang';
@@ -37,9 +38,10 @@ export default async function SellPage({ searchParams }: PageProps) {
     );
   }
   const user = await getSessionUser();
+  const canUseBusiness = await userHasPublishedBusiness(userId);
 
   const profileType =
-    sp?.profileType === 'business' || sp?.profileType === 'personal'
+    (sp?.profileType === 'business' && canUseBusiness) || sp?.profileType === 'personal'
       ? sp.profileType
       : undefined;
 
@@ -51,6 +53,7 @@ export default async function SellPage({ searchParams }: PageProps) {
         ownerKey={`user:${userId}`}
         profileType={profileType}
         hasBusiness={Boolean(user?.businessProfile)}
+        canUseBusiness={canUseBusiness}
       />
     </div>
   );

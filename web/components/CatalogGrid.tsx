@@ -30,6 +30,7 @@ export function CatalogGrid({
 }) {
   const [cards, setCards] = useState(initialCards);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   const uk = lang === 'uk';
   const hasMore = cards.length < total;
   const signature = `${total}:${initialCards.map((card) => card.id).join(',')}`;
@@ -43,6 +44,7 @@ export function CatalogGrid({
   async function loadMore() {
     if (busy || !hasMore) return;
     setBusy(true);
+    setError('');
     try {
       const params = new URLSearchParams();
       if (query.q) params.set('q', query.q);
@@ -58,13 +60,18 @@ export function CatalogGrid({
       params.set('offset', String(cards.length));
       params.set('limit', '24');
       const res = await fetch(`/api/listings?${params.toString()}`);
-      if (!res.ok) return;
+      if (!res.ok) {
+        setError(uk ? 'Не вдалося завантажити ще оголошення' : 'Не удалось загрузить ещё объявления');
+        return;
+      }
       const data = await res.json();
       const next = Array.isArray(data.cards) ? (data.cards as WebListingCard[]) : [];
       setCards((prev) => {
         const seen = new Set(prev.map((c) => c.id));
         return [...prev, ...next.filter((c) => !seen.has(c.id))];
       });
+    } catch {
+      setError(uk ? 'Помилка мережі' : 'Ошибка сети');
     } finally {
       setBusy(false);
     }
@@ -77,6 +84,7 @@ export function CatalogGrid({
           <ListingCard key={card.id} card={card} />
         ))}
       </div>
+      {error ? <p className="mt-4 text-center text-[13px] text-red-600">{error}</p> : null}
       {hasMore ? (
         <div className="mt-8 flex justify-center">
           <button

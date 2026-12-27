@@ -92,9 +92,7 @@ export function LoginForm({
       }
       setMode('verify');
       setInfo(
-        data.devCode
-          ? `${t.authCodeSent} (dev: ${data.devCode})`
-          : t.authCodeSent,
+        t.authCodeSent,
       );
     } catch {
       setError(t.authError);
@@ -237,7 +235,7 @@ export function LoginForm({
           <button
             type="submit"
             disabled={loading || code.length !== 6}
-            className="flex w-full items-center justify-center rounded-full bg-[var(--tg-lime)] px-5 py-3.5 text-[14px] font-semibold text-[var(--tg-ink)] disabled:opacity-60"
+            className="tg-btn-lime h-12 w-full justify-center text-[14px] disabled:opacity-60"
           >
             {t.authVerify}
           </button>
@@ -346,7 +344,7 @@ export function LoginForm({
           <button
             type="submit"
             disabled={loading || (mode === 'register' && !isPasswordAcceptable(password))}
-            className="flex w-full items-center justify-center rounded-full bg-[var(--tg-header)] px-5 py-3.5 text-[14px] font-semibold text-white disabled:opacity-60"
+            className="tg-btn-lime h-12 w-full justify-center text-[14px] disabled:opacity-60"
           >
             {mode === 'login' ? t.loginTitle : t.authRegister}
           </button>

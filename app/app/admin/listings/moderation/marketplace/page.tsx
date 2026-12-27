@@ -36,24 +36,39 @@ function MarketplaceModerationInner() {
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [toast, setToast] = useState<AdminToastState>(null);
+  const [error, setError] = useState('');
+  const [total, setTotal] = useState(0);
+  const [offset, setOffset] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
 
   const showToast = useCallback((message: string, type: 'success' | 'error' | 'info') => {
     setToast({ message, type });
   }, []);
 
-  const fetchListings = useCallback(async () => {
+  const fetchListings = useCallback(async (nextOffset = 0, append = false) => {
     try {
-      const qs = new URLSearchParams({ status: 'pending' });
+      const qs = new URLSearchParams({
+        status: 'pending',
+        limit: '50',
+        offset: String(nextOffset),
+      });
       if (via === 'web' || via === 'mini_app') qs.set('via', via);
       const response = await fetch(`/api/admin/moderation/marketplace?${qs}`);
       if (!response.ok) {
-        setListings([]);
+        if (!append) setListings([]);
+        setError('Не вдалося завантажити чергу модерації');
         return;
       }
       const data = await response.json();
-      setListings(data.listings || []);
+      const next = data.listings || [];
+      setListings((prev) => (append ? [...prev, ...next] : next));
+      setTotal(Number(data.total || next.length));
+      setHasMore(Boolean(data.hasMore));
+      setOffset(nextOffset + next.length);
+      setError('');
     } catch {
-      setListings([]);
+      if (!append) setListings([]);
+      setError('Помилка підключення до сервера');
     } finally {
       setLoading(false);
     }
@@ -61,7 +76,8 @@ function MarketplaceModerationInner() {
 
   useEffect(() => {
     setLoading(true);
-    void fetchListings();
+    setOffset(0);
+    void fetchListings(0, false);
   }, [fetchListings]);
 
   const handleApprove = async (listing: Listing) => {
@@ -75,6 +91,7 @@ function MarketplaceModerationInner() {
       const data = await response.json().catch(() => ({}));
       if (response.ok) {
         setListings((prev) => prev.filter((l) => l.id !== listing.id));
+        setTotal((prev) => Math.max(0, prev - 1));
         showToast('Оголошення схвалено', 'success');
       } else {
         showToast(
@@ -105,6 +122,7 @@ function MarketplaceModerationInner() {
       const data = await response.json().catch(() => ({}));
       if (response.ok) {
         setListings((prev) => prev.filter((l) => l.id !== selectedListing.id));
+        setTotal((prev) => Math.max(0, prev - 1));
         setShowRejectModal(false);
         setSelectedListing(null);
         setRejectionReason('');
@@ -126,15 +144,15 @@ function MarketplaceModerationInner() {
     try {
       const parsed = typeof images === 'string' ? JSON.parse(images) : images;
       const image = Array.isArray(parsed) ? parsed[0] : parsed;
-      if (!image) return '/placeholder.png';
+      if (!image) return '/images/mini-logo-placeholder.png';
       if (typeof image === 'string' && (image.startsWith('http') || image.startsWith('data:'))) {
         return image;
       }
       const cleanPath = String(image).split('?')[0] || '';
       const pathWithoutSlash = cleanPath.startsWith('/') ? cleanPath.slice(1) : cleanPath;
-      return pathWithoutSlash ? `/api/images/${pathWithoutSlash}` : '/placeholder.png';
+      return pathWithoutSlash ? `/api/images/${pathWithoutSlash}` : '/images/mini-logo-placeholder.png';
     } catch {
-      return '/placeholder.png';
+      return '/images/mini-logo-placeholder.png';
     }
   };
 
@@ -158,7 +176,7 @@ function MarketplaceModerationInner() {
           </p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#1A1A1A]">{viaLabel}</h1>
           <p className="mt-1 text-sm text-[#787774]">
-            У черзі: <span className="font-semibold tabular-nums text-[#1A1A1A]">{listings.length}</span>
+            У черзі: <span className="font-semibold tabular-nums text-[#1A1A1A]">{total}</span>
           </p>
           <div className="mt-3 flex flex-wrap gap-1 rounded-lg border border-[#EAEAEA] bg-white p-1">
             {[
@@ -200,7 +218,13 @@ function MarketplaceModerationInner() {
         </div>
       </header>
 
-      {listings.length === 0 ? (
+      {error ? (
+        <div className="rounded-lg border border-[#FDEBEC] bg-[#FDEBEC] px-4 py-3 text-sm text-[#9F2F2D]">
+          {error}
+        </div>
+      ) : null}
+
+      {listings.length === 0 && !error ? (
         <div className="rounded-lg border border-dashed border-[#EAEAEA] bg-white px-6 py-14 text-center">
           <h2 className="text-base font-semibold text-[#1A1A1A]">Немає оголошень на модерації</h2>
           <p className="mt-1 text-sm text-[#787774]">
@@ -229,7 +253,7 @@ function MarketplaceModerationInner() {
                     alt=""
                     className="h-40 w-full shrink-0 rounded-md object-cover sm:h-28 sm:w-28"
                     onError={(e) => {
-                      (e.target as HTMLImageElement).src = '/placeholder.png';
+                      (e.target as HTMLImageElement).src = '/images/mini-logo-placeholder.png';
                     }}
                   />
                   <div className="min-w-0 flex-1">
@@ -289,6 +313,15 @@ function MarketplaceModerationInner() {
               </article>
             );
           })}
+          {hasMore ? (
+            <button
+              type="button"
+              onClick={() => void fetchListings(offset, true)}
+              className="w-full rounded-md border border-[#EAEAEA] bg-white px-3 py-2 text-sm font-medium text-[#1A1A1A]"
+            >
+              Показати ще
+            </button>
+          ) : null}
         </div>
       )}
 

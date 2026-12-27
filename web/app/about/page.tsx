@@ -32,7 +32,7 @@ export default async function AboutPage({ searchParams }: PageProps) {
   return (
     <article className="tg-container py-8 sm:py-12">
       <div className="mx-auto max-w-3xl">
-        <h1 className="text-[28px] font-bold tracking-tight text-[var(--tg-ink)] sm:text-[36px]">
+        <h1 className="tg-page-title">
           {t.footerNav.about}
         </h1>
         <p className="mt-4 text-[16px] leading-relaxed text-[var(--tg-muted)]">{t.footerTagline}</p>

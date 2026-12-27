@@ -59,6 +59,7 @@ type Props = {
   publicBusinessHref: string | null;
   logoutAction: (formData: FormData) => void | Promise<void>;
   paymentSuccess?: boolean;
+  notice?: string;
   promoListingId?: number;
   scrollToChannel?: boolean;
   personalListings: WebListingCard[];
@@ -121,25 +122,32 @@ export function ProfileCabinet(props: Props) {
   const uk = lang === 'uk';
   const router = useRouter();
 
-  const [mode, setMode] = useState<ProfileViewMode>('personal');
+  const [mode, setMode] = useState<ProfileViewMode>(
+    props.initialMode === 'business' && businessProfile ? 'business' : 'personal',
+  );
   const [listingTab, setListingTab] = useState<BusinessListingTab>('active');
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(Boolean(props.initialMode));
   const [walletOpen, setWalletOpen] = useState(Boolean(props.paymentSuccess));
 
   useEffect(() => {
-    if (props.initialMode === 'business' && businessProfile) {
-      setMode('business');
+    if (props.initialMode) {
+      const next = props.initialMode === 'business' && businessProfile ? 'business' : 'personal';
+      setMode(next);
       try {
-        localStorage.setItem(storageKey(userId), 'business');
+        localStorage.setItem(storageKey(userId), next);
       } catch {
         /* ignore */
       }
+      document.cookie = `tg_profile_mode=${next}; path=/; max-age=31536000; samesite=lax`;
       setReady(true);
       return;
     }
     try {
       const stored = localStorage.getItem(storageKey(userId));
-      if (stored === 'business' && businessProfile) setMode('business');
+      if (stored === 'business' && businessProfile) {
+        setMode('business');
+        document.cookie = 'tg_profile_mode=business; path=/; max-age=31536000; samesite=lax';
+      }
     } catch {
       /* ignore */
     }
@@ -158,6 +166,7 @@ export function ProfileCabinet(props: Props) {
     } catch {
       /* ignore */
     }
+    document.cookie = `tg_profile_mode=${next}; path=/; max-age=31536000; samesite=lax`;
   }
 
   const businessStatusLabel = useMemo(() => {
@@ -214,9 +223,21 @@ export function ProfileCabinet(props: Props) {
     Boolean(businessProfile) &&
     businessProfile?.subscriptionStatus !== 'draft' &&
     (businessProfile?.isPublished === false || businessProfile?.subscriptionStatus === 'expired');
+  const canUseBusiness =
+    Boolean(businessProfile) &&
+    businessProfile?.isPublished !== false &&
+    (businessProfile?.subscriptionStatus || 'draft') !== 'draft';
+  const newBusinessListingHref = `${withLang('/sell', lang)}?profileType=${canUseBusiness ? 'business' : 'personal'}`;
 
   return (
     <div className="tg-container pb-28 pt-5 sm:pt-7 md:pb-16">
+      {props.notice === 'moderation' ? (
+        <p className="mb-5 rounded-2xl bg-[var(--tg-lime-soft)] px-4 py-3 text-[13px] text-[var(--tg-olive)]">
+          {uk
+            ? 'Оголошення на модерації. Редагування буде доступне після перевірки.'
+            : 'Объявление на модерации. Редактирование будет доступно после проверки.'}
+        </p>
+      ) : null}
       {props.paymentSuccess ? (
         <p className="mb-5 rounded-2xl bg-[var(--tg-lime-soft)] px-4 py-3 text-[13px] text-[var(--tg-olive)]">
           {uk
@@ -286,6 +307,7 @@ export function ProfileCabinet(props: Props) {
             listingTab={listingTab}
             onListingTabChange={setListingTab}
             publicBusinessHref={props.publicBusinessHref}
+            canUseBusiness={canUseBusiness}
             renderListings={() =>
               visibleBusinessListings.length === 0 ? (
                 <div className="rounded-[22px] bg-[var(--tg-surface)] px-6 py-12 text-center">
@@ -293,7 +315,7 @@ export function ProfileCabinet(props: Props) {
                     {uk ? 'Немає оголошень у цій вкладці' : 'Нет объявлений в этой вкладке'}
                   </p>
                   <Link
-                    href={`${withLang('/sell', lang)}?profileType=business`}
+                    href={newBusinessListingHref}
                     className="tg-btn-lime mt-4 inline-flex h-11 px-5 text-[14px]"
                   >
                     <span className="text-[var(--tg-ink)]">{t.createListing}</span>
@@ -306,6 +328,7 @@ export function ProfileCabinet(props: Props) {
                   lang={lang}
                   editLabel={t.editListing}
                   highlightPromoId={props.promoListingId}
+                  canUseBusiness={canUseBusiness}
                 />
               )
             }
@@ -497,6 +520,7 @@ export function ProfileCabinet(props: Props) {
                 lang={lang}
                 editLabel={t.editListing}
                 highlightPromoId={props.promoListingId}
+                canUseBusiness={canUseBusiness}
               />
             )}
 

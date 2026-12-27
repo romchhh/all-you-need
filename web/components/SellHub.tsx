@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowDownLeft, Trash2 } from 'lucide-react';
+import { ArrowDownLeft, Briefcase, Trash2, User } from 'lucide-react';
 import {
   deleteListingDraft,
   listListingDrafts,
@@ -18,12 +18,14 @@ export function SellHub({
   ownerKey,
   profileType,
   hasBusiness = false,
+  canUseBusiness = false,
 }: {
   t: WebLocale;
   lang: string;
   ownerKey: string;
   profileType?: 'personal' | 'business';
   hasBusiness?: boolean;
+  canUseBusiness?: boolean;
 }) {
   const [drafts, setDrafts] = useState<ListingDraft[]>([]);
   const [quota, setQuota] = useState<{ packages: number; freeAvailable: boolean } | null>(null);
@@ -77,11 +79,73 @@ export function SellHub({
           </h1>
           <p className="tg-page-lead">{t.draftHint}</p>
         </div>
-        <Link href={createHref} className="tg-btn-lime h-12 w-full justify-center px-5 text-[14px] lg:w-auto">
-          <span className="text-[var(--tg-ink)]">{t.createListing}</span>
-          <ArrowDownLeft size={14} className="text-[var(--tg-ink)]" aria-hidden />
-        </Link>
+        {!canUseBusiness ? (
+          <Link href={createHref} className="tg-btn-lime h-12 w-full justify-center px-5 text-[14px] lg:w-auto">
+            <span className="text-[var(--tg-ink)]">{t.createListing}</span>
+            <ArrowDownLeft size={14} className="text-[var(--tg-ink)]" aria-hidden />
+          </Link>
+        ) : null}
       </div>
+
+      {hasBusiness && !canUseBusiness ? (
+        <div className="mt-6 rounded-[22px] bg-[var(--tg-surface)] px-4 py-4">
+          <p className="text-[15px] font-bold tracking-tight text-[var(--tg-ink)]">
+            {uk ? 'Бізнес-профіль зараз не опублікований' : 'Бизнес-профиль сейчас не опубликован'}
+          </p>
+          <p className="mt-1 text-[13px] leading-snug text-[var(--tg-muted)]">
+            {uk
+              ? 'Нові оголошення підуть від особистого профілю, доки ви знову не відкриєте вітрину.'
+              : 'Новые объявления пойдут от личного профиля, пока вы снова не откроете витрину.'}
+          </p>
+          <Link
+            href={`${withLang('/profile', lang)}?mode=business`}
+            className="mt-3 inline-flex text-[13px] font-semibold text-[var(--tg-olive)]"
+          >
+            {uk ? 'Керувати бізнес-профілем' : 'Управлять бизнес-профилем'}
+          </Link>
+        </div>
+      ) : null}
+
+      {canUseBusiness ? (
+        <div className="mt-6 grid gap-3 sm:grid-cols-2">
+          <Link
+            href={`${withLang('/sell/new', lang)}?profileType=personal`}
+            className={`rounded-[22px] border px-4 py-4 transition-colors ${
+              profileType === 'personal' || !profileType
+                ? 'border-[var(--tg-olive)]/25 bg-[var(--tg-lime-soft)]'
+                : 'border-[var(--tg-border)] bg-white hover:bg-[var(--tg-surface)]'
+            }`}
+          >
+            <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-white text-[var(--tg-olive)]">
+              <User size={18} />
+            </span>
+            <p className="mt-3 text-[16px] font-bold tracking-tight text-[var(--tg-ink)]">
+              {uk ? 'Особисте оголошення' : 'Личное объявление'}
+            </p>
+            <p className="mt-1 text-[13px] leading-snug text-[var(--tg-muted)]">
+              {uk ? 'Публікація від вашого імені продавця.' : 'Публикация от вашего имени продавца.'}
+            </p>
+          </Link>
+          <Link
+            href={`${withLang('/sell/new', lang)}?profileType=business`}
+            className={`rounded-[22px] border px-4 py-4 transition-colors ${
+              profileType === 'business'
+                ? 'border-[var(--tg-olive)]/25 bg-[var(--tg-lime)]'
+                : 'border-[var(--tg-border)] bg-white hover:bg-[var(--tg-surface)]'
+            }`}
+          >
+            <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--tg-header)] text-[var(--tg-lime)]">
+              <Briefcase size={18} />
+            </span>
+            <p className="mt-3 text-[16px] font-bold tracking-tight text-[var(--tg-ink)]">
+              {uk ? 'Бізнес-оголошення' : 'Бизнес-объявление'}
+            </p>
+            <p className="mt-1 text-[13px] leading-snug text-[var(--tg-muted)]">
+              {uk ? 'Публікація від бізнес-профілю і вітрини.' : 'Публикация от бизнес-профиля и витрины.'}
+            </p>
+          </Link>
+        </div>
+      ) : null}
 
       {quota ? (
         <p className="mt-5 text-[13px] text-[var(--tg-muted)]">
@@ -139,7 +203,13 @@ export function SellHub({
           <ul className="mt-4 divide-y divide-[var(--tg-border)] border-y border-[var(--tg-border)]">
             {drafts.map((d) => (
               <li key={d.id} className="flex items-center justify-between gap-3 py-3.5">
-                <Link href={withLang(`/sell/new?draft=${d.id}`, lang)} className="min-w-0 flex-1">
+                <Link
+                  href={withLang(
+                    `/sell/new?draft=${d.id}${profileType ? `&profileType=${profileType}` : ''}`,
+                    lang,
+                  )}
+                  className="min-w-0 flex-1"
+                >
                   <p className="truncate text-[15px] font-semibold text-[var(--tg-ink)]">
                     {d.title || (uk ? 'Без назви' : 'Без названия')}
                   </p>

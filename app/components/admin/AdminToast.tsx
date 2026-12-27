@@ -24,22 +24,22 @@ export function AdminToast({
 
   const styles =
     toast.type === 'success'
-      ? 'border-[#C8E06A]/50 bg-[#1E201D] text-[#EFF4E7]'
+      ? 'border-[#CDE3C4] bg-[#EDF3EC] text-[#346538]'
       : toast.type === 'error'
-        ? 'border-red-400/40 bg-[#1E201D] text-red-100'
-        : 'border-white/20 bg-[#1E201D] text-[#EFF4E7]';
+        ? 'border-[#F5D0D0] bg-[#FDEBEC] text-[#9F2F2D]'
+        : 'border-[#EAEAEA] bg-white text-[#1A1A1A]';
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-6 z-[100] flex justify-center px-4">
       <div
-        className={`pointer-events-auto flex max-w-md items-start gap-3 rounded-2xl border px-4 py-3 shadow-2xl ${styles}`}
+        className={`pointer-events-auto flex max-w-md items-start gap-3 rounded-lg border px-4 py-3 shadow-sm ${styles}`}
         role="status"
       >
         <p className="flex-1 text-[13px] font-medium leading-snug">{toast.message}</p>
         <button
           type="button"
           onClick={onClose}
-          className="shrink-0 text-[12px] font-semibold text-white/50 hover:text-white"
+          className="shrink-0 text-[12px] font-semibold opacity-60 hover:opacity-100"
         >
           Закрити
         </button>

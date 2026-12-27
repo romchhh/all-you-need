@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { withLang } from '@/lib/locale-path';
 import { CHANNEL_REFRESH_PRICE } from '@/lib/payments/paymentConstants';
+import { ConfirmSheet } from '@/components/ConfirmSheet';
 
 type ChannelItem = {
   id: number;
@@ -24,15 +25,49 @@ export function ProfileChannelListings({ lang }: { lang: string }) {
   const [items, setItems] = useState<ChannelItem[]>([]);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
   const [payMethod, setPayMethod] = useState<'direct' | 'balance'>('direct');
+  const [confirmId, setConfirmId] = useState<number | null>(null);
+
+  function statusLabel(status: string) {
+    const ukMap: Record<string, string> = {
+      pending: 'На модерації',
+      pending_moderation: 'На модерації',
+      approved: 'Схвалено',
+      published: 'Опубліковано',
+      active: 'Активне',
+      rejected: 'Відхилено',
+      expired: 'Прострочено',
+    };
+    const ruMap: Record<string, string> = {
+      pending: 'На модерации',
+      pending_moderation: 'На модерации',
+      approved: 'Одобрено',
+      published: 'Опубликовано',
+      active: 'Активно',
+      rejected: 'Отклонено',
+      expired: 'Истекло',
+    };
+    return (uk ? ukMap : ruMap)[status] || status;
+  }
 
   async function load() {
+    setLoading(true);
     try {
       const res = await fetch('/api/channel-listings');
-      const data = await res.json();
-      if (res.ok) setItems(data.items || []);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(uk ? 'Не вдалося завантажити публікації каналу' : 'Не удалось загрузить публикации канала');
+        setItems([]);
+        return;
+      }
+      setItems(data.items || []);
+      setError('');
     } catch {
-      /* ignore */
+      setError(uk ? 'Помилка мережі' : 'Ошибка сети');
+      setItems([]);
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -68,7 +103,6 @@ export function ProfileChannelListings({ lang }: { lang: string }) {
   }
 
   async function remove(id: number) {
-    if (!window.confirm(uk ? 'Видалити?' : 'Удалить?')) return;
     setBusyId(id);
     try {
       await fetch(`/api/channel-listings/${id}`, { method: 'DELETE' });
@@ -124,7 +158,9 @@ export function ProfileChannelListings({ lang }: { lang: string }) {
         </label>
       </div>
 
-      {items.length === 0 ? (
+      {loading ? (
+        <p className="mt-4 text-[13px] text-[var(--tg-muted)]">{uk ? 'Завантажуємо…' : 'Загружаем…'}</p>
+      ) : items.length === 0 ? (
         <p className="mt-4 text-[13px] text-[var(--tg-muted)]">
           {uk ? 'Поки немає публікацій у канал з сайту.' : 'Пока нет публикаций в канал с сайта.'}
         </p>
@@ -140,7 +176,7 @@ export function ProfileChannelListings({ lang }: { lang: string }) {
                   {item.title}
                 </p>
                 <p className="text-[12px] text-[var(--tg-muted)]">
-                  {item.status} · {item.publicationTariff || 'standard'} ·{' '}
+                  {statusLabel(item.status)} · {item.publicationTariff || 'standard'} ·{' '}
                   {item.paymentStatus || '—'}
                 </p>
               </div>
@@ -160,7 +196,7 @@ export function ProfileChannelListings({ lang }: { lang: string }) {
                 <button
                   type="button"
                   disabled={busyId === item.id}
-                  onClick={() => void remove(item.id)}
+                  onClick={() => setConfirmId(item.id)}
                   className="rounded-full px-3 py-1.5 text-[12px] font-medium text-red-600 disabled:opacity-50"
                 >
                   {uk ? 'Видалити' : 'Удалить'}
@@ -170,6 +206,25 @@ export function ProfileChannelListings({ lang }: { lang: string }) {
           ))}
         </ul>
       )}
+      <ConfirmSheet
+        open={confirmId != null}
+        title={uk ? 'Видалити публікацію?' : 'Удалить публикацию?'}
+        text={
+          uk
+            ? 'Оголошення зникне зі списку публікацій у канал.'
+            : 'Объявление исчезнет из списка публикаций в канал.'
+        }
+        confirmLabel={uk ? 'Видалити' : 'Удалить'}
+        cancelLabel={uk ? 'Скасувати' : 'Отмена'}
+        danger
+        busy={busyId != null}
+        onClose={() => setConfirmId(null)}
+        onConfirm={() => {
+          const id = confirmId;
+          setConfirmId(null);
+          if (id != null) void remove(id);
+        }}
+      />
     </section>
   );
 }

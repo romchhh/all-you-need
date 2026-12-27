@@ -94,7 +94,9 @@ export async function GET(request: NextRequest) {
     }
     if (dateTo) {
       whereClause += ' AND u.createdAt <= ?';
-      params.push(new Date(dateTo).toISOString());
+      params.push(
+        /^\d{4}-\d{2}-\d{2}$/.test(dateTo) ? `${dateTo}T23:59:59.999Z` : new Date(dateTo).toISOString(),
+      );
     }
 
     // Фільтр по даті останньої активності (з UserSession)
@@ -106,7 +108,11 @@ export async function GET(request: NextRequest) {
       }
       if (activeTo) {
         whereClause += ` AND COALESCE(${lastActiveExpr}, u.createdAt) <= ?`;
-        params.push(new Date(activeTo).toISOString());
+        params.push(
+          /^\d{4}-\d{2}-\d{2}$/.test(activeTo)
+            ? `${activeTo}T23:59:59.999Z`
+            : new Date(activeTo).toISOString(),
+        );
       }
     }
 

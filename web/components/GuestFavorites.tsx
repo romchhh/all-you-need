@@ -13,6 +13,7 @@ export function GuestFavorites({ lang }: { lang: 'ru' | 'uk' }) {
   const uk = lang === 'uk';
   const [cards, setCards] = useState<WebListingCard[]>([]);
   const [ready, setReady] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     const ids = readGuestFavorites();
@@ -21,14 +22,20 @@ export function GuestFavorites({ lang }: { lang: 'ru' | 'uk' }) {
       return;
     }
     void fetch(`/api/listings?ids=${ids.join(',')}`)
-      .then((res) => res.json())
+      .then(async (res) => {
+        if (!res.ok) throw new Error('favorites');
+        return res.json();
+      })
       .then((data) => {
         const next = Array.isArray(data.cards) ? (data.cards as WebListingCard[]) : [];
         setCards(next.map((card) => ({ ...card, favorited: true })));
       })
-      .catch(() => setCards([]))
+      .catch(() => {
+        setCards([]);
+        setError(uk ? 'Не вдалося завантажити обране' : 'Не удалось загрузить избранное');
+      })
       .finally(() => setReady(true));
-  }, []);
+  }, [uk]);
 
   if (!ready) {
     return (
@@ -40,6 +47,7 @@ export function GuestFavorites({ lang }: { lang: 'ru' | 'uk' }) {
 
   return (
     <div>
+      {error ? <p className="mt-2 text-[13px] text-red-600">{error}</p> : null}
       <p className="mt-2 text-[14px] text-[var(--tg-muted)]">{listingsCountLabel(cards.length, lang)}</p>
       {cards.some((card) => card.status && card.status !== 'active' && card.status !== 'approved') ? (
         <p className="mt-1 text-[13px] text-[var(--tg-muted)]">

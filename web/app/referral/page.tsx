@@ -34,7 +34,7 @@ export default async function ReferralPage({ searchParams }: PageProps) {
   }
   return (
     <div className="tg-container max-w-2xl py-8 sm:py-12">
-      <h1 className="text-[26px] font-bold tracking-tight text-[var(--tg-ink)]">
+      <h1 className="tg-page-title">
         {lang === 'uk' ? 'Реферальна програма' : 'Реферальная программа'}
       </h1>
       <p className="mt-2 text-[14px] text-[var(--tg-muted)]">

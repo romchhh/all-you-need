@@ -110,7 +110,7 @@ export async function getSellerPublicProfile(
       avatar: user.avatar ? toPublicUrl(user.avatar) : null,
       username: user.username,
       phone: user.phone,
-      rating: Number(user.rating ?? 5),
+      rating: Number(user.reviewsCount || 0) > 0 ? Number(user.rating ?? 0) : 0,
       reviewsCount: Number(user.reviewsCount ?? 0),
       memberSince: user.createdAt,
       city: cityRaw ? cityLabel(cityRaw, lang) : null,

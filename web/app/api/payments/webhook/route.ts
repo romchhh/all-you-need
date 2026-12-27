@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { fulfillSuccessfulPayment } from '@/lib/payments/fulfillPayment';
+import { getMonobankInvoice } from '@/lib/payments/monobank';
 
 function parseReferenceUserId(reference: unknown): number | null {
   if (typeof reference !== 'string') return null;
@@ -10,7 +11,7 @@ function parseReferenceUserId(reference: unknown): number | null {
   return Number.isFinite(userId) ? userId : null;
 }
 
-async function ensurePaymentRow(webhookData: {
+async function ensurePaymentRow(opts: {
   invoiceId: string;
   amount?: number;
   reference?: string;
@@ -18,24 +19,24 @@ async function ensurePaymentRow(webhookData: {
 }) {
   const existing = (await prisma.$queryRawUnsafe(
     `SELECT id FROM "Payment" WHERE "invoiceId" = ?`,
-    webhookData.invoiceId,
+    opts.invoiceId,
   )) as Array<{ id: number }>;
   if (existing[0]) return true;
 
-  const userId = parseReferenceUserId(webhookData.reference);
-  if (!userId || !webhookData.amount || webhookData.amount <= 0) return false;
+  const userId = parseReferenceUserId(opts.reference);
+  if (!userId || !opts.amount || opts.amount <= 0) return false;
 
   try {
     await prisma.payment.create({
       data: {
         userId,
-        invoiceId: webhookData.invoiceId,
-        amount: webhookData.amount,
-        amountEur: webhookData.amount / 100,
+        invoiceId: opts.invoiceId,
+        amount: opts.amount,
+        amountEur: opts.amount / 100,
         currency: 'EUR',
         status: 'created',
-        pageUrl: webhookData.pageUrl || null,
-        webhookData: JSON.stringify(webhookData),
+        pageUrl: opts.pageUrl || null,
+        webhookData: JSON.stringify(opts),
       },
     });
     return true;
@@ -55,28 +56,40 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   try {
     const webhookData = await request.json();
-    const { invoiceId, status } = webhookData as { invoiceId?: string; status?: string };
+    const invoiceId = typeof webhookData?.invoiceId === 'string' ? webhookData.invoiceId : '';
 
     if (!invoiceId) {
       return NextResponse.json({ error: 'invoiceId is required' }, { status: 400 });
     }
 
-    await ensurePaymentRow(webhookData);
+    // Trust only Monobank API status. The webhook body is not a proof of payment.
+    const remote = await getMonobankInvoice(invoiceId);
+    if (!remote) {
+      return NextResponse.json({ error: 'Invoice not verified' }, { status: 400 });
+    }
 
-    // Always persist latest status from Monobank
+    await ensurePaymentRow({
+      invoiceId,
+      amount: remote.amount,
+      reference: remote.reference,
+      pageUrl: typeof webhookData?.pageUrl === 'string' ? webhookData.pageUrl : undefined,
+    });
+
     await prisma.$executeRawUnsafe(
-      `UPDATE "Payment" SET status = CASE WHEN status = 'success' THEN status ELSE ? END,
+      `UPDATE "Payment" SET status = CASE WHEN status = 'success' AND "completedAt" IS NOT NULL THEN status ELSE ? END,
         "webhookData" = ?, "updatedAt" = ?
        WHERE "invoiceId" = ?`,
-      status || 'processing',
-      JSON.stringify(webhookData),
+      remote.status === 'success' ? 'processing' : remote.status,
+      JSON.stringify({ ...webhookData, remoteStatus: remote.status, reference: remote.reference }),
       new Date(),
       invoiceId,
     );
 
-    if (status === 'success') {
-      // Verifies with Monobank API before side effects (anti-forgery)
-      const result = await fulfillSuccessfulPayment(invoiceId, { webhookData });
+    if (remote.status === 'success') {
+      const result = await fulfillSuccessfulPayment(invoiceId, {
+        webhookData: { ...webhookData, reference: remote.reference || webhookData?.reference },
+        skipRemoteVerify: true,
+      });
       if (!result.ok && result.reason !== 'already_fulfilled') {
         console.error('[Webhook] fulfill failed', result);
         return NextResponse.json({ error: 'Fulfillment failed', reason: result.reason }, { status: 500 });

@@ -364,7 +364,7 @@ export async function POST(request: NextRequest) {
           }
         }
 
-        if (imageUrls.length === 0) {
+        if (imageUrls.length === 0 && Array.isArray(listing.images) && listing.images.length > 0) {
           throw new Error(`Оголошення ${i + 1}: не знайдено жодного зображення`);
         }
 
@@ -391,7 +391,7 @@ export async function POST(request: NextRequest) {
           listing.description,
           price,
           currency,
-          isFree ? 1 : 0,
+          Boolean(isFree),
           listing.category,
           listing.subcategory || null,
           listing.condition || null,

@@ -64,7 +64,7 @@ export default async function EditSellPage({ params, searchParams }: PageProps) 
   });
   if (!listing) redirect(withLang('/profile', lang));
   if (listing.status === 'pending_moderation') {
-    redirect(withLang('/profile', lang));
+    redirect(`${withLang('/profile', lang)}?notice=moderation`);
   }
 
   const originalImages = parseImageList(listing.images)

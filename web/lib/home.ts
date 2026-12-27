@@ -183,7 +183,7 @@ function mapBusinessCard(
     name,
     description: shortText(b.description || ''),
     city: city ? cityLabel(city, lang) : '—',
-    rating: Number(b.user?.rating ?? 5),
+    rating: Number(b.user?.reviewsCount || 0) > 0 ? Number(b.user?.rating ?? 0) : 0,
     reviewsCount: Number(b.user?.reviewsCount ?? 0),
     initials: initialsFromName(name),
     coverUrl: firstPhotoUrl(b.coverImage),
@@ -247,7 +247,7 @@ function businessCatalogWhere(
   }
   if (filters?.serviceArea) and.push({ serviceArea: filters.serviceArea });
   if (filters?.minRating && filters.minRating > 0) {
-    and.push({ user: { rating: { gte: filters.minRating } } });
+    and.push({ user: { rating: { gte: filters.minRating }, reviewsCount: { gte: 1 } } });
   }
   return and.length === 1 ? and[0] : { AND: and };
 }

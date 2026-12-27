@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { ArrowDownLeft, Building2, MapPin, Send, Star } from 'lucide-react';
+import { EmptyState } from '@/components/EmptyState';
 import { ProductCard } from '@/components/ProductCard';
 import { RevealPhone } from '@/components/RevealPhone';
 import { UserAvatar } from '@/components/UserAvatar';
@@ -200,8 +201,15 @@ export default async function SellerPage({ params, searchParams }: PageProps) {
             ) : null}
           </div>
           {seller.listings.length === 0 ? (
-            <div className="mt-5 rounded-[24px] border border-dashed border-[var(--tg-border)] bg-[var(--tg-surface)] px-6 py-12 text-center text-[14px] text-[var(--tg-muted)]">
-              {t.noListings}
+            <div className="mt-5">
+              <EmptyState
+                title={t.noListings}
+                hint={
+                  lang === 'uk'
+                    ? 'У цього продавця зараз немає активних особистих оголошень.'
+                    : 'У этого продавца сейчас нет активных личных объявлений.'
+                }
+              />
             </div>
           ) : (
             <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">

@@ -19,6 +19,8 @@ function locationMatches(term: string): Record<string, unknown>[] {
     { location: { equals: term, mode: 'insensitive' } },
     { location: { startsWith: `${term},`, mode: 'insensitive' } },
     { location: { startsWith: `${term} `, mode: 'insensitive' } },
+    { location: { startsWith: `${term}-`, mode: 'insensitive' } },
+    { location: { contains: term, mode: 'insensitive' } },
   ];
 }
 

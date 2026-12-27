@@ -7,8 +7,10 @@ export async function GET() {
   try {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const { passwordHash, ...safeUser } = user;
     return NextResponse.json({
-      ...user,
+      ...safeUser,
+      hasPassword: Boolean(passwordHash),
       telegramId: user.telegramId != null ? String(user.telegramId) : null,
       emailVerifiedAt: user.emailVerifiedAt ? user.emailVerifiedAt.toISOString() : null,
       createdAt: user.createdAt.toISOString(),

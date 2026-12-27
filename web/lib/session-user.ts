@@ -34,6 +34,7 @@ export async function getSessionUser() {
       hasUsedFreeAd: true,
       telegramId: true,
       emailVerifiedAt: true,
+      passwordHash: true,
       createdAt: true,
       businessProfile: {
         select: {

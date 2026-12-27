@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Eye, Megaphone, Share2 } from 'lucide-react';
+import { ArrowRightLeft, Eye, Megaphone, Share2 } from 'lucide-react';
+import { ConfirmSheet } from '@/components/ConfirmSheet';
 import { ListingAutoCover } from '@/components/ListingAutoCover';
 import { ListingPromoButtons } from '@/components/ListingPromoButtons';
 import type { WebListingCard } from '@/lib/home';
@@ -25,16 +26,23 @@ function daysLeft(iso: string | null | undefined) {
   return Math.ceil(ms / 86400000);
 }
 
+type ConfirmAction = {
+  id: number;
+  kind: 'sold' | 'deactivated' | 'delete';
+};
+
 export function ProfileListingsManager({
   listings,
   lang,
   editLabel,
   highlightPromoId,
+  canUseBusiness = false,
 }: {
   listings: WebListingCard[];
   lang: string;
   editLabel: string;
   highlightPromoId?: number;
+  canUseBusiness?: boolean;
 }) {
   const router = useRouter();
   const uk = lang === 'uk';
@@ -43,22 +51,9 @@ export function ProfileListingsManager({
   const [promoOpenId, setPromoOpenId] = useState<number | null>(highlightPromoId ?? null);
   const [packageForId, setPackageForId] = useState<number | null>(null);
   const [buyingPackage, setBuyingPackage] = useState(false);
+  const [confirm, setConfirm] = useState<ConfirmAction | null>(null);
 
   async function setStatus(id: number, status: string) {
-    if (status === 'sold') {
-      const ok = window.confirm(
-        uk
-          ? 'Позначити оголошення як продане? Його знімуть з каталогу.'
-          : 'Отметить объявление как проданное? Его снимут с каталога.',
-      );
-      if (!ok) return;
-    }
-    if (status === 'deactivated') {
-      const ok = window.confirm(
-        uk ? 'Зняти оголошення з публікації?' : 'Снять объявление с публикации?',
-      );
-      if (!ok) return;
-    }
     setBusyId(id);
     setError('');
     try {
@@ -169,11 +164,36 @@ export function ProfileListingsManager({
     }
   }
 
+  async function transferListing(id: number, profileType: 'personal' | 'business') {
+    setBusyId(id);
+    setError('');
+    try {
+      const res = await fetch(`/api/listings/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ profileType }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(
+          data.needsContact
+            ? data.error ||
+                (uk
+                  ? 'Додайте телефон або Telegram у відповідному профілі'
+                  : 'Добавьте телефон или Telegram в соответствующем профиле')
+            : data.error || (uk ? 'Не вдалося перенести' : 'Не удалось перенести'),
+        );
+        return;
+      }
+      router.refresh();
+    } catch {
+      setError(uk ? 'Не вдалося перенести' : 'Не удалось перенести');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function removeListing(id: number) {
-    const ok = window.confirm(
-      uk ? 'Видалити оголошення назавжди?' : 'Удалить объявление навсегда?',
-    );
-    if (!ok) return;
     setBusyId(id);
     setError('');
     try {
@@ -291,6 +311,15 @@ export function ProfileListingsManager({
                         {promoDays != null && promoDays > 0 ? ` · ${promoDays}д` : ''}
                       </span>
                     ) : null}
+                    <span className="tg-chip h-6 px-2 text-[11px]">
+                      {card.profileType === 'business'
+                        ? uk
+                          ? 'Бізнес'
+                          : 'Бизнес'
+                        : uk
+                          ? 'Особисте'
+                          : 'Личное'}
+                    </span>
                   </div>
                   <Link
                     href={href}
@@ -371,11 +400,33 @@ export function ProfileListingsManager({
                     {uk ? 'Відновити' : 'Возобновить'}
                   </button>
                 ) : null}
+                {!isPending && (canUseBusiness || card.profileType === 'business') ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void transferListing(
+                        card.id,
+                        card.profileType === 'business' ? 'personal' : 'business',
+                      )
+                    }
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--tg-border)] px-3.5 text-[13px] font-semibold text-[var(--tg-ink)] disabled:opacity-50"
+                  >
+                    <ArrowRightLeft size={14} />
+                    {card.profileType === 'business'
+                      ? uk
+                        ? 'На особистий'
+                        : 'На личный'
+                      : uk
+                        ? 'На бізнес'
+                        : 'На бизнес'}
+                  </button>
+                ) : null}
                 {isActive ? (
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => void setStatus(card.id, 'sold')}
+                    onClick={() => setConfirm({ id: card.id, kind: 'sold' })}
                     className="text-[13px] font-medium text-[var(--tg-olive)] disabled:opacity-50"
                   >
                     {uk ? 'Продано' : 'Продано'}
@@ -385,7 +436,7 @@ export function ProfileListingsManager({
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => void setStatus(card.id, 'deactivated')}
+                    onClick={() => setConfirm({ id: card.id, kind: 'deactivated' })}
                     className="text-[13px] font-medium text-[var(--tg-muted)] disabled:opacity-50"
                   >
                     {uk ? 'Зняти' : 'Снять'}
@@ -410,7 +461,7 @@ export function ProfileListingsManager({
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => void removeListing(card.id)}
+                  onClick={() => setConfirm({ id: card.id, kind: 'delete' })}
                   className="ml-auto text-[13px] font-medium text-red-600 disabled:opacity-50"
                 >
                   {uk ? 'Видалити' : 'Удалить'}
@@ -425,6 +476,59 @@ export function ProfileListingsManager({
           );
         })}
       </div>
+      <ConfirmSheet
+        open={Boolean(confirm)}
+        title={
+          confirm?.kind === 'sold'
+            ? uk
+              ? 'Позначити як продане?'
+              : 'Отметить как проданное?'
+            : confirm?.kind === 'deactivated'
+              ? uk
+                ? 'Зняти з публікації?'
+                : 'Снять с публикации?'
+              : uk
+                ? 'Видалити оголошення?'
+                : 'Удалить объявление?'
+        }
+        text={
+          confirm?.kind === 'sold'
+            ? uk
+              ? 'Оголошення зникне з каталогу. Потім його можна відновити.'
+              : 'Объявление исчезнет из каталога. Потом его можно восстановить.'
+            : confirm?.kind === 'deactivated'
+              ? uk
+                ? 'Оголошення більше не буде видно покупцям, доки ви його не відновите.'
+                : 'Объявление больше не будет видно покупателям, пока вы его не восстановите.'
+              : uk
+                ? 'Оголошення зникне з кабінету і каталогу. Цю дію не можна скасувати.'
+                : 'Объявление исчезнет из кабинета и каталога. Это действие нельзя отменить.'
+        }
+        confirmLabel={
+          confirm?.kind === 'sold'
+            ? uk
+              ? 'Продано'
+              : 'Продано'
+            : confirm?.kind === 'deactivated'
+              ? uk
+                ? 'Зняти'
+                : 'Снять'
+              : uk
+                ? 'Видалити'
+                : 'Удалить'
+        }
+        cancelLabel={uk ? 'Скасувати' : 'Отмена'}
+        danger={confirm?.kind === 'delete'}
+        busy={busyId != null}
+        onClose={() => setConfirm(null)}
+        onConfirm={() => {
+          if (!confirm) return;
+          const { id, kind } = confirm;
+          setConfirm(null);
+          if (kind === 'delete') void removeListing(id);
+          else void setStatus(id, kind);
+        }}
+      />
     </div>
   );
 }

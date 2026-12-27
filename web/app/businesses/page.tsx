@@ -75,7 +75,7 @@ export default async function BusinessesPage({ searchParams }: PageProps) {
     <div className="tg-container py-8 pb-24 sm:py-12 md:pb-12">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="max-w-3xl">
-          <h1 className="text-[28px] font-bold tracking-tight text-[var(--tg-ink)] sm:text-[36px]">
+          <h1 className="tg-page-title">
             {t.allBusinesses}
           </h1>
           <p className="mt-3 text-[15px] text-[var(--tg-muted)]">

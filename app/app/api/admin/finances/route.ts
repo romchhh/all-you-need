@@ -143,30 +143,38 @@ export async function GET(request: NextRequest) {
       type: string;
     }>;
 
-    const packagesData = packagesStats[0] || {
-      totalPurchases: 0,
-      balanceRevenue: 0,
-      directRevenue: 0,
-      totalRevenue: 0,
+    const pick = (row: Record<string, unknown> | undefined, key: string) => {
+      if (!row) return 0;
+      const value = row[key] ?? row[key.toLowerCase()];
+      return Number(value || 0);
     };
 
-    const totalPromotionsData = totalPromotionsStats[0] || {
-      totalPurchases: 0,
-      balanceRevenue: 0,
-      directRevenue: 0,
-      totalRevenue: 0,
+    const packagesRow = (packagesStats[0] || {}) as Record<string, unknown>;
+    const packagesData = {
+      totalPurchases: pick(packagesRow, 'totalPurchases'),
+      balanceRevenue: pick(packagesRow, 'balanceRevenue'),
+      directRevenue: pick(packagesRow, 'directRevenue'),
+      totalRevenue: pick(packagesRow, 'totalRevenue'),
     };
 
-    const balanceTopUpsData = balanceTopUpsStats[0] || {
-      totalTopUps: 0,
-      totalAmount: 0,
+    const promotionsRow = (totalPromotionsStats[0] || {}) as Record<string, unknown>;
+    const totalPromotionsData = {
+      totalPurchases: pick(promotionsRow, 'totalPurchases'),
+      balanceRevenue: pick(promotionsRow, 'balanceRevenue'),
+      directRevenue: pick(promotionsRow, 'directRevenue'),
+      totalRevenue: pick(promotionsRow, 'totalRevenue'),
     };
 
-    // Підраховуємо загальний дохід
-    const totalRevenue = 
-      Number(packagesData.directRevenue || 0) +
-      Number(totalPromotionsData.directRevenue || 0) +
-      Number(balanceTopUpsData.totalAmount || 0);
+    const topUpsRow = (balanceTopUpsStats[0] || {}) as Record<string, unknown>;
+    const balanceTopUpsData = {
+      totalTopUps: pick(topUpsRow, 'totalTopUps'),
+      totalAmount: pick(topUpsRow, 'totalAmount'),
+    };
+
+    const totalRevenue =
+      packagesData.directRevenue +
+      totalPromotionsData.directRevenue +
+      balanceTopUpsData.totalAmount;
 
     return NextResponse.json({
       period,
@@ -181,22 +189,28 @@ export async function GET(request: NextRequest) {
         balanceRevenue: Number(totalPromotionsData.balanceRevenue || 0),
         directRevenue: Number(totalPromotionsData.directRevenue || 0),
         totalRevenue: Number(totalPromotionsData.totalRevenue || 0),
-        byType: promotionsStats.map(stat => ({
-          type: stat.promotionType,
-          count: Number(stat.count || 0),
-          revenue: Number(stat.totalRevenue || 0),
-        })),
+        byType: promotionsStats.map((stat) => {
+          const row = stat as unknown as Record<string, unknown>;
+          return {
+            type: String(row.promotionType ?? row.promotiontype ?? ''),
+            count: pick(row, 'count'),
+            revenue: pick(row, 'totalRevenue'),
+          };
+        }),
       },
       balanceTopUps: {
         totalTopUps: Number(balanceTopUpsData.totalTopUps || 0),
         totalAmount: Number(balanceTopUpsData.totalAmount || 0),
       },
       totalRevenue,
-      dailyStats: dailyStats.map(stat => ({
-        date: stat.date,
-        amount: Number(stat.amount || 0),
-        type: stat.type,
-      })),
+      dailyStats: dailyStats.map((stat) => {
+        const row = stat as unknown as Record<string, unknown>;
+        return {
+          date: String(row.date ?? ''),
+          amount: pick(row, 'amount'),
+          type: String(row.type ?? ''),
+        };
+      }),
     });
   } catch (error) {
     console.error('Error fetching finance stats:', error);

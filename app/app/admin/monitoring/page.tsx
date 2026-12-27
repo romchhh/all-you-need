@@ -239,6 +239,13 @@ export default function AdminMonitoringPage() {
               </tr>
             </thead>
             <tbody>
+              {logs.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-3 py-8 text-center text-sm text-[#787774]">
+                    Записів ще немає
+                  </td>
+                </tr>
+              ) : null}
               {logs.map((row) => (
                 <tr key={row.id} className="border-b border-[#F0EFEC] last:border-0">
                   <td className="whitespace-nowrap px-3 py-2.5 text-sm tabular-nums text-[#787774]">

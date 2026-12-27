@@ -54,6 +54,7 @@ export function BusinessCatalogGrid({
       params.set('offset', String(cards.length));
       params.set('limit', '24');
       const res = await fetch(`/api/businesses?${params.toString()}`);
+      if (!res.ok) return;
       const data = await res.json();
       const next = Array.isArray(data.cards) ? (data.cards as WebBusinessCard[]) : [];
       setCards((prev) => {

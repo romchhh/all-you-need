@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import crypto from 'crypto';
 import {
   ADMIN_CREDENTIALS_ENV_HINT,
   resolveAdminCredentials,
 } from '@/lib/adminCredentials';
+import { createAdminSessionValue } from '@/utils/adminAuth';
 
 export async function POST(request: NextRequest) {
   try {
@@ -30,25 +30,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Створюємо токен сесії
-    const sessionToken = crypto.randomBytes(32).toString('hex');
-    const expiresAt = new Date();
-    expiresAt.setHours(expiresAt.getHours() + 24); // Сесія на 24 години
+    const session = createAdminSessionValue();
 
-    // Встановлюємо cookie з токеном
     const cookieStore = await cookies();
-    cookieStore.set('admin_session', sessionToken, {
+    cookieStore.set('admin_session', session.value, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
-      expires: expiresAt,
+      expires: session.expiresAt,
       path: '/',
     });
 
     return NextResponse.json({
       success: true,
-      token: sessionToken,
-      expiresAt: expiresAt.toISOString(),
+      expiresAt: session.expiresAt.toISOString(),
     });
   } catch (error) {
     console.error('Error in admin login:', error);

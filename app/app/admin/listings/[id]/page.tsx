@@ -265,11 +265,11 @@ export default function AdminListingDetailPage() {
                   return (
                     <img
                       key={index}
-                      src={imageUrl || '/placeholder.png'}
+                      src={imageUrl || '/images/mini-logo-placeholder.png'}
                       alt={`${listing.title} ${index + 1}`}
                       className="h-32 w-full rounded-md object-cover sm:h-40"
                       onError={(e) => {
-                        e.currentTarget.src = '/placeholder.png';
+                        e.currentTarget.src = '/images/mini-logo-placeholder.png';
                         e.currentTarget.alt = 'Зображення недоступне';
                       }}
                     />

@@ -15,17 +15,30 @@ export function ReferralPanel({ lang }: { lang: string }) {
   const [stats, setStats] = useState<Stats>({ total_referrals: 0, paid_referrals: 0, total_reward: 0 });
   const [deepLink, setDeepLink] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     void fetch('/api/referral')
-      .then((r) => r.json())
+      .then(async (r) => {
+        if (!r.ok) throw new Error('referral');
+        return r.json();
+      })
       .then((data) => {
         setLinked(Boolean(data.linked));
         setLink(data.link || null);
         if (data.stats) setStats(data.stats);
       })
-      .catch(() => undefined);
-  }, []);
+      .catch(() => setError(uk ? 'Не вдалося завантажити реферальну програму' : 'Не удалось загрузить реферальную программу'))
+      .finally(() => setLoading(false));
+  }, [uk]);
+
+  if (loading) {
+    return <p className="text-[13px] text-[var(--tg-muted)]">{uk ? 'Завантажуємо…' : 'Загружаем…'}</p>;
+  }
+  if (error) {
+    return <p className="text-[13px] text-red-600">{error}</p>;
+  }
 
   async function linkTelegram() {
     const res = await fetch('/api/auth/link-telegram', { method: 'POST' });

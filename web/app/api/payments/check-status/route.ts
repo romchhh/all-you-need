@@ -18,24 +18,27 @@ export async function GET(request: NextRequest) {
 
     const payment = await prisma.payment.findFirst({
       where: { invoiceId, userId },
-      select: { id: true, status: true, amountEur: true },
+      select: { id: true, status: true, amountEur: true, completedAt: true },
     });
     if (!payment) {
       return NextResponse.json({ error: 'Payment not found' }, { status: 404 });
     }
 
-    if (payment.status === 'success') {
+    if (payment.status === 'success' && payment.completedAt) {
       return NextResponse.json({ status: 'success', amountEur: payment.amountEur });
     }
 
     const remote = await getMonobankInvoiceStatus(invoiceId);
     if (remote === 'success') {
-      await fulfillSuccessfulPayment(invoiceId, { skipRemoteVerify: true });
+      const fulfilled = await fulfillSuccessfulPayment(invoiceId, { skipRemoteVerify: true });
+      if (!fulfilled.ok && fulfilled.reason !== 'already_fulfilled') {
+        return NextResponse.json({ status: 'processing', amountEur: payment.amountEur });
+      }
       return NextResponse.json({ status: 'success', amountEur: payment.amountEur, fulfilled: true });
     }
 
     return NextResponse.json({
-      status: remote || payment.status,
+      status: remote || (payment.status === 'success' ? 'processing' : payment.status),
       amountEur: payment.amountEur,
     });
   } catch (error) {

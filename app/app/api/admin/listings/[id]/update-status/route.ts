@@ -130,14 +130,23 @@ export async function POST(
         );
       }
     } else {
-      // Для інших статусів просто оновлюємо статус
+      const moderationStatus =
+        status === 'approved' || status === 'active'
+          ? 'approved'
+          : status === 'rejected'
+            ? 'rejected'
+            : status === 'pending' || status === 'pending_moderation'
+              ? 'pending'
+              : 'approved';
       const result = await executeWithRetry(() =>
         prisma.$executeRawUnsafe(
           `UPDATE Listing 
            SET status = ?, 
+               moderationStatus = ?,
                updatedAt = ? 
            WHERE id = ?`,
           status,
+          moderationStatus,
           nowStr,
           listingId
         )

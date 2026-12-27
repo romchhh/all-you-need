@@ -48,7 +48,7 @@ export default async function SubscriptionsPage({ searchParams }: PageProps) {
       >
         ← {uk ? 'До профілю' : 'К профилю'}
       </Link>
-      <h1 className="mt-2 text-[28px] font-bold tracking-tight text-[var(--tg-ink)]">
+      <h1 className="tg-page-title mt-2">
         {uk ? 'Підписки' : 'Подписки'}
       </h1>
       <p className="mt-2 max-w-xl text-[14px] text-[var(--tg-muted)]">

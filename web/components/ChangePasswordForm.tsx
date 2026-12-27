@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-export function ChangePasswordForm({ lang }: { lang: string }) {
+export function ChangePasswordForm({ lang, hasPassword = true }: { lang: string; hasPassword?: boolean }) {
   const uk = lang === 'uk';
   const [currentPassword, setCurrentPassword] = useState('');
   const [nextPassword, setNextPassword] = useState('');
@@ -37,19 +37,33 @@ export function ChangePasswordForm({ lang }: { lang: string }) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="rounded-3xl border-2 border-[var(--tg-border)] bg-white p-6">
+    <form onSubmit={onSubmit} className="rounded-[22px] border border-[var(--tg-border)] bg-white p-6">
       <h2 className="text-lg font-bold text-[var(--tg-ink)]">
-        {uk ? 'Змінити пароль' : 'Сменить пароль'}
+        {hasPassword
+          ? uk
+            ? 'Змінити пароль'
+            : 'Сменить пароль'
+          : uk
+            ? 'Встановити пароль'
+            : 'Установить пароль'}
       </h2>
       <div className="mt-4 grid gap-3">
-        <input
-          type="password"
-          value={currentPassword}
-          onChange={(e) => setCurrentPassword(e.target.value)}
-          placeholder={uk ? 'Поточний пароль' : 'Текущий пароль'}
-          className="tg-field"
-          autoComplete="current-password"
-        />
+        {hasPassword ? (
+          <input
+            type="password"
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            placeholder={uk ? 'Поточний пароль' : 'Текущий пароль'}
+            className="tg-field"
+            autoComplete="current-password"
+          />
+        ) : (
+          <p className="text-[13px] text-[var(--tg-muted)]">
+            {uk
+              ? 'Акаунт увійшов через Google. Можна задати пароль для входу email.'
+              : 'Аккаунт вошёл через Google. Можно задать пароль для входа по email.'}
+          </p>
+        )}
         <input
           type="password"
           value={nextPassword}

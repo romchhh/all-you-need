@@ -43,7 +43,7 @@ export function LegalDocument({
           {sections.map((section) => (
             <section key={section.title} className="border-t border-[var(--tg-border)] pt-6">
               <h2 className="text-[18px] font-semibold text-[var(--tg-ink)]">{section.title}</h2>
-              <div className="mt-3 space-y-3 text-[14px] leading-relaxed text-[#4b5563]">
+              <div className="mt-3 space-y-3 text-[14px] leading-relaxed text-[var(--tg-muted)]">
                 {section.paragraphs.map((p) => (
                   <p key={p.slice(0, 48)}>{p}</p>
                 ))}

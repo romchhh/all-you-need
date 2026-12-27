@@ -3,7 +3,7 @@ import { requireSessionUserId, getSessionUser } from '@/lib/session-user';
 import { prisma } from '@/lib/prisma';
 import { CHANNEL_REFRESH_PRICE } from '@/lib/payments/paymentConstants';
 import { deductBalance } from '@/lib/payments/paymentHelpers';
-import { createMonobankInvoiceForUser } from '@/lib/payments/monobank';
+import { createMonobankInvoiceForUser, monobankUserError } from '@/lib/payments/monobank';
 import { republishChannelListing } from '@/lib/channel-publish';
 import { apiError } from '@/lib/api-errors';
 
@@ -103,8 +103,8 @@ export async function POST(
   } catch (error) {
     console.error('[POST channel refresh]', error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed' },
-      { status: 500 },
+      { error: monobankUserError(error, 'uk') },
+      { status: 502 },
     );
   }
 }

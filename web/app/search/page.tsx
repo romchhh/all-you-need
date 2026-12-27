@@ -145,7 +145,7 @@ export default async function SearchPage({ searchParams }: PageProps) {
     <div className="tg-container py-8 pb-24 sm:py-10 md:pb-10">
       <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-[28px] font-bold tracking-tight text-[var(--tg-ink)] sm:text-[32px]">
+          <h1 className="tg-page-title">
             {freeOnly
               ? t.freeCategory
               : q

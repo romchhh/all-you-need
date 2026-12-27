@@ -22,27 +22,31 @@ export function legalEmail(): string {
   return process.env.NEXT_PUBLIC_LEGAL_EMAIL || 'legal@tradegrnd.com';
 }
 
+function usableLegalValue(raw: string | undefined): string {
+  const value = (raw || '').trim();
+  if (!value) return '';
+  if (/musterstra|0000000|in gründung|wird ergänzt|example\.com/i.test(value)) return '';
+  return value;
+}
+
 export function companyName(): string {
-  return process.env.NEXT_PUBLIC_COMPANY_NAME || 'TradeGround GmbH (in Gründung)';
+  return usableLegalValue(process.env.NEXT_PUBLIC_COMPANY_NAME) || 'TradeGround';
 }
 
 export function companyAddress(): string {
-  return (
-    process.env.NEXT_PUBLIC_COMPANY_ADDRESS ||
-    'Musterstraße 1, 10115 Berlin, Deutschland'
-  );
+  return usableLegalValue(process.env.NEXT_PUBLIC_COMPANY_ADDRESS);
 }
 
 export function companyRegister(): string {
-  return process.env.NEXT_PUBLIC_COMPANY_REGISTER || 'HRB — (wird ergänzt)';
+  return usableLegalValue(process.env.NEXT_PUBLIC_COMPANY_REGISTER);
 }
 
 export function companyVat(): string {
-  return process.env.NEXT_PUBLIC_COMPANY_VAT || 'USt-IdNr. — (wird ergänzt)';
+  return usableLegalValue(process.env.NEXT_PUBLIC_COMPANY_VAT);
 }
 
 export function companyPhone(): string {
-  return process.env.NEXT_PUBLIC_COMPANY_PHONE || '+49 30 0000000';
+  return usableLegalValue(process.env.NEXT_PUBLIC_COMPANY_PHONE);
 }
 
 export const SOCIAL_LINKS = [

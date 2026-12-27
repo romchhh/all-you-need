@@ -39,7 +39,7 @@ export default async function FavoritesPage({ searchParams }: PageProps) {
     <div className="tg-container py-8 sm:py-10">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[28px] font-bold tracking-tight text-[var(--tg-ink)] sm:text-[32px]">
+          <h1 className="tg-page-title">
             {t.favorites}
           </h1>
           {userId != null ? (

@@ -53,7 +53,7 @@ export default async function EditProfilePage({ searchParams }: PageProps) {
         }}
       />
       <div className="mx-auto mt-8 max-w-3xl">
-        <ChangePasswordForm lang={lang} />
+        <ChangePasswordForm lang={lang} hasPassword={Boolean(user.passwordHash)} />
       </div>
     </div>
   );

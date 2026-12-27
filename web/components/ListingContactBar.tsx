@@ -14,6 +14,8 @@ export function ListingContactBar({
   isOwner,
   editHref,
   editLabel,
+  canEdit = true,
+  ownerHint,
 }: {
   listingId: number;
   phone: string | null;
@@ -24,6 +26,8 @@ export function ListingContactBar({
   isOwner: boolean;
   editHref: string;
   editLabel: string;
+  canEdit?: boolean;
+  ownerHint?: string;
 }) {
   const uk = lang === 'uk';
 
@@ -36,6 +40,13 @@ export function ListingContactBar({
   }
 
   if (isOwner) {
+    if (!canEdit) {
+      return (
+        <span className="inline-flex flex-1 items-center justify-center rounded-full bg-[var(--tg-surface)] px-5 py-3.5 text-[14px] font-semibold text-[var(--tg-muted)]">
+          {ownerHint || (uk ? 'Редагування недоступне' : 'Редактирование недоступно')}
+        </span>
+      );
+    }
     return (
       <Link
         href={editHref}
@@ -63,7 +74,7 @@ export function ListingContactBar({
           target="_blank"
           rel="noreferrer"
           onClick={track}
-          className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-[var(--tg-lime)] px-5 py-3.5 text-[14px] font-semibold text-[var(--tg-ink)]"
+          className="tg-btn-lime flex-1 justify-center px-5 py-3.5 text-[14px]"
         >
           <Send size={15} />
           Telegram
@@ -75,7 +86,7 @@ export function ListingContactBar({
           target="_blank"
           rel="noreferrer"
           onClick={track}
-          className="inline-flex flex-1 items-center justify-center rounded-full bg-[var(--tg-lime)] px-5 py-3.5 text-[14px] font-semibold text-[var(--tg-ink)]"
+          className="tg-btn-lime flex-1 justify-center px-5 py-3.5 text-[14px]"
         >
           {uk ? 'Оригінальне оголошення' : 'Оригинальное объявление'}
         </a>
@@ -83,7 +94,7 @@ export function ListingContactBar({
       {!phone && !telegramHref && !originalPostUrl ? (
         <Link
           href={sellerHref}
-          className="inline-flex flex-1 items-center justify-center rounded-full bg-[var(--tg-lime)] px-5 py-3.5 text-[14px] font-semibold text-[var(--tg-ink)]"
+          className="tg-btn-lime flex-1 justify-center px-5 py-3.5 text-[14px]"
         >
           {uk ? 'Відкрити профіль' : 'Открыть профиль'}
         </Link>

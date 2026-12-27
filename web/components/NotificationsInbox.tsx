@@ -18,12 +18,26 @@ export function NotificationsInbox({ lang }: { lang: string }) {
   const uk = lang === 'uk';
   const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   async function load() {
-    const res = await fetch('/api/notifications');
-    const data = await res.json().catch(() => ({ items: [] }));
-    setItems(Array.isArray(data.items) ? data.items : []);
-    setLoading(false);
+    setLoading(true);
+    setError('');
+    try {
+      const res = await fetch('/api/notifications');
+      const data = await res.json().catch(() => ({ items: [] }));
+      if (!res.ok) {
+        setError(uk ? 'Не вдалося завантажити сповіщення' : 'Не удалось загрузить уведомления');
+        setItems([]);
+        return;
+      }
+      setItems(Array.isArray(data.items) ? data.items : []);
+    } catch {
+      setError(uk ? 'Помилка мережі' : 'Ошибка сети');
+      setItems([]);
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -57,9 +71,24 @@ export function NotificationsInbox({ lang }: { lang: string }) {
     );
   }
 
+  if (error) {
+    return (
+      <div className="rounded-[22px] bg-[var(--tg-surface)] px-4 py-10 text-center">
+        <p className="text-[14px] text-red-600">{error}</p>
+        <button
+          type="button"
+          onClick={() => void load()}
+          className="mt-3 text-[13px] font-semibold text-[var(--tg-olive)] hover:underline"
+        >
+          {uk ? 'Спробувати ще' : 'Попробовать снова'}
+        </button>
+      </div>
+    );
+  }
+
   if (items.length === 0) {
     return (
-      <p className="rounded-2xl border border-[var(--tg-border)] bg-white px-4 py-8 text-center text-[14px] text-[var(--tg-muted)]">
+      <p className="rounded-[22px] bg-[var(--tg-surface)] px-4 py-12 text-center text-[14px] text-[var(--tg-muted)]">
         {uk ? 'Поки немає сповіщень' : 'Пока нет уведомлений'}
       </p>
     );

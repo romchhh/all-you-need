@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Briefcase, Check, ChevronDown, Info, User } from 'lucide-react';
+import { ConfirmSheet } from '@/components/ConfirmSheet';
 import { ListingPhotoGrid, type PhotoItem } from '@/components/ListingPhotoGrid';
 import { JOB_SUBCATEGORIES, WEB_CATEGORIES } from '@/lib/categories';
 import { findMenuCategory } from '@/lib/category-menu';
@@ -110,7 +111,10 @@ export function ListingEditor({
   const [location, setLocation] = useState(initial?.location || defaultCity || '');
   const [condition, setCondition] = useState(initial?.condition || 'good');
   const [autoRenew, setAutoRenew] = useState(!!initial?.autoRenew);
-  const [profileType, setProfileType] = useState(initial?.profileType || 'personal');
+  const [profileType, setProfileType] = useState(
+    canUseBusiness && initial?.profileType === 'business' ? 'business' : initial?.profileType || 'personal',
+  );
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [listingStatus, setListingStatus] = useState(initial?.status || 'pending_moderation');
   const [photos, setPhotos] = useState<PhotoItem[]>(() =>
     (initial?.images || []).map((url, i) => ({
@@ -157,7 +161,7 @@ export function ListingEditor({
       setLocation(draft.location || defaultCity || '');
       setCondition(draft.condition || 'good');
       setAutoRenew(draft.autoRenew);
-      setProfileType(draft.profileType);
+      setProfileType(canUseBusiness && draft.profileType === 'business' ? 'business' : 'personal');
       const { previews, files } = filesFromListingDraft(draft);
       setPhotos(
         previews.map((preview, i) => ({
@@ -300,14 +304,22 @@ export function ListingEditor({
     });
   }
 
-  const canSubmit = useMemo(() => {
-    if (title.trim().length < 3) return false;
-    if (description.trim().length < 10) return false;
-    if (!location.trim() || !category) return false;
-    if (!isFree && !isNegotiable && !price.trim()) return false;
-    if (photos.length === 0 && category !== 'services_work') return false;
-    return true;
-  }, [title, description, location, category, isFree, isNegotiable, price, photos.length]);
+  const missingHint = useMemo(() => {
+    const missing: string[] = [];
+    if (title.trim().length < 3) missing.push(uk ? 'назву' : 'название');
+    if (description.trim().length < 10) missing.push(uk ? 'опис' : 'описание');
+    if (!category) missing.push(uk ? 'розділ' : 'раздел');
+    if (!location.trim()) missing.push(uk ? 'місто' : 'город');
+    if (!isFree && !isNegotiable && !price.trim()) missing.push(uk ? 'ціну' : 'цену');
+    if (photos.length === 0 && category !== 'services_work') missing.push(uk ? 'фото' : 'фото');
+    if (profileType === 'business' && canUseBusiness ? !hasBusinessContact : !hasPersonalContact) {
+      missing.push(uk ? 'контакт у профілі' : 'контакт в профиле');
+    }
+    if (!missing.length) return '';
+    return uk ? `Ще потрібно: ${missing.join(', ')}.` : `Ещё нужно: ${missing.join(', ')}.`;
+  }, [title, description, location, category, isFree, isNegotiable, price, photos.length, profileType, canUseBusiness, hasBusinessContact, hasPersonalContact, uk]);
+
+  const canSubmit = !missingHint;
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -410,7 +422,7 @@ export function ListingEditor({
   }, [showPackageModal]);
 
   return (
-    <form onSubmit={onSubmit} className="pb-36">
+    <form onSubmit={onSubmit} className="pb-44">
       <div className="mb-6 flex items-start justify-between gap-3">
         <div>
           <Link
@@ -437,6 +449,13 @@ export function ListingEditor({
         ) : null}
       </div>
 
+      {isEdit && initial?.profileType === 'business' && !canUseBusiness ? (
+        <p className="mb-4 rounded-2xl bg-amber-50 px-4 py-3 text-[13px] leading-relaxed text-amber-950">
+          {uk
+            ? 'Бізнес-профіль зараз прихований. Після збереження оголошення стане особистим.'
+            : 'Бизнес-профиль сейчас скрыт. После сохранения объявление станет личным.'}
+        </p>
+      ) : null}
       {!(profileType === 'business' && canUseBusiness ? hasBusinessContact : hasPersonalContact) ? (
         <p className="mb-4 rounded-2xl border border-[var(--tg-olive)]/20 bg-[var(--tg-lime-soft)] px-4 py-3 text-[13px] leading-relaxed text-[var(--tg-ink)]">
           {uk
@@ -456,43 +475,53 @@ export function ListingEditor({
 
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8 lg:gap-y-4">
         {canUseBusiness ? (
-          <div className="order-1 rounded-2xl border border-[var(--tg-border)] bg-white p-4 lg:col-span-2 lg:order-none">
-            <h3 className="text-sm font-semibold text-[var(--tg-ink)]">
+          <div className="order-1 rounded-[22px] border border-[var(--tg-border)] bg-white p-4 lg:col-span-2 lg:order-none">
+            <h3 className="text-[15px] font-bold tracking-tight text-[var(--tg-ink)]">
               {uk ? 'Опублікувати як' : 'Опубликовать как'}
             </h3>
-            <p className="mt-1 text-xs leading-relaxed text-[var(--tg-muted)]">
+            <p className="mt-1 text-[13px] leading-relaxed text-[var(--tg-muted)]">
               {uk
-                ? 'Особисте оголошення або від бізнес-профілю'
-                : 'Личное объявление или от бизнес-профиля'}
+                ? 'Особисте оголошення піде від вашого імені. Бізнес — від вітрини компанії.'
+                : 'Личное объявление пойдёт от вашего имени. Бизнес — от витрины компании.'}
             </p>
-            <div className="mt-3 flex gap-1 rounded-xl bg-[var(--tg-surface)] p-1" role="tablist">
+            <div className="mt-3 grid grid-cols-2 gap-2" role="tablist">
               <button
                 type="button"
                 role="tab"
                 aria-selected={profileType !== 'business'}
-                className={`flex min-h-[2.75rem] flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold ${
+                className={`flex min-h-[4.5rem] flex-col items-start justify-center rounded-[18px] px-3 py-3 text-left ${
                   profileType !== 'business'
-                    ? 'bg-[var(--tg-lime)] text-[var(--tg-ink)] shadow-sm'
-                    : 'text-[var(--tg-muted)]'
+                    ? 'bg-[var(--tg-lime)] text-[var(--tg-ink)]'
+                    : 'bg-[var(--tg-surface)] text-[var(--tg-muted)]'
                 }`}
                 onClick={() => setProfileType('personal')}
               >
-                <User size={14} />
-                {uk ? 'Особисте' : 'Личное'}
+                <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold">
+                  <User size={14} />
+                  {uk ? 'Особисте' : 'Личное'}
+                </span>
+                <span className="mt-1 text-[11px] font-medium opacity-70">
+                  {uk ? 'Профіль продавця' : 'Профиль продавца'}
+                </span>
               </button>
               <button
                 type="button"
                 role="tab"
                 aria-selected={profileType === 'business'}
-                className={`flex min-h-[2.75rem] flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold ${
+                className={`flex min-h-[4.5rem] flex-col items-start justify-center rounded-[18px] px-3 py-3 text-left ${
                   profileType === 'business'
-                    ? 'bg-[var(--tg-lime)] text-[var(--tg-ink)] shadow-sm'
-                    : 'text-[var(--tg-muted)]'
+                    ? 'bg-[var(--tg-header)] text-[var(--tg-lime)]'
+                    : 'bg-[var(--tg-surface)] text-[var(--tg-muted)]'
                 }`}
                 onClick={() => setProfileType('business')}
               >
-                <Briefcase size={14} />
-                {uk ? 'Бізнес' : 'Бизнес'}
+                <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold">
+                  <Briefcase size={14} />
+                  {uk ? 'Бізнес' : 'Бизнес'}
+                </span>
+                <span className={`mt-1 text-[11px] font-medium ${profileType === 'business' ? 'text-white/70' : 'opacity-70'}`}>
+                  {uk ? 'Вітрина компанії' : 'Витрина компании'}
+                </span>
               </button>
             </div>
           </div>
@@ -796,28 +825,7 @@ export function ListingEditor({
             <button
               type="button"
               disabled={deleting}
-              onClick={async () => {
-                if (!initial?.id) return;
-                const ok = window.confirm(
-                  uk ? 'Видалити оголошення назавжди?' : 'Удалить объявление навсегда?',
-                );
-                if (!ok) return;
-                setDeleting(true);
-                try {
-                  const res = await fetch(`/api/listings/${initial.id}`, { method: 'DELETE' });
-                  if (!res.ok) {
-                    const data = await res.json().catch(() => ({}));
-                    setError(data.error || t.authError);
-                    return;
-                  }
-                  router.push(withLang('/profile', lang));
-                  router.refresh();
-                } catch {
-                  setError(t.authError);
-                } finally {
-                  setDeleting(false);
-                }
-              }}
+              onClick={() => setConfirmDelete(true)}
               className="mt-4 inline-flex rounded-full border border-red-200 px-4 py-2 text-[13px] font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
             >
               {deleting ? (uk ? 'Видаляємо…' : 'Удаляем…') : uk ? 'Видалити оголошення' : 'Удалить объявление'}
@@ -827,6 +835,9 @@ export function ListingEditor({
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--tg-border)] bg-white/95 py-3 backdrop-blur-md safe-bottom">
+        {missingHint ? (
+          <p className="tg-container mb-2 text-center text-[12px] text-[var(--tg-muted)]">{missingHint}</p>
+        ) : null}
         <div className="tg-container flex gap-2">
           <Link
             href={withLang(isEdit ? '/profile' : '/sell', lang)}
@@ -841,8 +852,12 @@ export function ListingEditor({
           >
             {loading
               ? uk
-                ? 'Публікуємо…'
-                : 'Публикуем…'
+                ? isEdit
+                  ? 'Зберігаємо…'
+                  : 'Публікуємо…'
+                : isEdit
+                  ? 'Сохраняем…'
+                  : 'Публикуем…'
               : isEdit
                 ? t.save
                 : t.publish}
@@ -948,6 +963,43 @@ export function ListingEditor({
           </div>
         </div>
       ) : null}
+
+      <ConfirmSheet
+        open={confirmDelete}
+        title={uk ? 'Видалити оголошення?' : 'Удалить объявление?'}
+        text={
+          uk
+            ? 'Оголошення зникне з кабінету і каталогу. Цю дію не можна скасувати.'
+            : 'Объявление исчезнет из кабинета и каталога. Это действие нельзя отменить.'
+        }
+        confirmLabel={uk ? 'Видалити' : 'Удалить'}
+        cancelLabel={uk ? 'Скасувати' : 'Отмена'}
+        danger
+        busy={deleting}
+        onClose={() => setConfirmDelete(false)}
+        onConfirm={() => {
+          void (async () => {
+            if (!initial?.id) return;
+            setDeleting(true);
+            try {
+              const res = await fetch(`/api/listings/${initial.id}`, { method: 'DELETE' });
+              if (!res.ok) {
+                const data = await res.json().catch(() => ({}));
+                setError(data.error || t.authError);
+                setConfirmDelete(false);
+                return;
+              }
+              router.push(withLang('/profile', lang));
+              router.refresh();
+            } catch {
+              setError(t.authError);
+              setConfirmDelete(false);
+            } finally {
+              setDeleting(false);
+            }
+          })();
+        }}
+      />
     </form>
   );
 }

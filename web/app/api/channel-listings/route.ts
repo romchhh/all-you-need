@@ -9,7 +9,7 @@ import {
   type ChannelTariff,
 } from '@/lib/payments/paymentConstants';
 import { deductBalance } from '@/lib/payments/paymentHelpers';
-import { createMonobankInvoiceForUser } from '@/lib/payments/monobank';
+import { createMonobankInvoiceForUser, monobankUserError } from '@/lib/payments/monobank';
 import { submitChannelListingToModeration } from '@/lib/moderation/submit-channel-listing';
 import { persistChannelListingRegion } from '@/lib/channel-region';
 import { listingContactError, userHasListingContact } from '@/lib/seller-contact';
@@ -155,8 +155,8 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('[POST /api/channel-listings]', error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed' },
-      { status: 500 },
+      { error: monobankUserError(error, 'uk') },
+      { status: 502 },
     );
   }
 }

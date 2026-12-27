@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireSessionUserId } from '@/lib/session-user';
+import { getRequestLang } from '@/lib/request-lang';
+import { apiError } from '@/lib/api-errors';
+import { isBusinessProfilePubliclyVisible } from '@/lib/business-visibility';
 import { saveBusinessImage } from '@/lib/business-media';
 import { toPublicUrl } from '@/lib/media';
 import {
@@ -78,8 +81,12 @@ export async function PUT(request: NextRequest) {
     const description = String(body.description || '').trim();
     const city = String(body.city || '').trim();
 
+    const lang = await getRequestLang();
     if (!businessName || !category || !description || !city) {
-      return NextResponse.json({ error: 'Заполните обязательные поля' }, { status: 400 });
+      return NextResponse.json(
+        { error: apiError(lang, 'Заповніть обовʼязкові поля', 'Заполните обязательные поля') },
+        { status: 400 },
+      );
     }
     if (isValidBusinessSphere(category)) {
       const directions = normalizeBusinessDirections(
@@ -87,7 +94,10 @@ export async function PUT(request: NextRequest) {
         parseBusinessDirections(body.subcategory ? String(body.subcategory) : null),
       );
       if (directions.length === 0) {
-        return NextResponse.json({ error: 'Выберите хотя бы одно направление' }, { status: 400 });
+        return NextResponse.json(
+          { error: apiError(lang, 'Оберіть хоча б один напрям', 'Выберите хотя бы одно направление') },
+          { status: 400 },
+        );
       }
       body.subcategory = serializeBusinessDirections(directions);
     }
@@ -146,14 +156,16 @@ export async function PUT(request: NextRequest) {
             ids = raw.split(',').map((x) => Number(x.trim())).filter((n) => Number.isFinite(n) && n > 0);
           }
         }
-        // Mark selected listings as business profileType
-        for (const lid of ids) {
-          await prisma.$executeRawUnsafe(
-            `UPDATE "Listing" SET "profileType" = 'business', "updatedAt" = NOW()
-             WHERE "userId" = ? AND id = ?`,
-            userId,
-            lid,
-          );
+        // Mark selected listings as business only while the storefront is public.
+        if (isBusinessProfilePubliclyVisible(existing)) {
+          for (const lid of ids) {
+            await prisma.$executeRawUnsafe(
+              `UPDATE "Listing" SET "profileType" = 'business', "updatedAt" = NOW()
+               WHERE "userId" = ? AND id = ?`,
+              userId,
+              lid,
+            );
+          }
         }
       } else {
         // all mode — leave profileType as-is; store config

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { ProfileCabinet } from '@/components/ProfileCabinet';
 import { getSessionUser } from '@/lib/session-user';
@@ -26,6 +27,7 @@ type PageProps = {
         tab?: string;
         category?: string;
         mode?: string;
+        notice?: string;
       }>
     | {
         lang?: string;
@@ -36,6 +38,7 @@ type PageProps = {
         tab?: string;
         category?: string;
         mode?: string;
+        notice?: string;
       };
 };
 
@@ -56,6 +59,7 @@ export default async function ProfilePage({ searchParams }: PageProps) {
   const lang: Lang = await getRequestLang(sp?.lang);
   const t = getLocale(lang);
   const user = await getSessionUser();
+  const cookieMode = (await cookies()).get('tg_profile_mode')?.value;
   if (!user) {
     redirect(
       `${withLang('/login', lang)}?callbackUrl=${encodeURIComponent(withLang('/profile', lang))}`,
@@ -92,16 +96,18 @@ export default async function ProfilePage({ searchParams }: PageProps) {
       userId: user.id,
       status: statusFilter,
       categorySlug: categoryFilter,
-      limit: 200,
+      limit: 500,
       profileType: hasBusiness ? 'personal' : undefined,
+      storedProfileType: true,
     }),
     hasBusiness
       ? listCatalog({
           lang,
           userId: user.id,
           status: 'all',
-          limit: 200,
+          limit: 500,
           profileType: 'business',
+          storedProfileType: true,
         })
       : Promise.resolve([]),
     getUserListingStats(user.id, hasBusiness ? 'personal' : undefined),
@@ -144,7 +150,7 @@ export default async function ProfilePage({ searchParams }: PageProps) {
       email={user.email}
       phone={user.phone}
       username={user.username}
-      rating={Number(user.rating || 5)}
+      rating={Number(user.reviewsCount || 0) > 0 ? Number(user.rating || 0) : 0}
       reviewsCount={user.reviewsCount || 0}
       balance={Number(user.balance || 0)}
       packagesBalance={user.listingPackagesBalance || 0}
@@ -155,6 +161,7 @@ export default async function ProfilePage({ searchParams }: PageProps) {
       publicBusinessHref={publicBusinessHref}
       logoutAction={logout}
       paymentSuccess={sp?.payment === 'success'}
+      notice={sp?.notice}
       promoListingId={sp?.promo ? Number(sp.promo) : undefined}
       scrollToChannel={sp?.tab === 'channel'}
       personalListings={personalListings}
@@ -200,7 +207,13 @@ export default async function ProfilePage({ searchParams }: PageProps) {
       categoryFilter={categoryFilter || 'all'}
       personalCategories={personalCategories}
       personalFilterStats={personalFilterStats || undefined}
-      initialMode={sp?.mode === 'business' ? 'business' : undefined}
+      initialMode={
+        sp?.mode === 'business' || cookieMode === 'business'
+          ? 'business'
+          : cookieMode === 'personal'
+            ? 'personal'
+            : undefined
+      }
     />
   );
 }

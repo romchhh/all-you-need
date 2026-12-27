@@ -20,10 +20,14 @@ export default function ModerationHubPage() {
     total: 0,
   });
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     fetch('/api/admin/moderation/summary')
-      .then((r) => r.json())
+      .then(async (r) => {
+        if (!r.ok) throw new Error('summary');
+        return r.json();
+      })
       .then((d) => {
         setStats({
           marketplace: d.marketplace || 0,
@@ -32,8 +36,9 @@ export default function ModerationHubPage() {
           channel: d.channel || 0,
           total: d.total || 0,
         });
+        setError('');
       })
-      .catch(() => {})
+      .catch(() => setError('Не вдалося завантажити чергу модерації'))
       .finally(() => setLoading(false));
   }, []);
 
@@ -100,6 +105,12 @@ export default function ModerationHubPage() {
           </div>
         </div>
       </header>
+
+      {error ? (
+        <div className="rounded-lg border border-[#FDEBEC] bg-[#FDEBEC] px-4 py-3 text-sm text-[#9F2F2D]">
+          {error}
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {cards.map((card) => (

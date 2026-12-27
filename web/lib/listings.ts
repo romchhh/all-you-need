@@ -196,6 +196,7 @@ function mapCard(
     } | null;
   },
   lang: Lang,
+  opts?: { storedProfileType?: boolean },
 ): WebListingCard {
   const cityRaw = (row.location || '').trim();
   const title = row.title.replace(/\s+/g, ' ').trim().slice(0, 80);
@@ -212,7 +213,11 @@ function mapCard(
     category: row.category ?? null,
     subcategory: row.subcategory ?? null,
     description: row.description ? stripListingSearchMeta(row.description) : null,
-    profileType: effectiveListingProfileType(row.profileType, row.user?.businessProfile),
+    profileType: opts?.storedProfileType
+      ? row.profileType === 'business'
+        ? 'business'
+        : 'personal'
+      : effectiveListingProfileType(row.profileType, row.user?.businessProfile),
     promotionType: row.promotionType ?? null,
     promotionEnds: row.promotionEnds ? new Date(row.promotionEnds).toISOString() : null,
     autoRenew: !!row.autoRenew,
@@ -238,6 +243,8 @@ export type CatalogQuery = {
   currency?: string;
   priceMin?: number;
   priceMax?: number;
+  /** Owner cabinet: keep stored personal/business type instead of public visibility. */
+  storedProfileType?: boolean;
 };
 
 function buildCatalogAnd(opts: CatalogQuery): Record<string, unknown>[] {
@@ -319,7 +326,7 @@ function matchesPriceRange(
   if (min == null && max == null) return true;
   if (row.isFree) return min == null || min <= 0;
   const price = parseNumericPrice(row.price);
-  if (price == null) return false;
+  if (price == null) return true;
   if (min != null && price < min) return false;
   if (max != null && price > max) return false;
   return true;
@@ -363,7 +370,6 @@ async function listCatalogPublicRanked(
   const offset = opts.offset ?? 0;
   const rows = await prisma.listing.findMany({
     where,
-    take: 10000,
     select: {
       id: true,
       price: true,
@@ -398,7 +404,6 @@ export async function countCatalog(opts: Omit<CatalogQuery, 'lang' | 'limit' | '
     if (opts.priceMin != null || opts.priceMax != null) {
       const rows = await prisma.listing.findMany({
         where,
-        take: 10000,
         select: { price: true, isFree: true },
       });
       return rows.filter((row) => matchesPriceRange(row, opts.priceMin, opts.priceMax)).length;
@@ -428,7 +433,7 @@ export async function listCatalog(opts: CatalogQuery): Promise<WebListingCard[]>
       select: listingCardSelect,
     });
 
-    return rows.map((row) => mapCard(row, opts.lang));
+    return rows.map((row) => mapCard(row, opts.lang, { storedProfileType: !!opts.storedProfileType }));
   } catch (error) {
     console.error('[listCatalog]', error);
     throw error;
@@ -924,8 +929,22 @@ export async function userHasPublishedBusiness(userId: number): Promise<boolean>
     where: { userId },
     select: { isPublished: true, subscriptionStatus: true },
   });
-  if (!biz || biz.subscriptionStatus === 'draft') return false;
-  return biz.isPublished || biz.subscriptionStatus === 'active' || biz.subscriptionStatus === 'expired';
+  return isBusinessProfilePubliclyVisible(biz);
+}
+
+/** Apply manual vitrine selection after the business becomes publicly visible. */
+export async function applyManualBusinessListings(userId: number): Promise<void> {
+  const biz = await prisma.businessProfile.findUnique({
+    where: { userId },
+    select: { linkedListingIds: true, isPublished: true, subscriptionStatus: true },
+  });
+  if (!isBusinessProfilePubliclyVisible(biz) || !biz) return;
+  const config = parseListingDisplayConfig(biz.linkedListingIds);
+  if (config.mode !== 'manual' || config.ids.length === 0) return;
+  await prisma.listing.updateMany({
+    where: { userId, id: { in: config.ids } },
+    data: { profileType: 'business', updatedAt: new Date() },
+  });
 }
 
 export async function createListingForUser(

@@ -106,8 +106,11 @@ export default function ParserQueuePage() {
   const [loading, setLoading] = useState(true);
   const [skipReasons, setSkipReasons] = useState<Array<{ reason: string; count: number }>>([]);
   const [channelFilter, setChannelFilter] = useState('');
+  const [debouncedChannel, setDebouncedChannel] = useState('');
+  const [offset, setOffset] = useState(0);
   const [showGuide, setShowGuide] = useState(false);
   const [error, setError] = useState('');
+  const pageSize = 50;
 
   const fetchStats = useCallback(async () => {
     try {
@@ -122,8 +125,13 @@ export default function ParserQueuePage() {
     setLoading(true);
     setError('');
     try {
-      const params = new URLSearchParams({ tab, limit: '50', days: '7' });
-      if (channelFilter.trim()) params.set('channel', channelFilter.trim());
+      const params = new URLSearchParams({
+        tab,
+        limit: String(pageSize),
+        offset: String(offset),
+        days: '7',
+      });
+      if (debouncedChannel.trim()) params.set('channel', debouncedChannel.trim());
       const res = await fetch(`/api/admin/parser/queue?${params}`);
       if (!res.ok) {
         setItems([]);
@@ -142,7 +150,19 @@ export default function ParserQueuePage() {
     } finally {
       setLoading(false);
     }
-  }, [tab, channelFilter]);
+  }, [tab, debouncedChannel, offset]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedChannel(channelFilter);
+      setOffset(0);
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [channelFilter]);
+
+  useEffect(() => {
+    setOffset(0);
+  }, [tab]);
 
   useEffect(() => {
     void fetchStats();
@@ -310,13 +330,6 @@ export default function ParserQueuePage() {
           onChange={(e) => setChannelFilter(e.target.value)}
           className="w-full flex-1 rounded-md border border-[#EAEAEA] bg-white px-3 py-2 text-sm text-[#1A1A1A] outline-none focus:border-[#1A1A1A]"
         />
-        <button
-          type="button"
-          onClick={() => void fetchItems()}
-          className="rounded-md bg-[#1A1A1A] px-3 py-2 text-sm font-medium text-white"
-        >
-          Застосувати
-        </button>
       </div>
 
       {tab === 'skipped' && skipReasons.length > 0 ? (
@@ -347,7 +360,7 @@ export default function ParserQueuePage() {
         <>
           <p className="text-sm text-[#787774]">
             Знайдено: <strong className="text-[#1A1A1A]">{formatCount(total)}</strong>
-            {channelFilter.trim() ? ` · канал «${channelFilter.trim()}»` : ''}
+            {debouncedChannel.trim() ? ` · канал «${debouncedChannel.trim()}»` : ''}
           </p>
           <div className="space-y-3">
             {items.map((item) => (
@@ -421,6 +434,31 @@ export default function ParserQueuePage() {
               </article>
             ))}
           </div>
+          {total > pageSize ? (
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-[#EAEAEA] bg-white px-4 py-3">
+              <p className="text-sm text-[#787774]">
+                {offset + 1}–{Math.min(offset + pageSize, total)} з {total}
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setOffset((value) => Math.max(0, value - pageSize))}
+                  disabled={offset === 0}
+                  className="rounded-md border border-[#EAEAEA] px-3 py-2 text-sm font-medium disabled:opacity-40"
+                >
+                  Назад
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOffset((value) => value + pageSize)}
+                  disabled={offset + pageSize >= total}
+                  className="rounded-md border border-[#EAEAEA] px-3 py-2 text-sm font-medium disabled:opacity-40"
+                >
+                  Вперед
+                </button>
+              </div>
+            </div>
+          ) : null}
         </>
       )}
     </div>

@@ -12,8 +12,7 @@ import {
 } from '@/lib/site';
 
 function updatedLabel(lang: Lang) {
-  const d = new Date().toLocaleDateString(lang === 'uk' ? 'uk-UA' : 'ru-RU');
-  return lang === 'uk' ? `Оновлено: ${d}` : `Обновлено: ${d}`;
+  return lang === 'uk' ? 'Оновлено: 27.12.2026' : 'Обновлено: 27.12.2026';
 }
 
 export function rulesContent(lang: Lang): {
@@ -311,24 +310,26 @@ export function impressumContent(lang: Lang): {
   const vat = companyVat();
   const phone = companyPhone();
   const email = legalEmail();
+  const missingUk = 'Реквізити буде додано після реєстрації.';
+  const missingDe = 'Angaben werden nach der Registrierung ergänzt.';
 
   if (lang === 'uk') {
     return {
       title: 'Impressum',
       updated: updatedLabel(lang),
-      intro: 'Інформація відповідно до § 5 TMG (Німеччина).',
+      intro: 'Інформація відповідно до § 5 DDG (Німеччина).',
       sections: [
         {
           title: 'Постачальник послуг',
-          paragraphs: [company, address],
+          paragraphs: [company, address || missingUk],
         },
         {
           title: 'Контакти',
-          paragraphs: [`Email: ${email}`, `Телефон: ${phone}`, `Telegram: ${telegramUrl()}`],
+          paragraphs: [`Email: ${email}`, `Телефон: ${phone || missingUk}`, `Telegram: ${telegramUrl()}`],
         },
         {
           title: 'Реєстр / ПДВ',
-          paragraphs: [register, vat],
+          paragraphs: [register || missingUk, vat || missingUk],
         },
         {
           title: 'Відповідальність за контент',
@@ -343,19 +344,19 @@ export function impressumContent(lang: Lang): {
   return {
     title: 'Impressum',
     updated: updatedLabel(lang),
-    intro: 'Angaben gemäß § 5 TMG.',
+    intro: 'Angaben gemäß § 5 DDG.',
     sections: [
       {
         title: 'Diensteanbieter',
-        paragraphs: [company, address],
+        paragraphs: [company, address || missingDe],
       },
       {
         title: 'Kontakt',
-        paragraphs: [`E-Mail: ${email}`, `Telefon: ${phone}`, `Telegram: ${telegramUrl()}`],
+        paragraphs: [`E-Mail: ${email}`, `Telefon: ${phone || missingDe}`, `Telegram: ${telegramUrl()}`],
       },
       {
         title: 'Register / USt-IdNr.',
-        paragraphs: [register, vat],
+        paragraphs: [register || missingDe, vat || missingDe],
       },
       {
         title: 'Haftung für Inhalte',

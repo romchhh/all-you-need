@@ -59,6 +59,9 @@ export function SiteHeader({
 
   const searchAction = withLang('/search', lang);
   const currentQuery = searchParams.get('q') || '';
+  const preservedSearch = ['category', 'sub', 'sort', 'condition', 'currency', 'priceMin', 'priceMax', 'free']
+    .map((key) => [key, searchParams.get(key)] as const)
+    .filter((entry): entry is readonly [string, string] => Boolean(entry[1]));
   const favoritesHref = withLang('/favorites', lang);
   const profileHref = signedIn
     ? withLang('/profile', lang)
@@ -137,6 +140,15 @@ export function SiteHeader({
             >
               {mobileSearchOpen ? <X size={21} strokeWidth={1.7} /> : <Search size={21} strokeWidth={1.7} />}
             </button>
+            <button
+              type="button"
+              onClick={() => setCityOpen((v) => !v)}
+              className="inline-flex h-11 max-w-[72px] items-center justify-center gap-0.5 px-1 text-white"
+              aria-label={cityName}
+            >
+              <MapPin size={16} className="text-[var(--tg-lime)]" aria-hidden />
+              <span className="truncate text-[11px]">{cityName}</span>
+            </button>
           </div>
 
           <Link
@@ -186,6 +198,9 @@ export function SiteHeader({
               {city !== ALL_GERMANY_CITY_ID ? (
                 <input type="hidden" name="city" value={city} />
               ) : null}
+              {preservedSearch.map(([key, value]) => (
+                <input key={key} type="hidden" name={key} value={value} />
+              ))}
             </form>
           </div>
         ) : null}
@@ -207,6 +222,9 @@ export function SiteHeader({
               {city !== ALL_GERMANY_CITY_ID ? (
                 <input type="hidden" name="city" value={city} />
               ) : null}
+              {preservedSearch.map(([key, value]) => (
+                <input key={key} type="hidden" name={key} value={value} />
+              ))}
             </form>
 
             <div className="relative">

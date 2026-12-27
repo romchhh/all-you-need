@@ -10,15 +10,24 @@ export function SearchSubscriptionsManager({ lang }: { lang: string }) {
   const uk = lang === 'uk';
   const [rows, setRows] = useState<Row[]>([]);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
 
   async function load() {
-    const res = await fetch('/api/search-subscriptions');
-    if (!res.ok) {
-      setError(uk ? 'Не вдалося завантажити' : 'Не удалось загрузить');
-      return;
+    setLoading(true);
+    try {
+      const res = await fetch('/api/search-subscriptions');
+      if (!res.ok) {
+        setError(uk ? 'Не вдалося завантажити' : 'Не удалось загрузить');
+        return;
+      }
+      const data = await res.json();
+      setRows(data.subscriptions || []);
+      setError('');
+    } catch {
+      setError(uk ? 'Помилка мережі' : 'Ошибка сети');
+    } finally {
+      setLoading(false);
     }
-    const data = await res.json();
-    setRows(data.subscriptions || []);
   }
 
   useEffect(() => {
@@ -31,6 +40,10 @@ export function SearchSubscriptionsManager({ lang }: { lang: string }) {
       { method: 'DELETE' },
     );
     await load();
+  }
+
+  if (loading) {
+    return <p className="text-[13px] text-[var(--tg-muted)]">{uk ? 'Завантажуємо…' : 'Загружаем…'}</p>;
   }
 
   if (error) {

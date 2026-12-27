@@ -176,13 +176,52 @@ export async function createMonobankInvoiceForUser(
   return { invoiceId, pageUrl, amount, currency: 'EUR', type };
 }
 
-export async function getMonobankInvoiceStatus(invoiceId: string): Promise<string | null> {
+export type MonobankInvoiceInfo = {
+  invoiceId: string;
+  status: string;
+  amount?: number;
+  reference?: string;
+};
+
+export async function getMonobankInvoice(invoiceId: string): Promise<MonobankInvoiceInfo | null> {
   if (!MONOBANK_TOKEN) return null;
   const response = await fetch(
     `${MONOBANK_API_URL}/api/merchant/invoice/status?invoiceId=${encodeURIComponent(invoiceId)}`,
     { headers: { 'X-Token': MONOBANK_TOKEN } },
   );
   if (!response.ok) return null;
-  const data = (await response.json()) as { status?: string };
-  return data.status || null;
+  const data = (await response.json()) as {
+    invoiceId?: string;
+    status?: string;
+    amount?: number;
+    merchantPaymInfo?: { reference?: string };
+    reference?: string;
+  };
+  if (!data.status) return null;
+  return {
+    invoiceId: data.invoiceId || invoiceId,
+    status: data.status,
+    amount: typeof data.amount === 'number' ? data.amount : undefined,
+    reference: data.merchantPaymInfo?.reference || data.reference,
+  };
+}
+
+export async function getMonobankInvoiceStatus(invoiceId: string): Promise<string | null> {
+  const invoice = await getMonobankInvoice(invoiceId);
+  return invoice?.status || null;
+}
+
+export function monobankUserError(error: unknown, lang: 'uk' | 'ru' = 'uk'): string {
+  const msg = error instanceof Error ? error.message : '';
+  if (/not configured/i.test(msg)) {
+    return lang === 'ru'
+      ? 'Платежный сервис не настроен'
+      : 'Платіжний сервіс не налаштований';
+  }
+  if (/FORBIDDEN|Failed to create invoice/i.test(msg)) {
+    return lang === 'ru'
+      ? 'Не удалось создать оплату. Попробуйте позже или оплатите с баланса.'
+      : 'Не вдалося створити оплату. Спробуйте пізніше або оплатіть з балансу.';
+  }
+  return msg || (lang === 'ru' ? 'Ошибка оплаты' : 'Помилка оплати');
 }

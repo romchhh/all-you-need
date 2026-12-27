@@ -117,7 +117,7 @@ export function ProductCard({
           <Heart
             size={14}
             strokeWidth={1.75}
-            className={favorited ? 'fill-red-500 text-red-500' : ''}
+            className={favorited ? 'fill-[var(--tg-olive)] text-[var(--tg-olive)]' : ''}
           />
         </button>
         {showStatus ? (
@@ -130,7 +130,7 @@ export function ProductCard({
           </span>
         ) : card.profileType === 'business' ? (
           <span className="absolute left-2 top-2 rounded-full bg-[var(--tg-header)] px-2 py-0.5 text-[10px] font-semibold text-[var(--tg-lime)] sm:left-3 sm:top-3">
-            Business
+            {lang === 'uk' ? 'Бізнес' : 'Бизнес'}
           </span>
         ) : null}
       </div>

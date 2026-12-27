@@ -40,7 +40,7 @@ export async function fulfillSuccessfulPayment(
   const claimed = await prisma.$executeRawUnsafe(
     `UPDATE "Payment"
      SET status = 'success', "updatedAt" = ?, "completedAt" = COALESCE("completedAt", ?)
-     WHERE "invoiceId" = ? AND status IS DISTINCT FROM 'success'`,
+     WHERE "invoiceId" = ? AND (status IS DISTINCT FROM 'success' OR "completedAt" IS NULL)`,
     updateTime,
     updateTime,
     invoiceId,

@@ -205,6 +205,15 @@ export function MobileBurgerMenu({
           <Link href={withLang('/help', lang)} onClick={onClose} className="block">
             {t.footerNav.help}
           </Link>
+          <Link href={withLang('/rules', lang)} onClick={onClose} className="block">
+            {t.footerLegal.rules}
+          </Link>
+          <Link href={withLang('/privacy', lang)} onClick={onClose} className="block">
+            {t.footerLegal.privacy}
+          </Link>
+          <Link href={withLang('/impressum', lang)} onClick={onClose} className="block">
+            Impressum
+          </Link>
         </nav>
 
         <div className="mt-10 flex flex-wrap gap-2">

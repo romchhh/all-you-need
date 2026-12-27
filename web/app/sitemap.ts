@@ -96,8 +96,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ]);
 
     for (const row of listings) {
-      entries.push({
-        url: absoluteUrl(listingHref(row.id, row.title)),
+      const path = listingHref(row.id, row.title);
+      pushBoth(entries, path, {
         lastModified: row.updatedAt || row.publishedAt || now,
         changeFrequency: 'daily',
         priority: 0.7,
@@ -105,8 +105,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
 
     for (const row of businesses) {
-      entries.push({
-        url: absoluteUrl(businessHref(row.id, row.businessName)),
+      const path = businessHref(row.id, row.businessName);
+      pushBoth(entries, path, {
         lastModified: row.updatedAt || now,
         changeFrequency: 'weekly',
         priority: 0.65,

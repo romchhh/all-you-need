@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { applyManualBusinessListings } from '@/lib/listings';
 import {
   BUSINESS_PLANS,
   BUSINESS_PLAN_MONTHLY_CREDITS,
@@ -41,4 +42,6 @@ export async function activateWebBusinessSubscription(
     where: { id: userId },
     data: { updatedAt: now },
   }).catch(() => undefined);
+
+  await applyManualBusinessListings(userId).catch(() => undefined);
 }

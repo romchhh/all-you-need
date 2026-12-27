@@ -1,5 +1,7 @@
+import type { Metadata } from 'next';
 import { getLocale, type Lang } from '@/lib/i18n';
 import { getRequestLang } from '@/lib/request-lang';
+import { pageMetadata } from '@/lib/seo';
 import { PaymentSuccessClient } from '@/components/PaymentSuccessClient';
 
 type PageProps = {
@@ -7,6 +9,18 @@ type PageProps = {
     | Promise<{ lang?: string; type?: string; invoiceId?: string; ref?: string }>
     | { lang?: string; type?: string; invoiceId?: string; ref?: string };
 };
+
+export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
+  const sp = searchParams instanceof Promise ? await searchParams : searchParams;
+  const lang: Lang = await getRequestLang(sp?.lang);
+  return pageMetadata({
+    title: lang === 'uk' ? 'Оплата' : 'Оплата',
+    description: lang === 'uk' ? 'Статус оплати' : 'Статус оплаты',
+    path: '/payment/success',
+    noIndex: true,
+    lang,
+  });
+}
 
 export default async function PaymentSuccessPage({ searchParams }: PageProps) {
   const sp = searchParams instanceof Promise ? await searchParams : searchParams;

@@ -69,6 +69,21 @@ function sourceLabel(listing: Listing): string {
   return 'Mini App';
 }
 
+function statusLabel(status: string): string {
+  const map: Record<string, string> = {
+    pending_moderation: 'На модерації',
+    pending: 'На модерації',
+    approved: 'Схвалено',
+    active: 'Активне',
+    sold: 'Продано',
+    deactivated: 'Знято',
+    rejected: 'Відхилено',
+    expired: 'Прострочено',
+    hidden: 'Приховано',
+  };
+  return map[status] || status;
+}
+
 function statusTone(status: string): string {
   if (status === 'active' || status === 'approved') return 'bg-[#EDF3EC] text-[#346538]';
   if (status === 'pending' || status === 'pending_moderation') return 'bg-[#FBF3DB] text-[#956400]';
@@ -226,12 +241,13 @@ export default function AdminListingsPage() {
       await Promise.all(
         listings
           .filter((listing) => selectedIds.has(listing.id))
-          .map((listing) => {
+          .map(async (listing) => {
             const source = listingSourceParam(listing);
-            return fetch(
+            const response = await fetch(
               `/api/admin/listings?id=${listing.id}${source ? `&source=${source}` : ''}`,
               { method: 'DELETE' },
             );
+            if (!response.ok) throw new Error('delete failed');
           }),
       );
       setSelectedIds(new Set());
@@ -249,16 +265,17 @@ export default function AdminListingsPage() {
       await Promise.all(
         listings
           .filter((listing) => selectedIds.has(listing.id))
-          .map((listing) =>
-            fetch(`/api/admin/listings/${listing.id}/update-status`, {
+          .map(async (listing) => {
+            const response = await fetch(`/api/admin/listings/${listing.id}/update-status`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 status: newStatus,
                 source: listingSourceParam(listing) || undefined,
               }),
-            }),
-          ),
+            });
+            if (!response.ok) throw new Error('status failed');
+          }),
       );
       setSelectedIds(new Set());
       setShowBulkActions(false);
@@ -419,8 +436,7 @@ export default function AdminListingsPage() {
               <option value="" disabled>
                 Змінити статус…
               </option>
-              <option value="approved">Схвалити</option>
-              <option value="active">Активувати</option>
+              <option value="active">Схвалити й опублікувати</option>
               <option value="hidden">Приховати</option>
             </select>
             <button
@@ -486,7 +502,7 @@ export default function AdminListingsPage() {
                   <span
                     className={`inline-block rounded px-2 py-0.5 text-[11px] font-medium ${statusTone(listing.status)}`}
                   >
-                    {listing.status}
+                    {statusLabel(listing.status)}
                   </span>
                 </td>
                 <td className="px-3 py-2.5 text-sm text-[#787774]">{sourceLabel(listing)}</td>
@@ -547,7 +563,7 @@ export default function AdminListingsPage() {
                   <span
                     className={`rounded px-2 py-0.5 text-[11px] font-medium ${statusTone(listing.status)}`}
                   >
-                    {listing.status}
+                    {statusLabel(listing.status)}
                   </span>
                 </div>
                 <p className="mt-1 text-sm font-medium text-[#1A1A1A]">{listing.title}</p>

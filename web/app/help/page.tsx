@@ -43,6 +43,10 @@ export default async function HelpPage({ searchParams }: PageProps) {
           a: 'Перейдіть у розділ бізнесу після входу та створіть профіль компанії з описом, містом і контактами.',
         },
         {
+          q: 'Чим відрізняється особисте і бізнес-оголошення?',
+          a: 'Особисте публікується від вашого імені. Бізнес — від вітрини компанії, коли профіль опублікований. У кабінеті оголошення можна перенести між профілями.',
+        },
+        {
           q: 'Де доступна підтримка?',
           a: `Напишіть на ${supportEmail()} або в Telegram бот.`,
         },
@@ -85,6 +89,10 @@ export default async function HelpPage({ searchParams }: PageProps) {
           a: 'Перейдите в раздел бизнеса после входа и создайте профиль компании с описанием, городом и контактами.',
         },
         {
+          q: 'Чем отличается личное и бизнес-объявление?',
+          a: 'Личное публикуется от вашего имени. Бизнес — от витрины компании, когда профиль опубликован. В кабинете объявление можно перенести между профилями.',
+        },
+        {
           q: 'Где доступна поддержка?',
           a: `Напишите на ${supportEmail()} или в Telegram-бот.`,
         },
@@ -117,7 +125,7 @@ export default async function HelpPage({ searchParams }: PageProps) {
   return (
     <article className="tg-container py-8 sm:py-12">
       <div className="mx-auto max-w-3xl">
-        <h1 className="text-[28px] font-bold tracking-tight text-[var(--tg-ink)] sm:text-[36px]">
+        <h1 className="tg-page-title">
           {t.footerNav.help}
         </h1>
         <p className="mt-4 text-[15px] leading-relaxed text-[var(--tg-muted)]">

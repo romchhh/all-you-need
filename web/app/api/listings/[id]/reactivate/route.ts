@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSessionUserId } from '@/lib/session-user';
 import { prisma } from '@/lib/prisma';
-import { deductListingPackageForUser, refundListingPackageSlot } from '@/lib/listings';
+import { deductListingPackageForUser, refundListingPackageSlot, userHasPublishedBusiness } from '@/lib/listings';
 import { submitWebListingToModeration } from '@/lib/moderation/submit-to-moderation';
 import { listingContactError, userHasListingContact } from '@/lib/seller-contact';
 import { getRequestLang } from '@/lib/request-lang';
+import { apiError } from '@/lib/api-errors';
 
-const REACTIVATABLE = new Set(['deactivated', 'sold', 'expired', 'rejected']);
+const REACTIVATABLE = new Set(['deactivated', 'hidden', 'sold', 'expired', 'rejected']);
 
 export async function POST(
   _request: NextRequest,
@@ -31,12 +32,21 @@ export async function POST(
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
     const lang = await getRequestLang();
-    if (!(await userHasListingContact(userId, listing.profileType === 'business' ? 'business' : 'personal'))) {
+    const canUseBusiness = await userHasPublishedBusiness(userId);
+    const nextProfileType =
+      listing.profileType === 'business' && canUseBusiness ? 'business' : 'personal';
+    if (!(await userHasListingContact(userId, nextProfileType))) {
       return NextResponse.json({ error: listingContactError(lang), needsContact: true }, { status: 400 });
     }
     if (!REACTIVATABLE.has(listing.status)) {
       return NextResponse.json(
-        { error: 'Listing cannot be reactivated from current status' },
+        {
+          error: apiError(
+            lang,
+            'Це оголошення зараз не можна відновити.',
+            'Это объявление сейчас нельзя восстановить.',
+          ),
+        },
         { status: 400 },
       );
     }
@@ -44,7 +54,14 @@ export async function POST(
     const consumed = await deductListingPackageForUser(userId);
     if (!consumed) {
       return NextResponse.json(
-        { error: 'No available listings. Please purchase a package.', needsPackage: true },
+        {
+          error: apiError(
+            lang,
+            'Немає доступних публікацій. Купіть пакет оголошень.',
+            'Нет доступных публикаций. Купите пакет объявлений.',
+          ),
+          needsPackage: true,
+        },
         { status: 402 },
       );
     }
@@ -63,6 +80,7 @@ export async function POST(
           expiresAt,
           createdAt: now,
           updatedAt: now,
+          profileType: nextProfileType,
         },
       });
     } catch (error) {
@@ -80,6 +98,10 @@ export async function POST(
     });
   } catch (error) {
     console.error('[POST /api/listings/[id]/reactivate]', error);
-    return NextResponse.json({ error: 'Failed' }, { status: 500 });
+    const lang = await getRequestLang().catch(() => 'uk');
+    return NextResponse.json(
+      { error: apiError(lang, 'Не вдалося відновити оголошення', 'Не удалось восстановить объявление') },
+      { status: 500 },
+    );
   }
 }

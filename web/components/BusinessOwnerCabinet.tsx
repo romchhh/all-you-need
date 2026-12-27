@@ -46,6 +46,7 @@ type Props = {
   listingTab: BusinessListingTab;
   onListingTabChange: (tab: BusinessListingTab) => void;
   publicBusinessHref: string | null;
+  canUseBusiness?: boolean;
   renderListings: () => ReactNode;
 };
 
@@ -73,6 +74,7 @@ export function BusinessOwnerCabinet({
   listingTab,
   onListingTabChange,
   publicBusinessHref,
+  canUseBusiness = false,
   renderListings,
 }: Props) {
   const uk = lang === 'uk';
@@ -205,7 +207,7 @@ export function BusinessOwnerCabinet({
               <BusinessVisibilityButton published={businessProfile.isPublished !== false} lang={lang} />
             </div>
             <Link
-              href={`${withLang('/sell', lang)}?profileType=business`}
+              href={`${withLang('/sell', lang)}?profileType=${canUseBusiness ? 'business' : 'personal'}`}
               className="inline-flex h-11 flex-1 items-center justify-center rounded-full border border-[var(--tg-border)] text-[13px] font-semibold text-[var(--tg-ink)]"
             >
               {uk ? 'Нове оголошення' : 'Новое объявление'}

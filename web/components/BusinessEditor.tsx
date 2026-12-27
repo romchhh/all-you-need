@@ -235,9 +235,13 @@ export function BusinessEditor({
       const ok = await saveProfile();
       if (!ok) return;
       setInfo(
-        uk
-          ? 'Збережено як чернетку. Опублікуйте після оплати підписки.'
-          : 'Сохранено как черновик. Опубликуйте после оплаты подписки.',
+        status === 'active'
+          ? uk
+            ? 'Збережено.'
+            : 'Сохранено.'
+          : uk
+            ? 'Збережено. Опублікуйте безкоштовний Business або оформіть Pro.'
+            : 'Сохранено. Опубликуйте бесплатный Business или оформите Pro.',
       );
       router.refresh();
     } catch {
@@ -341,7 +345,7 @@ export function BusinessEditor({
   }
 
   return (
-    <form onSubmit={onSubmit} className="mx-auto max-w-5xl space-y-4 pb-10">
+    <form onSubmit={onSubmit} className="mx-auto max-w-5xl space-y-4 pb-28">
       <div className="mb-2">
         <h1 className="tg-page-title">{t.businessCabinet}</h1>
         <p className="tg-page-lead">
@@ -866,8 +870,12 @@ export function BusinessEditor({
             ? 'Зберігаємо…'
             : 'Сохраняем…'
           : uk
-            ? 'Зберегти чернетку'
-            : 'Сохранить черновик'}
+            ? isActive
+              ? 'Зберегти зміни'
+              : 'Зберегти чернетку'
+            : isActive
+              ? 'Сохранить изменения'
+              : 'Сохранить черновик'}
       </button>
 
       <section
@@ -1063,6 +1071,34 @@ export function BusinessEditor({
           {uk ? 'До профілю' : 'К профилю'}
         </a>
       </p>
+
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--tg-border)] bg-white/95 py-3 backdrop-blur-md safe-bottom">
+        <div className="tg-container flex gap-2">
+          <a
+            href={withLang('/profile', lang)}
+            className="inline-flex h-12 flex-1 items-center justify-center rounded-full border border-[var(--tg-border)] text-sm font-semibold text-[var(--tg-ink)]"
+          >
+            {uk ? 'Скасувати' : 'Отмена'}
+          </a>
+          <button
+            type="submit"
+            disabled={loading || paying}
+            className="tg-btn-lime h-12 flex-1 justify-center text-sm disabled:opacity-50"
+          >
+            {loading
+              ? uk
+                ? 'Зберігаємо…'
+                : 'Сохраняем…'
+              : uk
+                ? isActive
+                  ? 'Зберегти'
+                  : 'Зберегти чернетку'
+                : isActive
+                  ? 'Сохранить'
+                  : 'Сохранить черновик'}
+          </button>
+        </div>
+      </div>
     </form>
   );
 }

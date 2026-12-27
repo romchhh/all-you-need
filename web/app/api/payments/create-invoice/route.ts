@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSessionUserId } from '@/lib/session-user';
-import { createMonobankInvoiceForUser } from '@/lib/payments/monobank';
+import { createMonobankInvoiceForUser, monobankUserError } from '@/lib/payments/monobank';
+import { getRequestLang } from '@/lib/request-lang';
 
 /**
  * Balance top-up only.
@@ -39,9 +40,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(result);
   } catch (error) {
     console.error('[POST /api/payments/create-invoice]', error);
+    const lang = (await getRequestLang()) === 'ru' ? 'ru' : 'uk';
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Internal server error' },
-      { status: 500 },
+      { error: monobankUserError(error, lang) },
+      { status: 502 },
     );
   }
 }

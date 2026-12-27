@@ -9,16 +9,25 @@ export function CitySubscriptionsManager({ lang }: { lang: string }) {
   const [cities, setCities] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
   const [extraCity, setExtraCity] = useState('');
 
   async function load() {
-    const res = await fetch('/api/city-subscriptions');
-    if (!res.ok) {
-      setError(uk ? 'Не вдалося завантажити' : 'Не удалось загрузить');
-      return;
+    setLoading(true);
+    try {
+      const res = await fetch('/api/city-subscriptions');
+      if (!res.ok) {
+        setError(uk ? 'Не вдалося завантажити' : 'Не удалось загрузить');
+        return;
+      }
+      const data = await res.json();
+      setCities(data.cities || []);
+      setError('');
+    } catch {
+      setError(uk ? 'Помилка мережі' : 'Ошибка сети');
+    } finally {
+      setLoading(false);
     }
-    const data = await res.json();
-    setCities(data.cities || []);
   }
 
   useEffect(() => {
@@ -59,6 +68,9 @@ export function CitySubscriptionsManager({ lang }: { lang: string }) {
     <div>
       {error ? (
         <p className="mb-4 rounded-2xl bg-red-50 px-4 py-3 text-[13px] text-red-600">{error}</p>
+      ) : null}
+      {loading ? (
+        <p className="mb-4 text-[13px] text-[var(--tg-muted)]">{uk ? 'Завантажуємо…' : 'Загружаем…'}</p>
       ) : null}
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end">
         <div className="min-w-0 flex-1">

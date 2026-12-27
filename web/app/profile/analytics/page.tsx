@@ -37,23 +37,30 @@ export default async function ProfileAnalyticsPage({ searchParams }: PageProps) 
     );
   }
 
-  const listings = await prisma.listing.findMany({
-    where: { userId: user.id },
-    select: {
-      id: true,
-      title: true,
-      status: true,
-      views: true,
-      promotionType: true,
-      promotionEnds: true,
-    },
-    orderBy: { views: 'desc' },
-    take: 50,
-  });
+  const [listings, totals] = await Promise.all([
+    prisma.listing.findMany({
+      where: { userId: user.id },
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        views: true,
+        profileType: true,
+        promotionType: true,
+        promotionEnds: true,
+      },
+      orderBy: { views: 'desc' },
+      take: 100,
+    }),
+    prisma.listing.findMany({
+      where: { userId: user.id },
+      select: { status: true, views: true, promotionType: true, promotionEnds: true },
+    }),
+  ]);
 
-  const totalViews = listings.reduce((s, l) => s + (l.views || 0), 0);
-  const activeCount = listings.filter((l) => l.status === 'active' || l.status === 'approved').length;
-  const promoCount = listings.filter(
+  const totalViews = totals.reduce((s, l) => s + (l.views || 0), 0);
+  const activeCount = totals.filter((l) => l.status === 'active' || l.status === 'approved').length;
+  const promoCount = totals.filter(
     (l) => l.promotionType && l.promotionEnds && l.promotionEnds > new Date(),
   ).length;
 
@@ -65,36 +72,40 @@ export default async function ProfileAnalyticsPage({ searchParams }: PageProps) 
       >
         ← {uk ? 'До профілю' : 'К профилю'}
       </Link>
-      <h1 className="mt-2 text-[28px] font-bold tracking-tight text-[var(--tg-ink)]">
+      <h1 className="tg-page-title mt-2">
         {uk ? 'Аналітика оголошень' : 'Аналитика объявлений'}
       </h1>
+      <p className="tg-page-lead">
+        {uk ? 'Перегляди, статуси і реклама ваших оголошень.' : 'Просмотры, статусы и реклама ваших объявлений.'}
+      </p>
 
-      <div className="mt-6 grid grid-cols-3 gap-3">
-        <div className="rounded-[20px] border border-[var(--tg-border)] bg-white px-4 py-4">
-          <p className="text-[11px] uppercase tracking-wide text-[var(--tg-muted)]">
+      <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="rounded-[22px] bg-[var(--tg-surface)] px-4 py-4">
+          <p className="text-[12px] font-semibold text-[var(--tg-olive)]">
             {uk ? 'Перегляди' : 'Просмотры'}
           </p>
-          <p className="mt-1 text-[24px] font-bold text-[var(--tg-ink)]">{totalViews}</p>
+          <p className="mt-1 text-[28px] font-bold tracking-tight text-[var(--tg-ink)]">{totalViews}</p>
         </div>
-        <div className="rounded-[20px] border border-[var(--tg-border)] bg-white px-4 py-4">
-          <p className="text-[11px] uppercase tracking-wide text-[var(--tg-muted)]">
+        <div className="rounded-[22px] bg-[var(--tg-surface)] px-4 py-4">
+          <p className="text-[12px] font-semibold text-[var(--tg-olive)]">
             {uk ? 'Активні' : 'Активные'}
           </p>
-          <p className="mt-1 text-[24px] font-bold text-[var(--tg-ink)]">{activeCount}</p>
+          <p className="mt-1 text-[28px] font-bold tracking-tight text-[var(--tg-ink)]">{activeCount}</p>
         </div>
-        <div className="rounded-[20px] border border-[var(--tg-border)] bg-white px-4 py-4">
-          <p className="text-[11px] uppercase tracking-wide text-[var(--tg-muted)]">
+        <div className="rounded-[22px] bg-[var(--tg-surface)] px-4 py-4">
+          <p className="text-[12px] font-semibold text-[var(--tg-olive)]">
             {uk ? 'З рекламою' : 'С рекламой'}
           </p>
-          <p className="mt-1 text-[24px] font-bold text-[var(--tg-ink)]">{promoCount}</p>
+          <p className="mt-1 text-[28px] font-bold tracking-tight text-[var(--tg-ink)]">{promoCount}</p>
         </div>
       </div>
 
       <div className="mt-8 overflow-x-auto rounded-[24px] border border-[var(--tg-border)] bg-white">
-        <table className="w-full min-w-[520px] text-left text-[13px]">
+        <table className="w-full min-w-[640px] text-left text-[13px]">
           <thead className="bg-[var(--tg-surface)] text-[11px] uppercase tracking-wide text-[var(--tg-muted)]">
             <tr>
               <th className="px-4 py-3 font-semibold">{uk ? 'Оголошення' : 'Объявление'}</th>
+              <th className="px-4 py-3 font-semibold">{uk ? 'Профіль' : 'Профиль'}</th>
               <th className="px-4 py-3 font-semibold">{uk ? 'Статус' : 'Статус'}</th>
               <th className="px-4 py-3 font-semibold">{uk ? 'Перегляди' : 'Просмотры'}</th>
               <th className="px-4 py-3 font-semibold">{uk ? 'Реклама' : 'Реклама'}</th>
@@ -111,6 +122,11 @@ export default async function ProfileAnalyticsPage({ searchParams }: PageProps) 
                     {l.title}
                   </Link>
                 </td>
+                <td className="px-4 py-3">
+                  <span className="tg-chip h-6 px-2 text-[11px]">
+                    {l.profileType === 'business' ? (uk ? 'Бізнес' : 'Бизнес') : uk ? 'Особисте' : 'Личное'}
+                  </span>
+                </td>
                 <td className="px-4 py-3 text-[var(--tg-muted)]">{formatListingStatus(l.status, lang)}</td>
                 <td className="px-4 py-3 font-semibold text-[var(--tg-ink)]">{l.views || 0}</td>
                 <td className="px-4 py-3 text-[var(--tg-muted)]">
@@ -122,7 +138,7 @@ export default async function ProfileAnalyticsPage({ searchParams }: PageProps) 
             ))}
             {listings.length === 0 ? (
               <tr>
-                <td colSpan={4} className="px-4 py-8 text-center text-[var(--tg-muted)]">
+                <td colSpan={5} className="px-4 py-8 text-center text-[var(--tg-muted)]">
                   {uk ? 'Поки немає оголошень' : 'Пока нет объявлений'}
                 </td>
               </tr>

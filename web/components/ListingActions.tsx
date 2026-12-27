@@ -96,7 +96,7 @@ export function ListingActions({
           aria-label={favoritesLabel}
           aria-pressed={favorited}
         >
-          <Heart size={18} className={favorited ? 'fill-red-500 text-red-500' : ''} />
+          <Heart size={18} className={favorited ? 'fill-[var(--tg-olive)] text-[var(--tg-olive)]' : ''} />
         </button>
       </div>
 

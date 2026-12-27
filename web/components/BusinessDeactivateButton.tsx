@@ -67,7 +67,13 @@ export function BusinessDeactivateButton({ lang }: { lang: string }) {
       {error ? <p className="mt-2 text-[12px] text-red-600">{error}</p> : null}
       {open ? (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4 sm:items-center">
-          <div className="w-full max-w-md rounded-[28px] bg-white p-5">
+          <button
+            type="button"
+            className="absolute inset-0"
+            aria-label={uk ? 'Скасувати' : 'Отмена'}
+            onClick={() => setOpen(false)}
+          />
+          <div className="relative w-full max-w-md rounded-[28px] bg-white p-5 shadow-[0_24px_60px_rgba(30,32,29,0.22)]">
             <h3 className="text-[20px] font-bold tracking-tight text-[var(--tg-ink)]">
               {uk ? 'Призупинити профіль' : 'Приостановить профиль'}
             </h3>
@@ -76,17 +82,32 @@ export function BusinessDeactivateButton({ lang }: { lang: string }) {
                 ? 'Вітрина сховається. Оберіть, які оголошення повернути в особистий профіль. Оголошення з активною бізнес-рекламою залишаться на бізнесі.'
                 : 'Витрина скроется. Выберите, какие объявления вернуть в личный профиль. Объявления с активной бизнес-рекламой останутся на бизнесе.'}
             </p>
-            <div className="mt-4 max-h-64 space-y-2 overflow-y-auto">
+            {rows.some((row) => !row.locked) ? (
+              <div className="mt-3 flex gap-3 text-[12px] font-semibold text-[var(--tg-olive)]">
+                <button
+                  type="button"
+                  onClick={() => setSelected(rows.filter((row) => !row.locked).map((row) => row.id))}
+                >
+                  {uk ? 'Обрати всі' : 'Выбрать все'}
+                </button>
+                <button type="button" onClick={() => setSelected([])}>
+                  {uk ? 'Зняти вибір' : 'Снять выбор'}
+                </button>
+              </div>
+            ) : null}
+            <div className="mt-4 max-h-64 space-y-1.5 overflow-y-auto">
               {rows.length === 0 ? (
                 <p className="text-[13px] text-[var(--tg-muted)]">
                   {uk ? 'Бізнес-оголошень немає.' : 'Бизнес-объявлений нет.'}
                 </p>
               ) : (
                 rows.map((row) => (
-                  <label key={row.id} className="flex items-start gap-2 text-[13px] text-[var(--tg-ink)]">
+                  <label
+                    key={row.id}
+                    className="tg-check-row w-full rounded-xl px-2 py-1.5 text-[13px] text-[var(--tg-ink)] hover:bg-[var(--tg-surface)]"
+                  >
                     <input
                       type="checkbox"
-                      className="mt-0.5"
                       disabled={row.locked}
                       checked={row.locked ? false : selected.includes(row.id)}
                       onChange={() =>

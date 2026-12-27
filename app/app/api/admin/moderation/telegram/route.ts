@@ -440,7 +440,12 @@ export async function POST(request: NextRequest) {
         });
 
         // Перевіряємо реферальну винагороду (асинхронно, не блокуємо відповідь)
-        fetch('/api/referral/check', {
+        const referralBase =
+          process.env.WEBAPP_URL ||
+          process.env.NEXT_PUBLIC_WEBAPP_URL ||
+          process.env.NEXT_PUBLIC_BASE_URL ||
+          request.nextUrl.origin;
+        fetch(`${referralBase.replace(/\/$/, '')}/api/referral/check`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ telegramId: listing.telegramId.toString() }),

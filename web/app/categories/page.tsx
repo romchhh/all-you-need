@@ -34,7 +34,7 @@ export default async function CategoriesPage({ searchParams }: PageProps) {
 
   return (
     <div className="tg-container py-8 sm:py-12">
-      <h1 className="text-[28px] font-bold tracking-tight text-[var(--tg-ink)] sm:text-[40px]">
+      <h1 className="tg-page-title">
         {t.allCategories}
       </h1>
       <p className="mt-2 max-w-xl text-[14px] text-[var(--tg-muted)] sm:text-[15px]">

@@ -31,6 +31,7 @@ export default function TelegramModerationPage() {
   const [rejectionReason, setRejectionReason] = useState('');
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     fetchListings();
@@ -44,14 +45,17 @@ export default function TelegramModerationPage() {
         const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
         console.error('Failed to fetch listings:', errorData.error);
         setListings([]);
+        setError('Не вдалося завантажити чергу Telegram');
         return;
       }
       
       const data = await response.json();
       setListings(data.listings || []);
+      setError('');
     } catch (error) {
       console.error('Error fetching listings:', error);
       setListings([]);
+      setError('Помилка підключення до сервера');
     } finally {
       setLoading(false);
     }
@@ -138,7 +142,7 @@ export default function TelegramModerationPage() {
   const getImageUrl = (images: string) => {
     // Telegram file_id не можна використовувати як URL
     // Тут можна додати API endpoint для отримання фото через Telegram Bot API
-    return '/placeholder.png';
+    return '/images/mini-logo-placeholder.png';
   };
 
   if (loading) {
@@ -180,6 +184,12 @@ export default function TelegramModerationPage() {
         </div>
       </header>
 
+      {error ? (
+        <div className="rounded-lg border border-[#FDEBEC] bg-[#FDEBEC] px-4 py-3 text-sm text-[#9F2F2D]">
+          {error}
+        </div>
+      ) : null}
+
       {listings.length === 0 ? (
         <div className="rounded-lg border border-dashed border-[#EAEAEA] bg-white px-6 py-14 text-center">
           <h2 className="text-base font-semibold text-[#1A1A1A]">
@@ -210,8 +220,8 @@ export default function TelegramModerationPage() {
                         {listing.price} {listing.currency || 'EUR'}
                       </p>
                       <p className="mt-2 line-clamp-2 text-sm text-[#787774]">
-                        {listing.description.substring(0, 200)}
-                        {listing.description.length > 200 && '...'}
+                        {(listing.description || '').substring(0, 200)}
+                        {(listing.description || '').length > 200 && '...'}
                       </p>
                     </div>
 

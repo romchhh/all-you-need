@@ -124,7 +124,7 @@ export function ProfileWallet({
       <div className="px-5 pb-2 pt-5 sm:px-6 sm:pt-6">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#C8E6A0]/80">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--tg-lime)]/80">
               {uk ? 'Гаманець' : 'Кошелёк'}
             </p>
             <h2 className="mt-1 text-[22px] font-bold tracking-tight sm:text-[24px]">
@@ -132,14 +132,14 @@ export function ProfileWallet({
             </h2>
           </div>
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/15 bg-white/5">
-            <Wallet size={20} className="text-[#C8E6A0]" />
+            <Wallet size={20} className="text-[var(--tg-lime)]" />
           </div>
         </div>
 
         <div className="mt-5 grid grid-cols-2 gap-3">
           <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3.5">
             <p className="text-[12px] text-white/55">{uk ? 'Баланс' : 'Баланс'}</p>
-            <p className="mt-1 text-[26px] font-bold leading-none tracking-tight text-[#C8E6A0]">
+            <p className="mt-1 text-[26px] font-bold leading-none tracking-tight text-[var(--tg-lime)]">
               €{balance.toFixed(2)}
             </p>
           </div>
@@ -162,7 +162,7 @@ export function ProfileWallet({
             onClick={() => setPanel('topup')}
             className={`flex-1 rounded-xl px-3 py-2.5 text-[13px] font-semibold transition-colors ${
               panel === 'topup'
-                ? 'bg-[#C8E6A0] text-[#1a1a1a]'
+                ? 'bg-[var(--tg-lime)] text-[var(--tg-ink)]'
                 : 'text-white/65 hover:text-white'
             }`}
           >
@@ -173,7 +173,7 @@ export function ProfileWallet({
             onClick={() => setPanel('packages')}
             className={`flex-1 rounded-xl px-3 py-2.5 text-[13px] font-semibold transition-colors ${
               panel === 'packages'
-                ? 'bg-[#C8E6A0] text-[#1a1a1a]'
+                ? 'bg-[var(--tg-lime)] text-[var(--tg-ink)]'
                 : 'text-white/65 hover:text-white'
             }`}
           >
@@ -189,7 +189,7 @@ export function ProfileWallet({
           </p>
         ) : null}
         {info ? (
-          <p className="mb-4 rounded-2xl border border-[#C8E6A0]/30 bg-[#C8E6A0]/10 px-3.5 py-2.5 text-[13px] text-[#C8E6A0]">
+          <p className="mb-4 rounded-2xl border border-[var(--tg-lime)]/30 bg-[var(--tg-lime)]/10 px-3.5 py-2.5 text-[13px] text-[var(--tg-lime)]">
             {info}
           </p>
         ) : null}
@@ -210,7 +210,7 @@ export function ProfileWallet({
                   onClick={() => setTopUp(a)}
                   className={`rounded-xl border-2 px-2 py-3 text-[15px] font-bold transition-all ${
                     topUp === a
-                      ? 'scale-[1.02] border-[#C8E6A0] bg-[#C8E6A0] text-[#1a1a1a] shadow-md'
+                      ? 'scale-[1.02] border-[var(--tg-lime)] bg-[var(--tg-lime)] text-[var(--tg-ink)] shadow-md'
                       : 'border-white/15 bg-white/[0.04] text-white hover:border-white/35'
                   }`}
                 >
@@ -222,7 +222,7 @@ export function ProfileWallet({
               type="button"
               disabled={busy}
               onClick={() => void topUpBalance()}
-              className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#C8E6A0] text-[14px] font-semibold text-[#1a1a1a] transition-opacity hover:opacity-90 disabled:opacity-50"
+              className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[var(--tg-lime)] text-[14px] font-semibold text-[var(--tg-ink)] transition-opacity hover:opacity-90 disabled:opacity-50"
             >
               {busy ? <Loader2 size={16} className="animate-spin" /> : null}
               {uk ? `Оплатити €${topUp}` : `Оплатить €${topUp}`}
@@ -251,7 +251,7 @@ export function ProfileWallet({
                     onClick={() => setPack(key)}
                     className={`flex w-full items-center justify-between gap-3 rounded-2xl border-2 px-4 py-3.5 text-left transition-all ${
                       selected
-                        ? 'scale-[1.01] border-[#C8E6A0] bg-[#C8E6A0]/15 shadow-md'
+                        ? 'scale-[1.01] border-[var(--tg-lime)] bg-[var(--tg-lime)]/15 shadow-md'
                         : 'border-white/12 bg-white/[0.03] hover:border-white/30'
                     }`}
                   >
@@ -261,23 +261,23 @@ export function ProfileWallet({
                           {p.count} {uk ? 'оголошень' : 'объявлений'}
                         </span>
                         {meta.badge ? (
-                          <span className="rounded-full border border-[#C8E6A0]/35 bg-[#C8E6A0]/15 px-2 py-0.5 text-[10px] font-semibold text-[#C8E6A0]">
+                          <span className="rounded-full border border-[var(--tg-lime)]/35 bg-[var(--tg-lime)]/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--tg-lime)]">
                             {uk ? meta.badge.uk : meta.badge.ru}
                           </span>
                         ) : null}
                       </div>
                       {meta.save ? (
-                        <p className="mt-1 text-[12px] text-[#C8E6A0]/80">
+                        <p className="mt-1 text-[12px] text-[var(--tg-lime)]/80">
                           {uk ? 'від' : 'от'} {meta.save} / шт
                         </p>
                       ) : null}
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
-                      <span className="text-[18px] font-bold text-[#C8E6A0]">
+                      <span className="text-[18px] font-bold text-[var(--tg-lime)]">
                         €{p.price.toFixed(p.price % 1 ? 1 : 0)}
                       </span>
                       {selected ? (
-                        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#C8E6A0] text-[#1a1a1a]">
+                        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--tg-lime)] text-[var(--tg-ink)]">
                           <Check size={14} strokeWidth={3} />
                         </span>
                       ) : (
@@ -299,7 +299,7 @@ export function ProfileWallet({
                   onClick={() => setPayMethod('direct')}
                   className={`rounded-2xl border-2 px-3 py-3 text-left transition-all ${
                     payMethod === 'direct'
-                      ? 'border-[#C8E6A0] bg-[#C8E6A0]/15'
+                      ? 'border-[var(--tg-lime)] bg-[var(--tg-lime)]/15'
                       : 'border-white/12 bg-white/[0.03]'
                   }`}
                 >
@@ -313,7 +313,7 @@ export function ProfileWallet({
                   onClick={() => setPayMethod('balance')}
                   className={`rounded-2xl border-2 px-3 py-3 text-left transition-all ${
                     payMethod === 'balance'
-                      ? 'border-[#C8E6A0] bg-[#C8E6A0]/15'
+                      ? 'border-[var(--tg-lime)] bg-[var(--tg-lime)]/15'
                       : 'border-white/12 bg-white/[0.03]'
                   }`}
                 >
@@ -332,7 +332,7 @@ export function ProfileWallet({
               type="button"
               disabled={busy || (payMethod === 'balance' && !canPayFromBalance)}
               onClick={() => void buyPackage()}
-              className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#C8E6A0] text-[14px] font-semibold text-[#1a1a1a] transition-opacity hover:opacity-90 disabled:opacity-45"
+              className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[var(--tg-lime)] text-[14px] font-semibold text-[var(--tg-ink)] transition-opacity hover:opacity-90 disabled:opacity-45"
             >
               {busy ? <Loader2 size={16} className="animate-spin" /> : null}
               {payMethod === 'direct'

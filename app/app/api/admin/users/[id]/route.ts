@@ -325,7 +325,7 @@ export async function PATCH(
     await executeWithRetry(() =>
       prisma.$executeRawUnsafe(
         `UPDATE User SET isActive = ?, updatedAt = CURRENT_TIMESTAMP WHERE id = ?`,
-        isActive ? 1 : 0,
+        isActive,
         userId,
       ),
     );

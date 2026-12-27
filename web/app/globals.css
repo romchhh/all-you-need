@@ -143,11 +143,15 @@ img {
   background: var(--tg-lime);
   color: var(--tg-ink);
   font-weight: 600;
-  transition: background 0.15s ease;
+  transition: background 0.15s ease, transform 0.12s ease;
 }
 
 .tg-btn-lime:hover {
   background: var(--tg-lime-hover);
+}
+
+.tg-btn-lime:active {
+  transform: translateY(1px);
 }
 
 .tg-btn-lime-soft {

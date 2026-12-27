@@ -16,7 +16,6 @@ function TelegramIcon({ size = 13 }: { size?: number }) {
 export function SiteFooter({ lang, t }: { lang: Lang; t: WebLocale }) {
   const botUrl = telegramUrl();
   const igUrl = instagramUrl();
-  const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=120x120&color=E5E5E4&bgcolor=1F211E&data=${encodeURIComponent(botUrl)}`;
   const L = (path: string) => withLang(path, lang);
 
   return (
@@ -62,10 +61,6 @@ export function SiteFooter({ lang, t }: { lang: Lang; t: WebLocale }) {
             </nav>
 
             <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-center">
-              <div className="inline-flex rounded-lg border border-[var(--tg-footer-qr-border)] bg-[var(--tg-footer-qr)] p-1.5">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={qrSrc} alt="QR" width={64} height={64} className="h-16 w-16" />
-              </div>
               <div className="max-w-[220px] text-center sm:text-left">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white">
                   {t.footerPhoneTitle}

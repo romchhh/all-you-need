@@ -9,7 +9,7 @@ import {
   processPackagePurchaseFromBalance,
   createPackagePurchaseRecord,
 } from '@/lib/payments/paymentHelpers';
-import { createMonobankInvoiceForUser } from '@/lib/payments/monobank';
+import { createMonobankInvoiceForUser, monobankUserError } from '@/lib/payments/monobank';
 
 export async function GET() {
   try {
@@ -101,8 +101,8 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('[POST /api/listings/packages]', error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed' },
-      { status: 500 },
+      { error: monobankUserError(error, 'uk') },
+      { status: 502 },
     );
   }
 }

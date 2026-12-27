@@ -221,7 +221,13 @@ export async function GET(
       images = [];
     }
 
-    const tags = listing.tags ? (typeof listing.tags === 'string' ? JSON.parse(listing.tags) : listing.tags) : [];
+    let tags: unknown[] = [];
+    try {
+      if (typeof listing.tags === 'string' && listing.tags.trim()) tags = JSON.parse(listing.tags);
+      else if (Array.isArray(listing.tags)) tags = listing.tags;
+    } catch {
+      tags = [];
+    }
 
     const formattedListing = {
       id: listing.id,

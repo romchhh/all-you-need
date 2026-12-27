@@ -264,6 +264,7 @@ export async function GET(request: NextRequest) {
         );
       } else {
         console.error('[Admin Listings] Error fetching marketplace listings:', error);
+        throw error;
       }
     }
 

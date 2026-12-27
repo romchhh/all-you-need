@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { Check, CircleAlert, Loader2 } from 'lucide-react';
 import { withLang } from '@/lib/locale-path';
 
 export function PaymentSuccessClient({
@@ -20,9 +21,7 @@ export function PaymentSuccessClient({
   homeLabel: string;
 }) {
   const uk = lang === 'uk';
-  const [status, setStatus] = useState<'checking' | 'success' | 'pending' | 'error'>(
-    invoiceId ? 'checking' : 'success',
-  );
+  const [status, setStatus] = useState<'checking' | 'success' | 'pending' | 'error'>('checking');
 
   useEffect(() => {
     let cancelled = false;
@@ -106,15 +105,21 @@ export function PaymentSuccessClient({
 
   return (
     <section className="relative w-full max-w-[420px] rounded-[24px] border border-[var(--tg-border)] bg-white p-8 text-center shadow-[0_24px_60px_-40px_rgba(0,0,0,0.35)]">
-      <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--tg-lime)] text-2xl font-bold text-[var(--tg-ink)]">
-        {status === 'checking' ? '…' : '✓'}
+      <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--tg-lime)] text-[var(--tg-ink)]">
+        {status === 'success' ? (
+          <Check size={26} strokeWidth={2.5} aria-hidden />
+        ) : status === 'error' ? (
+          <CircleAlert size={26} aria-hidden />
+        ) : (
+          <Loader2 size={24} className="animate-spin" aria-hidden />
+        )}
       </div>
       <h1 className="text-[24px] font-bold tracking-tight text-[var(--tg-ink)]">{title}</h1>
       <p className="mt-3 text-[14px] leading-relaxed text-[var(--tg-muted)]">{hint}</p>
       <div className="mt-8 flex flex-col gap-2">
         <Link
           href={withLang('/profile', lang)}
-          className="rounded-full bg-[var(--tg-lime)] px-5 py-3.5 text-[14px] font-semibold text-[var(--tg-ink)]"
+          className="tg-btn-lime justify-center px-5 py-3.5 text-[14px]"
         >
           {profileLabel}
         </Link>

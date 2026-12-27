@@ -251,6 +251,23 @@ export default function FinancesPage() {
         </section>
       ) : null}
 
+      {stats.dailyStats.length > 0 ? (
+        <section className="rounded-lg border border-[#EAEAEA] bg-white p-4">
+          <h2 className="text-sm font-semibold text-[#1A1A1A]">Щоденні надходження</h2>
+          <div className="mt-3 divide-y divide-[#F0EFEC]">
+            {stats.dailyStats.slice(0, 31).map((row) => (
+              <div key={`${row.date}-${row.type}`} className="flex items-center justify-between gap-3 py-2.5">
+                <p className="text-sm text-[#1A1A1A]">
+                  {row.date}
+                  <span className="ml-2 text-xs text-[#787774]">{row.type}</span>
+                </p>
+                <p className="text-sm font-semibold tabular-nums text-[#1A1A1A]">{formatCurrency(row.amount)}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
       <section className="rounded-lg border border-[#EAEAEA] bg-white p-4">
         <h2 className="text-sm font-semibold text-[#1A1A1A]">Структура доходу</h2>
         <div className="mt-3 divide-y divide-[#F0EFEC]">

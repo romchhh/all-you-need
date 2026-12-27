@@ -252,6 +252,13 @@ export default function AdminUsersPage() {
             </tr>
           </thead>
           <tbody>
+            {users.length === 0 ? (
+              <tr>
+                <td colSpan={9} className="px-3 py-8 text-center text-sm text-[#787774]">
+                  Користувачів за цими фільтрами немає
+                </td>
+              </tr>
+            ) : null}
             {users.map((user) => (
               <tr key={user.id} className="border-b border-[#F0EFEC] last:border-0">
                 <td className="px-3 py-2.5 text-sm tabular-nums text-[#787774]">{user.id}</td>
@@ -294,7 +301,7 @@ export default function AdminUsersPage() {
                   {user.telegramId || user.email || '—'}
                 </td>
                 <td className="px-3 py-2.5 text-sm tabular-nums text-[#1A1A1A]">
-                  {user.rating.toFixed(1)} ({user.reviewsCount})
+                  {Number(user.rating || 0).toFixed(1)} ({user.reviewsCount || 0})
                 </td>
                 <td className="px-3 py-2.5 text-sm tabular-nums text-[#1A1A1A]">
                   {user.activeListingsCount} / {user.listingsCount}
@@ -321,6 +328,11 @@ export default function AdminUsersPage() {
       </div>
 
       <div className="space-y-2 lg:hidden">
+        {users.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-[#EAEAEA] bg-white px-4 py-8 text-center text-sm text-[#787774]">
+            Користувачів за цими фільтрами немає
+          </p>
+        ) : null}
         {users.map((user) => (
           <div key={user.id} className="rounded-lg border border-[#EAEAEA] bg-white p-3">
             <div className="flex items-start gap-3">

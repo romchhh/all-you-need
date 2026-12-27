@@ -6,7 +6,8 @@ import { ArrowDownLeft, ChevronRight, LayoutGrid } from 'lucide-react';
 import { CATEGORY_MENU, findMenuCategory, type MenuCategory } from '@/lib/category-menu';
 import { formatSubcategoryLabel } from '@/lib/listing-labels';
 import type { Lang } from '@/lib/i18n';
-import { withLang } from '@/lib/locale-path';
+import { stripLocalePrefix, withLang } from '@/lib/locale-path';
+import { usePathname } from 'next/navigation';
 import type { WebLocale } from '@/locales/ru';
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
 
@@ -300,6 +301,8 @@ export function CategoriesNavMobile({
   onOpenCategories?: () => void;
 }) {
   const navRef = useRef<HTMLDivElement>(null);
+  const pathname = stripLocalePrefix(usePathname() || '/');
+  const activeSlug = pathname.startsWith('/c/') ? pathname.slice(3).split('/')[0] : '';
 
   return (
     <nav className="border-b border-[var(--tg-border)] bg-white md:hidden">
@@ -317,17 +320,27 @@ export function CategoriesNavMobile({
               <LayoutGrid size={14} strokeWidth={1.8} aria-hidden />
               {t.allCategories}
             </button>
-            <span className="pointer-events-none absolute inset-x-1 bottom-0 h-[2.5px] rounded-full bg-[var(--tg-ink)]" />
+            {!activeSlug ? (
+              <span className="pointer-events-none absolute inset-x-1 bottom-0 h-[2.5px] rounded-full bg-[var(--tg-ink)]" />
+            ) : null}
           </div>
-          {CATEGORY_MENU.filter((c) => c.id !== 'free').map((item) => (
-            <Link
-              key={item.id}
-              href={withLang(item.href, lang)}
-              className="inline-flex h-8 shrink-0 items-center px-2.5 text-[14px] font-medium text-[var(--tg-olive)]/80"
-            >
-              {categoryTitle(item, t)}
-            </Link>
-          ))}
+          {CATEGORY_MENU.filter((c) => c.id !== 'free').map((item) => {
+            const active = activeSlug === item.id || item.href === `/c/${activeSlug}`;
+            return (
+              <Link
+                key={item.id}
+                href={withLang(item.href, lang)}
+                className={`relative inline-flex h-12 shrink-0 items-center px-2.5 text-[14px] font-medium ${
+                  active ? 'text-[var(--tg-ink)]' : 'text-[var(--tg-olive)]/80'
+                }`}
+              >
+                {categoryTitle(item, t)}
+                {active ? (
+                  <span className="pointer-events-none absolute inset-x-1 bottom-0 h-[2.5px] rounded-full bg-[var(--tg-ink)]" />
+                ) : null}
+              </Link>
+            );
+          })}
         </div>
       </div>
     </nav>
