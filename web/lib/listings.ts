@@ -1,4 +1,4 @@
-import { ensureCreatedViaColumn, prisma } from '@/lib/prisma';
+import { ensureBusinessModerationColumns, ensureCreatedViaColumn, prisma } from '@/lib/prisma';
 import { cityLabel } from '@/lib/cities';
 import { categoryListingWhere, JOB_SUBCATEGORIES, WEB_CATEGORIES } from '@/lib/categories';
 import { formatPriceLabel, formatRelativeTime } from '@/lib/listing-format';
@@ -97,7 +97,7 @@ const listingCardSelect = {
   user: {
     select: {
       businessProfile: {
-        select: { isPublished: true, subscriptionStatus: true },
+        select: { isPublished: true, subscriptionStatus: true, moderationStatus: true },
       },
     },
   },
@@ -105,7 +105,10 @@ const listingCardSelect = {
 
 export function effectiveListingProfileType(
   profileType: string | null | undefined,
-  businessProfile: { isPublished: boolean; subscriptionStatus: string | null } | null | undefined,
+  businessProfile:
+    | { isPublished: boolean; subscriptionStatus: string | null; moderationStatus?: string | null }
+    | null
+    | undefined,
 ): 'personal' | 'business' {
   return profileType === 'business' && isBusinessProfilePubliclyVisible(businessProfile)
     ? 'business'
@@ -192,7 +195,11 @@ function mapCard(
     expiresAt?: Date | null;
     rejectionReason?: string | null;
     user?: {
-      businessProfile: { isPublished: boolean; subscriptionStatus: string | null } | null;
+      businessProfile: {
+        isPublished: boolean;
+        subscriptionStatus: string | null;
+        moderationStatus?: string | null;
+      } | null;
     } | null;
   },
   lang: Lang,
@@ -419,6 +426,7 @@ export async function listCatalog(opts: CatalogQuery): Promise<WebListingCard[]>
   const limit = opts.limit ?? 24;
   const offset = opts.offset ?? 0;
   try {
+    await ensureBusinessModerationColumns();
     const where = catalogWhere(opts);
 
     if (!opts.userId) {
@@ -638,6 +646,7 @@ const listingDetailSelect = {
           city: true,
           isPublished: true,
           subscriptionStatus: true,
+          moderationStatus: true,
           createdAt: true,
         },
       },
@@ -646,6 +655,7 @@ const listingDetailSelect = {
 } as const;
 
 export async function getListingDetail(id: number, lang: Lang): Promise<ListingDetail | null> {
+  await ensureBusinessModerationColumns();
   try {
     // Explicit select: avoid selecting columns that may not be migrated yet (e.g. createdVia).
     const row = await prisma.listing.findUnique({
@@ -813,7 +823,7 @@ export async function listSimilarForListing(
         user: {
           select: {
             businessProfile: {
-              select: { isPublished: true, subscriptionStatus: true },
+              select: { isPublished: true, subscriptionStatus: true, moderationStatus: true },
             },
           },
         },
@@ -925,9 +935,10 @@ export async function refundListingPackageSlot(
 }
 
 export async function userHasPublishedBusiness(userId: number): Promise<boolean> {
+  await ensureBusinessModerationColumns();
   const biz = await prisma.businessProfile.findUnique({
     where: { userId },
-    select: { isPublished: true, subscriptionStatus: true },
+    select: { isPublished: true, subscriptionStatus: true, moderationStatus: true },
   });
   return isBusinessProfilePubliclyVisible(biz);
 }
@@ -936,7 +947,7 @@ export async function userHasPublishedBusiness(userId: number): Promise<boolean>
 export async function applyManualBusinessListings(userId: number): Promise<void> {
   const biz = await prisma.businessProfile.findUnique({
     where: { userId },
-    select: { linkedListingIds: true, isPublished: true, subscriptionStatus: true },
+    select: { linkedListingIds: true, isPublished: true, subscriptionStatus: true, moderationStatus: true },
   });
   if (!isBusinessProfilePubliclyVisible(biz) || !biz) return;
   const config = parseListingDisplayConfig(biz.linkedListingIds);
@@ -1000,6 +1011,7 @@ export async function createListingForUser(
   } as const;
 
   await ensureCreatedViaColumn();
+  await ensureBusinessModerationColumns();
 
   try {
     try {

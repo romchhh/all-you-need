@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireSessionUserId } from '@/lib/session-user';
+import { isBusinessProfilePubliclyVisible, publishedBusinessWhere } from '@/lib/business-visibility';
 
 type Ctx = { params: Promise<{ id: string }> | { id: string } };
 
@@ -8,10 +9,16 @@ async function loadProfile(id: number) {
   return prisma.businessProfile.findFirst({
     where: {
       id,
-      isPublished: true,
-      subscriptionStatus: { not: 'draft' },
+      ...publishedBusinessWhere,
     },
-    select: { id: true, userId: true, followersCount: true, isPublished: true, subscriptionStatus: true },
+    select: {
+      id: true,
+      userId: true,
+      followersCount: true,
+      isPublished: true,
+      subscriptionStatus: true,
+      moderationStatus: true,
+    },
   });
 }
 
@@ -53,7 +60,14 @@ export async function POST(_request: NextRequest, context: Ctx) {
 
     const profile = await prisma.businessProfile.findUnique({
       where: { id },
-      select: { id: true, userId: true, followersCount: true, isPublished: true, subscriptionStatus: true },
+      select: {
+        id: true,
+        userId: true,
+        followersCount: true,
+        isPublished: true,
+        subscriptionStatus: true,
+        moderationStatus: true,
+      },
     });
     if (!profile) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     if (profile.userId === userId) {
@@ -81,7 +95,7 @@ export async function POST(_request: NextRequest, context: Ctx) {
       });
     }
 
-    const visible = profile.isPublished && profile.subscriptionStatus !== 'draft';
+    const visible = isBusinessProfilePubliclyVisible(profile);
     if (!visible) {
       return NextResponse.json({ error: 'Business profile not active' }, { status: 404 });
     }

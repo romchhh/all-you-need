@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { ensureBusinessModerationColumns, prisma } from '@/lib/prisma';
 import { requireSessionUserId } from '@/lib/session-user';
 import { createMonobankInvoiceForUser, monobankUserError } from '@/lib/payments/monobank';
 import {
@@ -32,6 +32,7 @@ export async function POST(request: NextRequest) {
     if (userId == null) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+    await ensureBusinessModerationColumns();
 
     const body = await request.json();
     const planRaw = String(body.plan || 'business_pro');
@@ -63,17 +64,22 @@ export async function POST(request: NextRequest) {
         profile.subscriptionStatus === 'active'
       ) {
         if (!profile.isPublished) {
-          await prisma.businessProfile.update({
-            where: { id: profile.id },
-            data: { isPublished: true, updatedAt: new Date() },
+          const { publishOrModerateWebBusiness } = await import('@/lib/business-moderation');
+          const moderationStatus = await publishOrModerateWebBusiness({
+            userId,
+            businessProfileId: profile.id,
+            previous: {
+              isPublished: profile.isPublished,
+              subscriptionStatus: profile.subscriptionStatus,
+              moderationStatus: profile.moderationStatus,
+            },
           });
-          const { applyManualBusinessListings } = await import('@/lib/listings');
-          await applyManualBusinessListings(userId);
           return NextResponse.json({
             ok: true,
             activated: true,
             republished: true,
             plan: 'business',
+            moderationStatus,
           });
         }
         return NextResponse.json({ ok: true, activated: true, plan: 'business', already: true });
@@ -116,8 +122,8 @@ export async function POST(request: NextRequest) {
           endsAt: null,
         },
       });
-      await activateWebBusinessSubscription(userId, profile.id, plan);
-      return NextResponse.json({ ok: true, activated: true, plan });
+      const moderationStatus = await activateWebBusinessSubscription(userId, profile.id, plan);
+      return NextResponse.json({ ok: true, activated: true, plan, moderationStatus });
     }
 
     if (paymentMethod === 'balance') {
@@ -166,8 +172,8 @@ export async function POST(request: NextRequest) {
           endsAt,
         },
       });
-      await activateWebBusinessSubscription(userId, profile.id, plan);
-      return NextResponse.json({ ok: true, activated: true, plan });
+      const moderationStatus = await activateWebBusinessSubscription(userId, profile.id, plan);
+      return NextResponse.json({ ok: true, activated: true, plan, moderationStatus });
     }
 
     // MonoPay direct

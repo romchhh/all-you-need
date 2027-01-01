@@ -35,8 +35,8 @@ export async function POST(request: NextRequest) {
     }
 
     if (republish) {
-      await republishBusinessProfile(user.id, profile.id);
-      return NextResponse.json({ success: true, republished: true });
+      const moderationStatus = await republishBusinessProfile(user.id, profile.id);
+      return NextResponse.json({ success: true, republished: true, moderationStatus });
     }
 
     if (hard) {

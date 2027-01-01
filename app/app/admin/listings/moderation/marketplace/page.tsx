@@ -172,7 +172,7 @@ function MarketplaceModerationInner() {
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#787774]">
-            Модерація · Marketplace
+            Модерація оголошень
           </p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#1A1A1A]">{viaLabel}</h1>
           <p className="mt-1 text-sm text-[#787774]">

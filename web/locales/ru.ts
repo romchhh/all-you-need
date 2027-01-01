@@ -25,6 +25,7 @@ export type WebLocale = {
   popularSubtitle: string;
   viewAll: string;
   realtySubtitle: string;
+  featuredCategorySubtitle: string;
   feedTitle: string;
   feedForYou: string;
   feedNew: string;
@@ -157,6 +158,7 @@ export const ru: WebLocale = {
   popularSubtitle: 'Откройте для себя интересные предложения со всей Германии.',
   viewAll: 'Смотреть все',
   realtySubtitle: 'Квартиры и дома в аренду и на продажу по всей Германии',
+  featuredCategorySubtitle: 'Актуальные объявления в этой категории',
   feedTitle: 'Актуальные объявления',
   feedForYou: 'Для вас',
   feedNew: 'Новые',

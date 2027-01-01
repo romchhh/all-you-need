@@ -87,6 +87,8 @@ export default async function BusinessEditPage({ searchParams }: PageProps) {
                 subscriptionEndsAt: profile.subscriptionEndsAt?.toISOString() ?? null,
                 subscriptionAutoRenew: profile.subscriptionAutoRenew,
                 isPublished: profile.isPublished,
+                moderationStatus: profile.moderationStatus,
+                rejectionReason: profile.rejectionReason,
                 workingHours: profile.workingHours,
                 portfolioImages: profile.portfolioImages,
                 linkedListingIds: profile.linkedListingIds,

@@ -82,3 +82,26 @@ export async function ensurePricingSourceColumn(): Promise<void> {
     globalForPrisma.pricingSourceEnsured = true;
   }
 }
+
+/** Ensure BusinessProfile moderation columns exist (prod/local DB may lag behind schema). */
+export async function ensureBusinessModerationColumns(): Promise<void> {
+  try {
+    await prisma.$executeRawUnsafe(
+      `ALTER TABLE "BusinessProfile" ADD COLUMN IF NOT EXISTS "moderationStatus" TEXT NOT NULL DEFAULT 'approved'`,
+    );
+    await prisma.$executeRawUnsafe(
+      `ALTER TABLE "BusinessProfile" ADD COLUMN IF NOT EXISTS "rejectionReason" TEXT`,
+    );
+    await prisma.$executeRawUnsafe(
+      `ALTER TABLE "BusinessProfile" ADD COLUMN IF NOT EXISTS "submittedAt" TIMESTAMP(3)`,
+    );
+    await prisma.$executeRawUnsafe(
+      `ALTER TABLE "BusinessProfile" ADD COLUMN IF NOT EXISTS "moderatedAt" TIMESTAMP(3)`,
+    );
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    if (!/already exists|duplicate column/i.test(msg)) {
+      console.warn('[ensureBusinessModerationColumns]', msg);
+    }
+  }
+}

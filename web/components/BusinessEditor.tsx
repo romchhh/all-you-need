@@ -64,6 +64,8 @@ type Initial = {
   subscriptionEndsAt?: string | null;
   subscriptionAutoRenew?: boolean | null;
   isPublished?: boolean;
+  moderationStatus?: string | null;
+  rejectionReason?: string | null;
   workingHours?: string | null;
   portfolioImages?: string | null;
   linkedListingIds?: string | null;
@@ -107,6 +109,8 @@ export function BusinessEditor({
     mediaPreview(initial?.coverImage),
   );
   const [status, setStatus] = useState(initial?.subscriptionStatus || 'draft');
+  const [moderationStatus, setModerationStatus] = useState(initial?.moderationStatus || 'approved');
+  const rejectionReason = initial?.rejectionReason || '';
   const [plan, setPlan] = useState(
     (initial?.plan || '').toLowerCase() === 'business_pro' ? 'business_pro' : 'business',
   );
@@ -152,13 +156,19 @@ export function BusinessEditor({
       : null;
 
   const statusLabel = useMemo(() => {
+    if (moderationStatus === 'pending') {
+      return uk ? 'На модерації' : 'На модерации';
+    }
+    if (moderationStatus === 'rejected') {
+      return uk ? 'Відхилено' : 'Отклонён';
+    }
     if (isPro && isActive) {
       return uk ? 'Business Pro · активний' : 'Business Pro · активен';
     }
     if (isActive) return uk ? 'Business · активний' : 'Business · активен';
     if (status === 'expired') return uk ? 'Підписка закінчилась' : 'Подписка истекла';
     return uk ? 'Чернетка — не опубліковано' : 'Черновик — не опубликовано';
-  }, [isActive, isPro, status, uk]);
+  }, [isActive, isPro, moderationStatus, status, uk]);
 
   function onPickLogo(file: File | null) {
     setLogoFile(file);
@@ -234,11 +244,12 @@ export function BusinessEditor({
     try {
       const ok = await saveProfile();
       if (!ok) return;
+      if (status === 'active') setModerationStatus('pending');
       setInfo(
         status === 'active'
           ? uk
-            ? 'Збережено.'
-            : 'Сохранено.'
+            ? 'Збережено і надіслано на перевірку. Вітрина з’явиться після модерації.'
+            : 'Сохранено и отправлено на проверку. Витрина появится после модерации.'
           : uk
             ? 'Збережено. Опублікуйте безкоштовний Business або оформіть Pro.'
             : 'Сохранено. Опубликуйте бесплатный Business или оформите Pro.',
@@ -293,14 +304,20 @@ export function BusinessEditor({
           setSubscriptionEndsAt(null);
           setAutoRenew(true);
         }
+        if (data.moderationStatus) setModerationStatus(String(data.moderationStatus));
+        else if (!data.already && !data.scheduled) setModerationStatus('pending');
         setInfo(
-          nextPlan === 'business_pro'
-            ? uk
-              ? 'Business Pro активовано'
-              : 'Business Pro активирован'
+          data.moderationStatus === 'approved'
+            ? nextPlan === 'business_pro'
+              ? uk
+                ? 'Business Pro активовано'
+                : 'Business Pro активирован'
+              : uk
+                ? 'Перейшли на безкоштовний Business'
+                : 'Перешли на бесплатный Business'
             : uk
-              ? 'Перейшли на безкоштовний Business'
-              : 'Перешли на бесплатный Business',
+              ? 'Профіль надіслано на модерацію. Вітрина з’явиться після перевірки.'
+              : 'Профиль отправлен на модерацию. Витрина появится после проверки.',
         );
         router.refresh();
       }
@@ -359,13 +376,18 @@ export function BusinessEditor({
 
       <p
         className={`rounded-2xl px-4 py-3 text-[13px] font-medium leading-relaxed ${
-          isActive
+          isActive && moderationStatus === 'approved'
             ? 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-100'
             : 'bg-amber-50 text-amber-950 ring-1 ring-amber-100'
         }`}
       >
         {statusLabel}
       </p>
+      {moderationStatus === 'rejected' && rejectionReason ? (
+        <p className="rounded-2xl bg-red-50 px-4 py-3 text-[13px] leading-relaxed text-red-600">
+          {rejectionReason}
+        </p>
+      ) : null}
       {error ? (
         <p className="rounded-2xl bg-red-50 px-4 py-3 text-[13px] leading-relaxed text-red-600">
           {error}

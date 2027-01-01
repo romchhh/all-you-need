@@ -135,7 +135,7 @@ export default function AdminUsersPage() {
   return (
     <div className="space-y-6">
       <header>
-        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#787774]">Каталог</p>
+        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#787774]">Користувачі</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#1A1A1A]">Користувачі</h1>
         <p className="mt-1 text-sm text-[#787774]">Усього: {total.toLocaleString()}</p>
       </header>

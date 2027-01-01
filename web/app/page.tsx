@@ -3,8 +3,7 @@ import { HomeSections } from '@/components/HomeSections';
 import {
   listFeaturedBusinesses,
   listFeedListings,
-  listPopularCategoryPhotos,
-  listRealtySection,
+  listHomeCategoryBlocks,
 } from '@/lib/home';
 import { getLocale, type Lang } from '@/lib/i18n';
 import { pageMetadata, SITE_NAME, SITE_TAGLINE_RU, SITE_TAGLINE_UK } from '@/lib/seo';
@@ -33,12 +32,13 @@ export default async function HomePage({ searchParams }: PageProps) {
   const lang: Lang = await getRequestLang(sp?.lang);
   const city = await getRequestCity(sp?.city);
   const t = getLocale(lang);
-  const [businesses, popular, realty, feed] = await Promise.all([
+  const [businesses, categoryBlocks, feed] = await Promise.all([
     listFeaturedBusinesses(lang, 12, city),
-    listPopularCategoryPhotos(lang, city),
-    listRealtySection(lang, city),
+    listHomeCategoryBlocks(lang, city),
     listFeedListings(lang, 24, city),
   ]);
+  const popular = categoryBlocks.popular;
+  const realty = categoryBlocks.featured;
 
   const [forYou, newest, realtyCards, ...popularTiles] = await hydrateFavoriteGroups([
     feed.forYou,

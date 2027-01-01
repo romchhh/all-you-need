@@ -226,8 +226,8 @@ export default function ParserQueuePage() {
     <div className="space-y-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#787774]">Модерація</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#1A1A1A]">Парсер</h1>
+          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#787774]">Парсер</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#1A1A1A]">Черга парсера</h1>
           <p className="mt-1 max-w-2xl text-sm text-[#787774]">
             Потік з Telegram-каналів: автопублікація на маркетплейс і ручна модерація послуг.
           </p>

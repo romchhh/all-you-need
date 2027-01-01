@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 type NavItem = {
   href: string;
   label: string;
-  badgeKey?: 'moderation' | 'parser' | 'web' | 'miniApp' | 'channel';
+  badgeKey?: 'moderation' | 'parser' | 'web' | 'miniApp' | 'channel' | 'businesses';
   match?: 'exact' | 'prefix' | 'query';
 };
 
@@ -26,9 +26,19 @@ const SECTIONS: NavSection[] = [
     ],
   },
   {
-    title: 'Модерація',
+    title: 'Користувачі',
+    items: [{ href: '/admin/users', label: 'Користувачі', match: 'prefix' }],
+  },
+  {
+    title: 'Модерація оголошень',
     items: [
       { href: '/admin/listings/moderation', label: 'Черга', badgeKey: 'moderation', match: 'exact' },
+      {
+        href: '/admin/businesses/moderation',
+        label: 'Бізнеси',
+        badgeKey: 'businesses',
+        match: 'prefix',
+      },
       { href: '/admin/listings/moderation/marketplace?via=web', label: 'З сайту', badgeKey: 'web', match: 'query' },
       {
         href: '/admin/listings/moderation/marketplace?via=mini_app',
@@ -42,15 +52,15 @@ const SECTIONS: NavSection[] = [
         badgeKey: 'channel',
         match: 'prefix',
       },
-      { href: '/admin/parser/queue', label: 'Парсер', badgeKey: 'parser', match: 'prefix' },
+      { href: '/admin/listings?source=marketplace', label: 'Оголошення МП', match: 'query' },
+      { href: '/admin/listings/import', label: 'Імпорт', match: 'prefix' },
     ],
   },
   {
-    title: 'Каталог',
+    title: 'Парсер',
     items: [
-      { href: '/admin/listings?source=marketplace', label: 'Оголошення МП', match: 'query' },
-      { href: '/admin/listings/import', label: 'Імпорт', match: 'prefix' },
-      { href: '/admin/users', label: 'Користувачі', match: 'prefix' },
+      { href: '/admin/parser/queue', label: 'Черга парсера', badgeKey: 'parser', match: 'prefix' },
+      { href: '/admin/listings?source=parser', label: 'Оголошення парсера', match: 'query' },
     ],
   },
   {
@@ -107,6 +117,7 @@ export default function AdminSidebar() {
           web: Number(d.web || 0),
           miniApp: Number(d.miniApp || 0),
           channel: Number(d.channel || 0),
+          businesses: Number(d.businesses || 0),
         }));
       })
       .catch(() => {});
@@ -205,7 +216,7 @@ export default function AdminSidebar() {
       </button>
 
       {/* Desktop: sticky column in flex shell — no fixed + ml overflow */}
-      <aside className="admin-sidebar sticky top-0 z-20 hidden h-screen w-56 shrink-0 flex-col border-r border-[#EAEAEA] bg-white lg:flex">
+      <aside className="admin-sidebar sticky top-0 z-20 hidden h-full w-56 shrink-0 flex-col border-r border-[#EAEAEA] bg-white lg:flex">
         {nav}
       </aside>
 

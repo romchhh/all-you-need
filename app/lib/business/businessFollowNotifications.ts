@@ -154,6 +154,7 @@ export async function notifyBusinessFollowersOfNewListing(params: {
       businessName: true,
       isPublished: true,
       subscriptionStatus: true,
+      moderationStatus: true,
       user: { select: { telegramId: true } },
     },
   });

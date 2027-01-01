@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { executeWithRetry } from '@/lib/prisma';
 import { requireAdminAuth } from '@/utils/adminAuth';
+import { MARKETPLACE_USER_SQL } from '@/lib/admin/listingOrigin';
 
 function rowValue(row: Record<string, unknown>, key: string): unknown {
   if (row[key] != null) return row[key];
@@ -30,7 +31,7 @@ export async function GET(request: NextRequest) {
     const limit = parseInt(searchParams.get('limit') || '50');
     const offset = parseInt(searchParams.get('offset') || '0');
 
-    let whereClause = 'WHERE 1=1';
+    let whereClause = `WHERE ${MARKETPLACE_USER_SQL}`;
     const params: any[] = [];
 
     // Telegram vs сайт: telegramId / AuthIdentity.provider

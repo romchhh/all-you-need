@@ -116,56 +116,52 @@ export function HomeSections({
 
       <div className="mt-7 border-t border-[var(--tg-border)] lg:mt-10 lg:border-0" />
 
-      <section className="mt-6 sm:mt-11 lg:mt-0">
-        <h2 className="text-[26px] font-bold leading-none tracking-tight text-[var(--tg-ink)] sm:text-[32px]">
-          {t.popularCategories}
-        </h2>
-        <p className="mt-2 text-[13px] leading-snug text-[var(--tg-muted)] sm:mt-2 sm:text-[15px]">
+      {popular.some((block) => block.tiles.some((tile) => tile.id > 0 && tile.imageUrl)) ? (
+        <section className="mt-6 sm:mt-11 lg:mt-0">
+          <h2 className="text-[26px] font-bold leading-none tracking-tight text-[var(--tg-ink)] sm:text-[32px]">
+            {t.popularCategories}
+          </h2>
+          <p className="mt-2 text-[13px] leading-snug text-[var(--tg-muted)] sm:mt-2 sm:text-[15px]">
             {city
               ? lang === 'uk'
                 ? 'Цікаві пропозиції у вибраному місті.'
                 : 'Интересные предложения в выбранном городе.'
               : t.popularSubtitle}
-        </p>
+          </p>
 
-        <div className="mt-5 grid gap-6 sm:mt-5 sm:gap-5 md:grid-cols-2 lg:grid-cols-3 lg:gap-6">
-          {popular.map((block) => {
-            const tiles = block.tiles.filter((tile) => tile.id > 0).slice(0, 4);
-            return (
-              <div key={block.key}>
-                <div className="mb-3 flex items-center justify-between gap-3">
-                  <h3 className="text-[15px] font-bold text-[var(--tg-ink)] sm:text-[17px]">
-                    {t.categories[block.key]}
-                  </h3>
-                  <Link
-                    href={withLang(block.href, lang)}
-                    className="inline-flex items-center gap-0.5 text-[13px] text-[var(--tg-ink)] hover:opacity-70 sm:text-[14px]"
-                  >
-                    {t.viewAll}
-                    <ArrowDownLeft size={12} className="text-current sm:h-[13px] sm:w-[13px]" aria-hidden />
-                  </Link>
-                </div>
-                {tiles.length === 0 ? (
-                  <Link
-                    href={withLang(block.href, lang)}
-                    className="flex min-h-[132px] items-center justify-center rounded-[20px] border border-dashed border-[var(--tg-border)] bg-[var(--tg-surface)] px-4 text-center text-[13px] text-[var(--tg-muted)]"
-                  >
-                    {lang === 'uk' ? 'Поки немає оголошень у цій категорії' : 'Пока нет объявлений в этой категории'}
-                  </Link>
-                ) : (
+          <div className="mt-5 grid gap-6 sm:mt-5 sm:gap-5 md:grid-cols-2 lg:grid-cols-3 lg:gap-6">
+            {popular.map((block) => {
+              const tiles = block.tiles.filter((tile) => tile.id > 0 && tile.imageUrl).slice(0, 4);
+              if (tiles.length === 0) return null;
+              return (
+                <div key={block.key}>
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <h3 className="text-[15px] font-bold text-[var(--tg-ink)] sm:text-[17px]">
+                      {t.categories[block.key]}
+                    </h3>
+                    <Link
+                      href={withLang(block.href, lang)}
+                      className="inline-flex items-center gap-0.5 text-[13px] text-[var(--tg-ink)] hover:opacity-70 sm:text-[14px]"
+                    >
+                      {t.viewAll}
+                      <ArrowDownLeft size={12} className="text-current sm:h-[13px] sm:w-[13px]" aria-hidden />
+                    </Link>
+                  </div>
                   <div className="grid grid-cols-2 gap-2.5 sm:gap-2">
                     {tiles.map((tile) => (
-                      <ListingOverlayCard key={tile.id} card={tile} className="aspect-square" />
+                      <ListingOverlayCard key={tile.id} card={tile} className="aspect-square" requirePhoto />
                     ))}
                   </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </section>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
 
-      <RealtySection t={t} lang={lang} data={realty} />
+      {realty.cards.some((card) => card.id > 0 && card.imageUrl) ? (
+        <RealtySection t={t} lang={lang} data={realty} />
+      ) : null}
 
       <ListingsFeed
         forYou={feed.forYou}

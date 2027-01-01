@@ -60,6 +60,41 @@ describe('isPublishedFlag', () => {
   });
 });
 
+describe('moderation hides storefront until approved', () => {
+  it('hides pending profiles even if published', () => {
+    expect(
+      isBusinessProfilePubliclyVisible({
+        subscriptionStatus: 'active',
+        isPublished: true,
+        plan: 'business',
+        moderationStatus: 'pending',
+      })
+    ).toBe(false);
+  });
+
+  it('hides rejected profiles', () => {
+    expect(
+      isBusinessProfilePubliclyVisible({
+        subscriptionStatus: 'active',
+        isPublished: false,
+        plan: 'business',
+        moderationStatus: 'rejected',
+      })
+    ).toBe(false);
+  });
+
+  it('shows approved published profiles', () => {
+    expect(
+      isBusinessProfilePubliclyVisible({
+        subscriptionStatus: 'active',
+        isPublished: true,
+        plan: 'business',
+        moderationStatus: 'approved',
+      })
+    ).toBe(true);
+  });
+});
+
 describe('paused / inactive business stays hidden', () => {
   it('hides active+unpublished pause from public and notify gates', () => {
     expect(

@@ -193,7 +193,7 @@ export default function AdminDashboardPage() {
           className="rounded-lg border border-[#EAEAEA] bg-white p-4 transition-colors hover:bg-[#FAFAF9]"
         >
           <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#787774]">
-            Модерація
+            Модерація оголошень
           </p>
           <p className="mt-1 text-base font-semibold text-[#1A1A1A]">Черга перевірок</p>
           <p className="mt-1 text-xs text-[#787774]">Очікує: {pendingCount}</p>

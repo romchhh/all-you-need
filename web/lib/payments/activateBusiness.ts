@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma';
-import { applyManualBusinessListings } from '@/lib/listings';
+import { publishOrModerateWebBusiness } from '@/lib/business-moderation';
 import {
   BUSINESS_PLANS,
   BUSINESS_PLAN_MONTHLY_CREDITS,
@@ -11,7 +11,7 @@ export async function activateWebBusinessSubscription(
   userId: number,
   businessProfileId: number,
   plan: BusinessPlanId,
-): Promise<void> {
+): Promise<'approved' | 'pending'> {
   const credits = BUSINESS_PLAN_MONTHLY_CREDITS[plan];
   const now = new Date();
   const isFree = BUSINESS_PLANS[plan].price <= 0;
@@ -23,6 +23,11 @@ export async function activateWebBusinessSubscription(
         return d;
       })();
 
+  const previous = await prisma.businessProfile.findUnique({
+    where: { id: businessProfileId },
+    select: { isPublished: true, subscriptionStatus: true, moderationStatus: true },
+  });
+
   await prisma.businessProfile.update({
     where: { id: businessProfileId },
     data: {
@@ -30,7 +35,6 @@ export async function activateWebBusinessSubscription(
       subscriptionStatus: 'active',
       subscriptionEndsAt: endsAt,
       ...(isFree ? {} : { subscriptionAutoRenew: true }),
-      isPublished: true,
       highlightCreditsRemaining: credits.highlight,
       topCreditsRemaining: credits.top,
       updatedAt: now,
@@ -43,5 +47,9 @@ export async function activateWebBusinessSubscription(
     data: { updatedAt: now },
   }).catch(() => undefined);
 
-  await applyManualBusinessListings(userId).catch(() => undefined);
+  return publishOrModerateWebBusiness({
+    userId,
+    businessProfileId,
+    previous,
+  });
 }

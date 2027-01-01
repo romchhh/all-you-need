@@ -199,6 +199,8 @@ export default async function ProfilePage({ searchParams }: PageProps) {
               topCreditsRemaining: biz.topCreditsRemaining,
               followersCount: biz.followersCount,
               isPublished: biz.isPublished,
+              moderationStatus: biz.moderationStatus,
+              rejectionReason: biz.rejectionReason,
             }
           : null
       }

@@ -11,6 +11,7 @@ function shouldNotifyBusinessFollowers(params: {
   subscriptionStatus: string | null | undefined;
   listingStatus?: string | null;
   alreadyNotified?: boolean;
+  moderationStatus?: string | null;
 }): { ok: boolean; reason: string } {
   const profileType = String(params.profileType || 'personal').toLowerCase();
   if (profileType !== 'business') return { ok: false, reason: 'not_business_listing' };
@@ -23,6 +24,7 @@ function shouldNotifyBusinessFollowers(params: {
     !isBusinessProfilePubliclyVisible({
       subscriptionStatus: String(params.subscriptionStatus || 'draft'),
       isPublished: params.isPublished,
+      moderationStatus: params.moderationStatus,
     })
   ) {
     return { ok: false, reason: 'business_not_public' };
@@ -86,6 +88,19 @@ describe('business follow notify gating', () => {
         alreadyNotified: true,
       }).reason,
     ).toBe('already_notified');
+  });
+
+  it('skips pending moderation storefronts', () => {
+    expect(
+      shouldNotifyBusinessFollowers({
+        profileType: 'business',
+        hasProfile: true,
+        isPublished: true,
+        subscriptionStatus: 'active',
+        listingStatus: 'active',
+        moderationStatus: 'pending',
+      }).reason,
+    ).toBe('business_not_public');
   });
 
   it('allows published business listings', () => {

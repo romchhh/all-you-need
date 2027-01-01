@@ -5,9 +5,11 @@ import { useRouter } from 'next/navigation';
 
 export function BusinessVisibilityButton({
   published,
+  moderationStatus,
   lang,
 }: {
   published: boolean;
+  moderationStatus?: string | null;
   lang: string;
 }) {
   const router = useRouter();
@@ -56,9 +58,13 @@ export function BusinessVisibilityButton({
             ? uk
               ? 'Приховати профіль'
               : 'Скрыть профиль'
-            : uk
-              ? 'Опублікувати знову'
-              : 'Опубликовать снова'}
+            : moderationStatus === 'rejected'
+              ? uk
+                ? 'Надіслати на модерацію'
+                : 'Отправить на модерацию'
+              : uk
+                ? 'Опублікувати знову'
+                : 'Опубликовать снова'}
       </button>
       {error ? <p className="mt-2 text-[12px] leading-snug text-red-600">{error}</p> : null}
     </div>

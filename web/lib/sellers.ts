@@ -1,4 +1,4 @@
-import { prisma } from '@/lib/prisma';
+import { ensureBusinessModerationColumns, prisma } from '@/lib/prisma';
 import { cityLabel } from '@/lib/cities';
 import type { Lang } from '@/lib/i18n';
 import { listCatalog } from '@/lib/listings';
@@ -48,6 +48,7 @@ export async function getSellerPublicProfile(
   opts?: { limit?: number; offset?: number },
 ): Promise<SellerPublicProfile | null> {
   try {
+    await ensureBusinessModerationColumns();
     const user = await prisma.user.findFirst({
       where: { id, isActive: true },
       select: {
@@ -68,6 +69,7 @@ export async function getSellerPublicProfile(
             city: true,
             isPublished: true,
             subscriptionStatus: true,
+            moderationStatus: true,
           },
         },
       },

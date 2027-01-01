@@ -439,6 +439,12 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
               typeof data.isPublished === 'boolean'
                 ? data.isPublished
                 : data.profile.isPublished,
+            moderationStatus: data.moderationStatus || data.profile.moderationStatus || 'approved',
+            rejectionReason: data.rejectionReason || data.profile.rejectionReason || null,
+            ownerPublished:
+              typeof data.ownerPublished === 'boolean'
+                ? data.ownerPublished
+                : data.profile.isPublished,
           } as BusinessProfileData)
         : null;
       setIsBusinessActive(isActive);
@@ -834,6 +840,12 @@ export const ProfileTab = ({ tg, onSelectListing, onCreateListing, onEditModalCh
   const businessSwitcherStatusLabel = (() => {
     if (!businessProfile) return t('businessProfile.switcher.statusCreate');
     // Pause / deactivate hides profile but may keep subscriptionStatus=active
+    if (businessProfile.moderationStatus === 'pending') {
+      return t('businessProfile.switcher.statusPending');
+    }
+    if (businessProfile.moderationStatus === 'rejected') {
+      return t('businessProfile.switcher.statusRejected');
+    }
     if (businessProfile.isPublished === false) {
       return t('businessProfile.switcher.statusInactive');
     }

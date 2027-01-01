@@ -3,13 +3,14 @@ import { prisma } from '@/lib/prisma';
 import { requireSessionUserId } from '@/lib/session-user';
 import { cityLabel } from '@/lib/cities';
 import { getRequestLang } from '@/lib/request-lang';
+import { publishedBusinessWhere } from '@/lib/business-visibility';
 
 export async function GET() {
   const userId = await requireSessionUserId();
   if (userId == null) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const lang = await getRequestLang();
   const rows = await prisma.businessFollow.findMany({
-    where: { followerUserId: userId },
+    where: { followerUserId: userId, businessProfile: publishedBusinessWhere },
     orderBy: { createdAt: 'desc' },
     select: {
       businessProfile: {

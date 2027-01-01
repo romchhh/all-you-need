@@ -30,6 +30,8 @@ export type WebBusinessProfileData = {
   topCreditsRemaining?: number | null;
   followersCount?: number | null;
   isPublished?: boolean | null;
+  moderationStatus?: string | null;
+  rejectionReason?: string | null;
 };
 
 type Props = {
@@ -204,7 +206,11 @@ export function BusinessOwnerCabinet({
           ) : null}
           <div className="flex gap-2">
             <div className="min-w-0 flex-1">
-              <BusinessVisibilityButton published={businessProfile.isPublished !== false} lang={lang} />
+              <BusinessVisibilityButton
+                published={businessProfile.isPublished !== false}
+                moderationStatus={businessProfile.moderationStatus}
+                lang={lang}
+              />
             </div>
             <Link
               href={`${withLang('/sell', lang)}?profileType=${canUseBusiness ? 'business' : 'personal'}`}
@@ -224,7 +230,15 @@ export function BusinessOwnerCabinet({
               businessProfile.isPublished === false || proEnded ? 'text-red-600' : 'text-[var(--tg-muted)]'
             }`}
           >
-            {businessProfile.isPublished === false
+            {businessProfile.moderationStatus === 'pending'
+              ? uk
+                ? 'На модерації'
+                : 'На модерации'
+              : businessProfile.moderationStatus === 'rejected'
+                ? uk
+                  ? 'Відхилено'
+                  : 'Отклонён'
+              : businessProfile.isPublished === false
               ? uk
                 ? 'Профіль приховано'
                 : 'Профиль скрыт'

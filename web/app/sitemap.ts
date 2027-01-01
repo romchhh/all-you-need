@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
-import { prisma } from '@/lib/prisma';
+import { ensureBusinessModerationColumns, prisma } from '@/lib/prisma';
+import { publishedBusinessWhere } from '@/lib/business-visibility';
 import { WEB_CATEGORIES } from '@/lib/categories';
 import { absoluteUrl, getSiteUrl } from '@/lib/seo';
 import { businessHref, listingHref } from '@/lib/urls';
@@ -73,6 +74,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   try {
+    await ensureBusinessModerationColumns();
     const [listings, businesses] = await Promise.all([
       prisma.listing.findMany({
         where: {
@@ -86,10 +88,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         take: 5000,
       }),
       prisma.businessProfile.findMany({
-        where: {
-          isPublished: true,
-          subscriptionStatus: { not: 'draft' },
-        },
+        where: publishedBusinessWhere,
         select: { id: true, businessName: true, updatedAt: true },
         take: 2000,
       }),

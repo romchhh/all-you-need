@@ -42,14 +42,21 @@ export function isPublishedFlag(value: unknown): boolean {
   return false;
 }
 
+export function isBusinessModerationApproved(status: unknown): boolean {
+  if (status == null || status === '') return true;
+  return String(status).trim().toLowerCase() === 'approved';
+}
+
 export function isBusinessProfilePubliclyVisible(profile: {
   subscriptionStatus: string;
   subscriptionEndsAt?: Date | string | null;
   isPublished: unknown;
   plan?: string | null;
+  moderationStatus?: string | null;
 }): boolean {
   if (profile.subscriptionStatus === 'draft') return false;
-  return isPublishedFlag(profile.isPublished);
+  if (!isPublishedFlag(profile.isPublished)) return false;
+  return isBusinessModerationApproved(profile.moderationStatus);
 }
 
 /** UI / API: стан Business-кабінету власника. */

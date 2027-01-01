@@ -17,6 +17,7 @@ type Props = {
   initialFavorited?: boolean;
   compact?: boolean;
   hidePublicStatus?: boolean;
+  requirePhoto?: boolean;
 };
 
 export function ProductCard({
@@ -25,6 +26,7 @@ export function ProductCard({
   initialFavorited,
   compact = false,
   hidePublicStatus = false,
+  requirePhoto = false,
 }: Props) {
   const router = useRouter();
   const lang = useLang();
@@ -48,6 +50,8 @@ export function ProductCard({
     }
     setFavorited(isGuestFavorited(card.id));
   }, [card.id, card.favorited, initialFavorited]);
+
+  if (requirePhoto && !showPhoto) return null;
 
   async function onFavorite(e: React.MouseEvent) {
     e.preventDefault();

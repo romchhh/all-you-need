@@ -173,6 +173,12 @@ export function ProfileCabinet(props: Props) {
     if (!businessProfile) return uk ? 'Створити' : 'Создать';
     const s = businessProfile.subscriptionStatus || 'draft';
     if (s === 'draft') return uk ? 'Чернетка' : 'Черновик';
+    if (businessProfile.moderationStatus === 'pending') {
+      return uk ? 'На модерації' : 'На модерации';
+    }
+    if (businessProfile.moderationStatus === 'rejected') {
+      return uk ? 'Відхилено' : 'Отклонён';
+    }
     if (businessProfile.isPublished === false) {
       return uk ? 'Неактивний' : 'Неактивен';
     }
@@ -219,14 +225,19 @@ export function ProfileCabinet(props: Props) {
   }
 
   const draftBusiness = businessProfile?.subscriptionStatus === 'draft';
+  const pendingBusiness = businessProfile?.moderationStatus === 'pending';
+  const rejectedBusiness = businessProfile?.moderationStatus === 'rejected';
   const hiddenBusiness =
     Boolean(businessProfile) &&
     businessProfile?.subscriptionStatus !== 'draft' &&
+    !pendingBusiness &&
+    !rejectedBusiness &&
     (businessProfile?.isPublished === false || businessProfile?.subscriptionStatus === 'expired');
   const canUseBusiness =
     Boolean(businessProfile) &&
     businessProfile?.isPublished !== false &&
-    (businessProfile?.subscriptionStatus || 'draft') !== 'draft';
+    (businessProfile?.subscriptionStatus || 'draft') !== 'draft' &&
+    (businessProfile?.moderationStatus || 'approved') === 'approved';
   const newBusinessListingHref = `${withLang('/sell', lang)}?profileType=${canUseBusiness ? 'business' : 'personal'}`;
 
   return (
@@ -270,6 +281,40 @@ export function ProfileCabinet(props: Props) {
           </span>
           <ArrowDownLeft size={16} className="text-[var(--tg-ink)]" />
         </Link>
+      ) : null}
+
+      {pendingBusiness ? (
+        <div className="mb-5 rounded-[22px] bg-[var(--tg-lime-soft)] px-4 py-4">
+          <p className="text-[15px] font-bold text-[var(--tg-ink)]">
+            {uk ? 'Бізнес-профіль на модерації' : 'Бизнес-профиль на модерации'}
+          </p>
+          <p className="mt-1 text-[13px] text-[var(--tg-muted)]">
+            {uk
+              ? 'Вітрина з’явиться в каталозі після перевірки. Оголошення від бізнесу будуть доступні після схвалення.'
+              : 'Витрина появится в каталоге после проверки. Объявления от бизнеса будут доступны после одобрения.'}
+          </p>
+        </div>
+      ) : null}
+
+      {rejectedBusiness ? (
+        <div className="mb-5 rounded-[22px] bg-[var(--tg-surface)] px-4 py-4">
+          <p className="text-[15px] font-bold text-[var(--tg-ink)]">
+            {uk ? 'Бізнес-профіль відхилено' : 'Бизнес-профиль отклонён'}
+          </p>
+          <p className="mt-1 text-[13px] text-[var(--tg-muted)]">
+            {businessProfile?.rejectionReason
+              ? businessProfile.rejectionReason
+              : uk
+                ? 'Виправте дані профілю і надішліть його знову.'
+                : 'Исправьте данные профиля и отправьте его снова.'}
+          </p>
+          <Link
+            href={withLang('/business/edit', lang)}
+            className="tg-btn-lime mt-3 inline-flex h-10 px-4 text-[13px]"
+          >
+            {uk ? 'Виправити профіль' : 'Исправить профиль'}
+          </Link>
+        </div>
       ) : null}
 
       {hiddenBusiness ? (

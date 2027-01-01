@@ -52,6 +52,7 @@ function activeBusinessWhere(): string {
     TRIM(COALESCE(bp.businessName, '')) <> ''
   AND ${sqlBooleanIsTrue('bp.isPublished')}
   AND COALESCE(bp.subscriptionStatus, '') <> 'draft'
+  AND COALESCE(bp.moderationStatus, 'approved') = 'approved'
 `;
 }
 

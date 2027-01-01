@@ -117,6 +117,9 @@ export async function GET(request: NextRequest) {
       cabinetState,
       canAccessBusinessCabinet,
       isPublished: consistency.isPublic,
+      ownerPublished: Boolean(profile.isPublished),
+      moderationStatus: profile.moderationStatus || 'approved',
+      rejectionReason: profile.rejectionReason || null,
       promotionLockedListingIds: Array.from(lockedSet),
       profile: {
         ...profile,
@@ -335,6 +338,10 @@ export async function PUT(request: NextRequest) {
 
     const listingConfigTouched =
       listingDisplayMode !== undefined || listingIds !== undefined;
+    const previousProfile = await prisma.businessProfile.findUnique({
+      where: { userId: user.id },
+      select: { isPublished: true, subscriptionStatus: true, moderationStatus: true },
+    });
 
     const planRaw = body.plan;
     const plan =
@@ -367,6 +374,17 @@ export async function PUT(request: NextRequest) {
     );
 
     const profile = await prisma.businessProfile.findUnique({ where: { id: profileId } });
+
+    if (profile && !isPartial) {
+      try {
+        const { resubmitBusinessIfPublicContentChanged } = await import(
+          '@/lib/business/businessModeration'
+        );
+        await resubmitBusinessIfPublicContentChanged(user.id, previousProfile);
+      } catch (moderationError) {
+        console.error('[BusinessProfile PUT] moderation resubmit failed', moderationError);
+      }
+    }
 
     if (profile) {
       try {

@@ -10,8 +10,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
 
   useEffect(() => {
+    document.documentElement.classList.add('admin-root');
     document.body.classList.add('admin-panel');
     return () => {
+      document.documentElement.classList.remove('admin-root');
       document.body.classList.remove('admin-panel');
     };
   }, []);

@@ -38,6 +38,8 @@ export async function ensureBusinessProfileConsistency(
     return { profile: null, isActive: false, isPublic: false };
   }
 
+  const { ensureBusinessModerationColumns } = await import('@/lib/business/businessModeration');
+  await ensureBusinessModerationColumns();
   await repairFreeBusinessProfileIfNeeded(userId);
   await expireBusinessProfileIfNeeded(userId);
 
@@ -67,6 +69,8 @@ export async function ensureBusinessProfileConsistency(
 /** Перед пошуком бізнесів — batch repair free-профілів з legacy isPublished=false. */
 export async function ensureBusinessSearchCatalogFresh(): Promise<void> {
   try {
+    const { ensureBusinessModerationColumns } = await import('@/lib/business/businessModeration');
+    await ensureBusinessModerationColumns();
     await repairStaleFreeBusinessProfilesForSearch();
   } catch (err) {
     console.error('[ensureBusinessSearchCatalogFresh]', err);

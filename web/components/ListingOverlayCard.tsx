@@ -11,9 +11,11 @@ import { withLang } from '@/lib/locale-path';
 export function ListingOverlayCard({
   card,
   className = '',
+  requirePhoto = false,
 }: {
   card: WebListingCard;
   className?: string;
+  requirePhoto?: boolean;
 }) {
   const lang = useLang();
   const href = withLang(card.href, lang);
@@ -23,6 +25,8 @@ export function ListingOverlayCard({
   useEffect(() => {
     setImageError(false);
   }, [card.id, card.imageUrl]);
+
+  if (requirePhoto && !showPhoto) return null;
 
   return (
     <Link

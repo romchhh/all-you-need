@@ -1,5 +1,5 @@
 import { auth } from '@/auth';
-import { prisma } from '@/lib/prisma';
+import { ensureBusinessModerationColumns, prisma } from '@/lib/prisma';
 
 export async function requireSessionUserId(): Promise<number | null> {
   const session = await auth();
@@ -16,6 +16,7 @@ export async function requireSessionUserId(): Promise<number | null> {
 export async function getSessionUser() {
   const userId = await requireSessionUserId();
   if (userId == null) return null;
+  await ensureBusinessModerationColumns();
   return prisma.user.findUnique({
     where: { id: userId },
     select: {
@@ -47,6 +48,8 @@ export async function getSessionUser() {
           plan: true,
           isPublished: true,
           subscriptionStatus: true,
+          moderationStatus: true,
+          rejectionReason: true,
           subscriptionEndsAt: true,
           subscriptionAutoRenew: true,
           highlightCreditsRemaining: true,

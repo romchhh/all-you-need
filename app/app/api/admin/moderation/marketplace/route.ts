@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma, ensureListingApiRawColumns } from '@/lib/prisma';
 import { isAdminAuthenticated } from '@/utils/adminAuth';
 import { getListingWithUser, approveListing, rejectListing } from '@/lib/moderation/moderationHelpers';
+import { USER_LISTING_SQL } from '@/lib/admin/listingOrigin';
 
 // Отримати оголошення з маркетплейсу на модерації
 export async function GET(request: NextRequest) {
@@ -27,6 +28,7 @@ export async function GET(request: NextRequest) {
         : via === 'mini_app'
           ? `AND COALESCE(l."createdVia", 'mini_app') = 'mini_app'`
           : '';
+    const originClause = `AND ${USER_LISTING_SQL}`;
 
     // Отримуємо оголошення з маркетплейсу через SQL запит (обхід проблеми з форматом дати expiresAt)
     const marketplaceQuery = `
@@ -53,6 +55,7 @@ export async function GET(request: NextRequest) {
       JOIN "User" u ON l."userId" = u.id
       WHERE (l."moderationStatus" = ? OR l.status = 'pending_moderation')
         ${viaClause}
+        ${originClause}
       ORDER BY l."createdAt" DESC
       LIMIT ? OFFSET ?
     `;
@@ -73,6 +76,7 @@ export async function GET(request: NextRequest) {
         via === 'web'
           ? 'AND 1=0'
           : '';
+      const fallbackOrigin = /parsed_items/i.test(msg) ? '' : originClause;
       marketplaceDbRaw = (await prisma.$queryRawUnsafe(
         `
       SELECT 
@@ -98,6 +102,7 @@ export async function GET(request: NextRequest) {
       JOIN "User" u ON l."userId" = u.id
       WHERE (l."moderationStatus" = ? OR l.status = 'pending_moderation')
         ${fallbackVia}
+        ${fallbackOrigin}
       ORDER BY l."createdAt" DESC
       LIMIT ? OFFSET ?
         `,
@@ -135,6 +140,7 @@ export async function GET(request: NextRequest) {
       FROM "Listing" l
       WHERE (l."moderationStatus" = ? OR l.status = 'pending_moderation')
         ${viaClause}
+        ${originClause}
     `;
     let total = marketplaceDb.length;
     try {

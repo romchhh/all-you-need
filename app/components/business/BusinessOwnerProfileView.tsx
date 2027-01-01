@@ -53,6 +53,9 @@ export type BusinessProfileData = {
   highlightCreditsRemaining?: number;
   topCreditsRemaining?: number;
   isPublished?: boolean | null;
+  moderationStatus?: string | null;
+  rejectionReason?: string | null;
+  ownerPublished?: boolean | null;
 };
 
 interface BusinessOwnerProfileViewProps {
@@ -256,10 +259,18 @@ export function BusinessOwnerProfileView({
             </p>
             <p
               className={`mt-1 text-xs font-medium ${
-                businessProfile.isPublished === false || proEnded ? 'text-red-600' : ui.limeText
+                businessProfile.moderationStatus === 'rejected' ||
+                businessProfile.isPublished === false ||
+                proEnded
+                  ? 'text-red-600'
+                  : ui.limeText
               }`}
             >
-              {businessProfile.isPublished === false
+              {businessProfile.moderationStatus === 'pending'
+                ? t('businessProfile.owner.statusPending')
+                : businessProfile.moderationStatus === 'rejected'
+                  ? t('businessProfile.owner.statusRejected')
+                : businessProfile.isPublished === false
                 ? t('businessProfile.owner.statusInactive')
                 : proEnded && renewalDate
                   ? t('businessProfile.tariff.proEndedOn', { date: renewalDate })

@@ -360,7 +360,10 @@ export default function BusinessSettingsFlow({
   const [copiedLink, setCopiedLink] = useState(false);
   const [lockedListingIds, setLockedListingIds] = useState<number[]>([]);
   const [profilePublished, setProfilePublished] = useState(
-    existingProfile.isPublished !== false
+    existingProfile.ownerPublished ?? existingProfile.isPublished !== false
+  );
+  const [profileModeration, setProfileModeration] = useState(
+    existingProfile.moderationStatus || 'approved'
   );
   const [deactivateMoveIds, setDeactivateMoveIds] = useState<number[]>([]);
   const bodyScrollRef = useRef<HTMLDivElement>(null);
@@ -461,10 +464,15 @@ export default function BusinessSettingsFlow({
               .filter((id: number) => Number.isFinite(id) && id > 0)
           : [];
         setLockedListingIds(locked);
-        if (typeof data.isPublished === 'boolean') {
+        if (typeof data.ownerPublished === 'boolean') {
+          setProfilePublished(data.ownerPublished);
+        } else if (typeof data.isPublished === 'boolean') {
           setProfilePublished(data.isPublished);
         } else if (data.profile && 'isPublished' in data.profile) {
           setProfilePublished(Boolean(data.profile.isPublished));
+        }
+        if (typeof data.moderationStatus === 'string') {
+          setProfileModeration(data.moderationStatus);
         }
       })
       .catch(() => undefined);
@@ -770,9 +778,17 @@ export default function BusinessSettingsFlow({
         showToast(t('common.error'), 'error');
         return;
       }
-      showToast(t('businessProfile.settings.reactivatedToast'), 'success');
+      const data = await res.json().catch(() => ({}));
+      showToast(
+        data.moderationStatus === 'pending'
+          ? t('businessProfile.settings.submittedToast')
+          : t('businessProfile.settings.reactivatedToast'),
+        'success',
+      );
       tg?.HapticFeedback.notificationOccurred('success');
       setProfilePublished(true);
+      if (data.moderationStatus === 'pending') setProfileModeration('pending');
+      else setProfileModeration('approved');
       onSuccess();
     } catch (error) {
       console.error(error);
@@ -1100,7 +1116,11 @@ export default function BusinessSettingsFlow({
                   ))}
                 </div>
 
-                {!profilePublished ? (
+                {profileModeration === 'pending' ? (
+                  <p className={`rounded-xl px-4 py-3 text-sm ${ac.mutedText}`}>
+                    {t('businessProfile.settings.pendingHint')}
+                  </p>
+                ) : !profilePublished ? (
                   <button
                     type="button"
                     disabled={loading}
@@ -1109,7 +1129,9 @@ export default function BusinessSettingsFlow({
                   >
                     {loading
                       ? t('common.loading')
-                      : t('businessProfile.settings.reactivateTitle')}
+                      : profileModeration === 'rejected'
+                        ? t('businessProfile.settings.resubmitTitle')
+                        : t('businessProfile.settings.reactivateTitle')}
                   </button>
                 ) : (
                   <button

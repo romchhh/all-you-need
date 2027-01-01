@@ -4,14 +4,16 @@ import { executeWithRetry, ensureCurrencyColumn } from '@/lib/prisma';
 import { requireAdminAuth } from '@/utils/adminAuth';
 import { sqlLikeOp } from '@/lib/dbSql';
 import { sqlLikeContainsPattern } from '@/lib/listings/searchVariants';
+import { PARSER_LISTING_SQL, USER_LISTING_SQL } from '@/lib/admin/listingOrigin';
 
-type ListingSource = 'website' | 'mini_app' | 'telegram' | 'marketplace';
+type ListingSource = 'website' | 'mini_app' | 'telegram' | 'marketplace' | 'parser';
 
 function normalizeSource(raw: string | null): ListingSource {
   if (raw === 'website' || raw === 'web') return 'website';
   if (raw === 'mini_app' || raw === 'miniapp') return 'mini_app';
   if (raw === 'telegram') return 'telegram';
-  // legacy default: all marketplace Listings (web + mini_app)
+  if (raw === 'parser') return 'parser';
+  // legacy default: user marketplace listings (web + mini_app), without parser
   return 'marketplace';
 }
 
@@ -167,10 +169,14 @@ export async function GET(request: NextRequest) {
     let whereClause = 'WHERE 1=1';
     const params: unknown[] = [];
 
-    if (source === 'website') {
-      whereClause += " AND COALESCE(l.createdVia, 'mini_app') = 'web'";
+    if (source === 'parser') {
+      whereClause += ` AND ${PARSER_LISTING_SQL}`;
+    } else if (source === 'website') {
+      whereClause += ` AND COALESCE(l.createdVia, 'mini_app') = 'web' AND ${USER_LISTING_SQL}`;
     } else if (source === 'mini_app') {
-      whereClause += " AND COALESCE(l.createdVia, 'mini_app') <> 'web'";
+      whereClause += ` AND COALESCE(l.createdVia, 'mini_app') <> 'web' AND ${USER_LISTING_SQL}`;
+    } else {
+      whereClause += ` AND ${USER_LISTING_SQL}`;
     }
 
     if (status && status !== 'all') {
@@ -220,6 +226,7 @@ export async function GET(request: NextRequest) {
         l.updatedAt,
         l.publishedAt,
         COALESCE(l.createdVia, 'mini_app') as createdVia,
+        CASE WHEN ${PARSER_LISTING_SQL} THEN 1 ELSE 0 END as fromParser,
         u.username as sellerUsername,
         u.firstName as sellerFirstName,
         u.lastName as sellerLastName,
@@ -248,12 +255,17 @@ export async function GET(request: NextRequest) {
       );
     } catch (error: any) {
       // Fallback if createdVia column not migrated yet
-      if (String(error?.message || '').includes('createdVia')) {
+      if (String(error?.message || '').includes('createdVia') || String(error?.message || '').includes('parsed_items')) {
         const fallbackWhere = whereClause
           .replace(/ AND COALESCE\(l\.createdVia, 'mini_app'\) = 'web'/, ' AND 1=0')
-          .replace(/ AND COALESCE\(l\.createdVia, 'mini_app'\) <> 'web'/, '');
+          .replace(/ AND COALESCE\(l\.createdVia, 'mini_app'\) <> 'web'/, '')
+          .split(` AND ${PARSER_LISTING_SQL}`)
+          .join('')
+          .split(` AND ${USER_LISTING_SQL}`)
+          .join('');
         const fallbackQuery = marketplaceQuery
           .replace(/COALESCE\(l\.createdVia, 'mini_app'\) as createdVia,/, `'mini_app' as createdVia,`)
+          .replace(/CASE WHEN [\s\S]*? END as fromParser,/, '0 as fromParser,')
           .replace(whereClause, fallbackWhere);
         const fallbackCount = marketplaceCountQuery.replace(whereClause, fallbackWhere);
         marketplaceListings = await executeWithRetry(() =>
@@ -299,7 +311,12 @@ export async function GET(request: NextRequest) {
         createdAt: listing.createdAt,
         updatedAt: listing.updatedAt,
         publishedAt: listing.publishedAt || null,
-        source: createdVia === 'web' ? 'website' : 'mini_app',
+        source:
+          Number(listing.fromParser) === 1 || listing.fromParser === true
+            ? 'parser'
+            : createdVia === 'web'
+              ? 'website'
+              : 'mini_app',
         createdVia,
         seller: {
           id: Number(listing.userId),

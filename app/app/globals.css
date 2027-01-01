@@ -209,15 +209,39 @@ body:not(.admin-panel) .max-w-sm {
   max-width: 100%;
 }
 
-/* Адмінка: shell не ламається глобальним * { max-width:100% } / overflow clip */
+/* Адмінка: Mini App ставить overflow-x:clip на html/body — через це overflow-y стає clip і сторінка не скролиться. */
+html.admin-root,
+html:has(body.admin-panel) {
+  height: 100%;
+  max-width: none;
+  overflow: hidden;
+}
+
 body.admin-panel {
-  overflow-x: hidden;
+  overflow: hidden;
   background: #f7f6f3;
   color: #1a1a1a;
   max-width: none;
   width: 100%;
+  height: 100vh;
+  height: 100dvh;
   min-height: 100vh;
   min-height: 100dvh;
+  touch-action: auto;
+}
+
+/* Логін без shell — звичайний скрол документа */
+html.admin-root:not(:has(.admin-shell)),
+html:has(body.admin-panel):not(:has(.admin-shell)) {
+  height: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+body.admin-panel:not(:has(.admin-shell)) {
+  height: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 body.admin-panel #__next,
@@ -227,19 +251,27 @@ body.admin-panel .admin-shell,
 body.admin-panel .admin-main {
   max-width: none;
   width: auto;
-  overflow-x: visible;
 }
 
 body.admin-panel .admin-shell {
   display: flex;
-  min-height: 100vh;
-  min-height: 100dvh;
   width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
 }
 
+body.admin-panel main.admin-main,
 body.admin-panel .admin-main {
   flex: 1 1 0%;
   min-width: 0;
+  min-height: 0;
+  width: auto;
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 }
 
 body.admin-panel .admin-sidebar {

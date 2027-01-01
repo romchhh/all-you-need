@@ -143,6 +143,7 @@ export function demoPopular(lang: Lang): PopularBlock[] {
 
 export function demoRealty(lang: Lang): RealtySectionData {
   return {
+    key: 'realty',
     href: '/c/realty',
     heroImageUrl: DEMO_IMAGES[6],
     cards: [

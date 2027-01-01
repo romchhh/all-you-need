@@ -29,7 +29,7 @@ export function ListingsFeed({
 }) {
   const lang = useLang();
   const [tab, setTab] = useState<'forYou' | 'new'>('forYou');
-  const cards = tab === 'forYou' ? forYou : newest;
+  const cards = (tab === 'forYou' ? forYou : newest).filter((card) => Boolean(card.imageUrl));
   const uk = lang === 'uk';
 
   return (
@@ -82,7 +82,7 @@ export function ListingsFeed({
         <>
           <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:hidden">
             {cards.map((card) => (
-              <ProductCard key={`${tab}-m-${card.id}`} card={card} compact />
+              <ProductCard key={`${tab}-m-${card.id}`} card={card} compact requirePhoto />
             ))}
           </div>
 
@@ -93,6 +93,7 @@ export function ListingsFeed({
                   key={`${tab}-d-${card.id}`}
                   card={card}
                   compact
+                  requirePhoto
                   className="w-[240px] shrink-0 snap-start lg:w-[260px]"
                 />
               ))}

@@ -427,15 +427,17 @@ export async function pauseBusinessProfile(
 export async function republishBusinessProfile(
   userId: number,
   businessProfileId: number
-): Promise<void> {
-  await prisma.businessProfile.update({
+): Promise<'approved' | 'pending'> {
+  const previous = await prisma.businessProfile.findUnique({
     where: { id: businessProfileId },
-    data: {
-      isPublished: true,
-      updatedAt: new Date(),
-    },
+    select: { isPublished: true, subscriptionStatus: true, moderationStatus: true },
   });
-  await syncBusinessListingProfileTypes(userId);
+  const { publishOrModerateBusinessProfile } = await import('@/lib/business/businessModeration');
+  return publishOrModerateBusinessProfile({
+    userId,
+    businessProfileId,
+    previous,
+  });
 }
 
 /**
@@ -657,6 +659,14 @@ export async function activateBusinessSubscription(
         ? profile.linkedListingIds
         : serializeListingDisplayConfig('all', []);
 
+  const previous = profile
+    ? {
+        isPublished: profile.isPublished,
+        subscriptionStatus: profile.subscriptionStatus,
+        moderationStatus: profile.moderationStatus,
+      }
+    : null;
+
   await prisma.businessProfile.update({
     where: { id: businessProfileId },
     data: {
@@ -664,7 +674,6 @@ export async function activateBusinessSubscription(
       subscriptionStatus: 'active',
       subscriptionEndsAt: isFreePlan ? null : endsAt,
       ...(isFreePlan ? {} : { subscriptionAutoRenew: true }),
-      isPublished: true,
       linkedListingIds,
       highlightCreditsRemaining: credits.highlight,
       topCreditsRemaining: credits.top,
@@ -672,8 +681,12 @@ export async function activateBusinessSubscription(
     },
   });
 
-  const { ensureBusinessProfileConsistency } = await import('@/lib/business/businessProfileConsistency');
-  await ensureBusinessProfileConsistency(userId);
+  const { publishOrModerateBusinessProfile } = await import('@/lib/business/businessModeration');
+  await publishOrModerateBusinessProfile({
+    userId,
+    businessProfileId,
+    previous,
+  });
 }
 
 export async function processBusinessSubscriptionFromBalance(
@@ -871,7 +884,7 @@ export async function getBusinessSellerSummaryForUser(
   await expireBusinessProfileIfNeeded(userId);
 
   const profile = await prisma.businessProfile.findUnique({ where: { userId } });
-  if (!profile || !isBusinessProfileActive(profile)) return null;
+  if (!profile || !isBusinessProfilePubliclyVisible(profile)) return null;
 
   const users = (await prisma.$queryRawUnsafe(
     `SELECT CAST(telegramId AS TEXT) as telegramId, username, createdAt, rating, reviewsCount FROM User WHERE id = ?`,

@@ -584,6 +584,11 @@ model BusinessProfile {
   subscriptionEndsAt DateTime?
   subscriptionAutoRenew Boolean @default(true)
   isPublished        Boolean   @default(false)
+  /** pending | approved | rejected. Existing public profiles stay approved. */
+  moderationStatus   String    @default("approved")
+  rejectionReason    String?
+  submittedAt        DateTime?
+  moderatedAt        DateTime?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
@@ -592,6 +597,7 @@ model BusinessProfile {
   followers          BusinessFollow[]
 
   @@index([subscriptionStatus])
+  @@index([moderationStatus])
   @@index([city])
   @@index([category])
 }

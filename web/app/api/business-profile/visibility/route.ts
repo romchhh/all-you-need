@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { ensureBusinessModerationColumns, prisma } from '@/lib/prisma';
 import { requireSessionUserId } from '@/lib/session-user';
-import { applyManualBusinessListings } from '@/lib/listings';
+import { publishOrModerateWebBusiness } from '@/lib/business-moderation';
 import { getRequestLang } from '@/lib/request-lang';
 import { apiError } from '@/lib/api-errors';
 
@@ -10,6 +10,7 @@ export async function POST(request: NextRequest) {
   try {
     const userId = await requireSessionUserId();
     if (userId == null) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    await ensureBusinessModerationColumns();
     const body = await request.json();
     const published = body.published === true;
     const profile = await prisma.businessProfile.findUnique({
@@ -17,8 +18,10 @@ export async function POST(request: NextRequest) {
       select: {
         id: true,
         logo: true,
+        isPublished: true,
         subscriptionStatus: true,
         subscriptionEndsAt: true,
+        moderationStatus: true,
       },
     });
     if (!profile) return NextResponse.json({ error: 'Not found' }, { status: 404 });
@@ -59,14 +62,24 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    await prisma.businessProfile.update({
-      where: { id: profile.id },
-      data: { isPublished: published, updatedAt: new Date() },
-    });
-    if (published) {
-      await applyManualBusinessListings(userId);
+    if (!published) {
+      await prisma.businessProfile.update({
+        where: { id: profile.id },
+        data: { isPublished: false, updatedAt: new Date() },
+      });
+      return NextResponse.json({ ok: true, published: false });
     }
-    return NextResponse.json({ ok: true, published });
+
+    const moderationStatus = await publishOrModerateWebBusiness({
+      userId,
+      businessProfileId: profile.id,
+      previous: {
+        isPublished: profile.isPublished,
+        subscriptionStatus: profile.subscriptionStatus,
+        moderationStatus: profile.moderationStatus,
+      },
+    });
+    return NextResponse.json({ ok: true, published: true, moderationStatus });
   } catch (error) {
     console.error('[POST /api/business-profile/visibility]', error);
     return NextResponse.json({ error: 'Failed' }, { status: 500 });

@@ -27,6 +27,7 @@ export const uk: WebLocale = {
   popularSubtitle: 'Відкрийте цікаві пропозиції з усієї Німеччини.',
   viewAll: 'Дивитися всі',
   realtySubtitle: 'Квартири та будинки в оренду і на продаж по всій Німеччині',
+  featuredCategorySubtitle: 'Актуальні оголошення в цій категорії',
   feedTitle: 'Актуальні оголошення',
   feedForYou: 'Для вас',
   feedNew: 'Нові',

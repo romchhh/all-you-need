@@ -23,7 +23,7 @@ interface Listing {
   createdAt: string;
   updatedAt: string;
   publishedAt: string | null;
-  source?: 'marketplace' | 'telegram' | 'website' | 'mini_app';
+  source?: 'marketplace' | 'telegram' | 'website' | 'mini_app' | 'parser';
   createdVia?: string;
   seller: {
     id: number;
@@ -36,7 +36,7 @@ interface Listing {
   favoritesCount: number;
 }
 
-type ListingsTab = 'marketplace' | 'website' | 'mini_app' | 'telegram';
+type ListingsTab = 'marketplace' | 'website' | 'mini_app' | 'telegram' | 'parser';
 
 const LISTING_STATUSES = new Set([
   'all',
@@ -55,6 +55,7 @@ function normalizeListingsTab(raw: string | null): ListingsTab {
   if (raw === 'telegram') return 'telegram';
   if (raw === 'mini_app') return 'mini_app';
   if (raw === 'website' || raw === 'web') return 'website';
+  if (raw === 'parser') return 'parser';
   return 'marketplace';
 }
 
@@ -64,6 +65,7 @@ function normalizeStatus(raw: string | null): string {
 }
 
 function sourceLabel(listing: Listing): string {
+  if (listing.source === 'parser') return 'Парсер';
   if (listing.source === 'telegram' || listing.createdVia === 'telegram_bot') return 'Telegram бот';
   if (listing.source === 'website' || listing.createdVia === 'web') return 'Сайт';
   return 'Mini App';
@@ -293,18 +295,25 @@ export default function AdminListingsPage() {
     );
   }
 
-  const tabs: { id: ListingsTab; label: string }[] = [
-    { id: 'marketplace', label: 'Усі МП' },
-    { id: 'website', label: 'Сайт' },
-    { id: 'mini_app', label: 'Mini App' },
-    { id: 'telegram', label: 'Telegram бот' },
-  ];
+  const tabs: { id: ListingsTab; label: string }[] =
+    activeTab === 'parser'
+      ? [{ id: 'parser', label: 'Парсер' }]
+      : [
+          { id: 'marketplace', label: 'Усі МП' },
+          { id: 'website', label: 'Сайт' },
+          { id: 'mini_app', label: 'Mini App' },
+          { id: 'telegram', label: 'Telegram бот' },
+        ];
 
   return (
     <div className="space-y-6">
       <header>
-        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#787774]">Каталог</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#1A1A1A]">Оголошення</h1>
+        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#787774]">
+          {activeTab === 'parser' ? 'Парсер' : 'Модерація оголошень'}
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#1A1A1A]">
+          {activeTab === 'parser' ? 'Оголошення парсера' : 'Оголошення'}
+        </h1>
         <p className="mt-1 text-sm text-[#787774]">
           Усього: {total.toLocaleString()}
           {userIdFilter ? ` · користувач #${userIdFilter}` : ''}

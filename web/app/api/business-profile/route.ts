@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { ensureBusinessModerationColumns, prisma } from '@/lib/prisma';
 import { requireSessionUserId } from '@/lib/session-user';
 import { getRequestLang } from '@/lib/request-lang';
 import { apiError } from '@/lib/api-errors';
@@ -32,6 +32,7 @@ export async function PUT(request: NextRequest) {
   try {
     const userId = await requireSessionUserId();
     if (userId == null) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    await ensureBusinessModerationColumns();
 
     const contentType = request.headers.get('content-type') || '';
     let body: Record<string, unknown> = {};
@@ -213,19 +214,27 @@ export async function PUT(request: NextRequest) {
       update: data,
     });
 
+    if (keepActive) {
+      const { resubmitWebBusinessIfPublicContentChanged } = await import('@/lib/business-moderation');
+      await resubmitWebBusinessIfPublicContentChanged(userId, existing);
+    }
+
+    const fresh = await prisma.businessProfile.findUnique({ where: { id: profile.id } });
+
     return NextResponse.json({
       ok: true,
       id: profile.id,
-      subscriptionStatus: profile.subscriptionStatus,
-      isPublished: profile.isPublished,
-      logo: profile.logo ? toPublicUrl(profile.logo) : null,
-      coverImage: profile.coverImage ? toPublicUrl(profile.coverImage) : null,
-      portfolioImages: parsePortfolioItems(profile.portfolioImages).map((i) => ({
+      subscriptionStatus: fresh?.subscriptionStatus ?? profile.subscriptionStatus,
+      isPublished: fresh?.isPublished ?? profile.isPublished,
+      moderationStatus: fresh?.moderationStatus ?? profile.moderationStatus,
+      logo: (fresh ?? profile).logo ? toPublicUrl((fresh ?? profile).logo) : null,
+      coverImage: (fresh ?? profile).coverImage ? toPublicUrl((fresh ?? profile).coverImage) : null,
+      portfolioImages: parsePortfolioItems((fresh ?? profile).portfolioImages).map((i) => ({
         ...i,
         url: toPublicUrl(i.url) || i.url,
       })),
-      workingHours: profile.workingHours,
-      linkedListingIds: profile.linkedListingIds,
+      workingHours: (fresh ?? profile).workingHours,
+      linkedListingIds: (fresh ?? profile).linkedListingIds,
     });
   } catch (error) {
     console.error('[PUT /api/business-profile]', error);
@@ -241,6 +250,7 @@ export async function GET() {
   try {
     const userId = await requireSessionUserId();
     if (userId == null) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    await ensureBusinessModerationColumns();
 
     const profile = await prisma.businessProfile.findUnique({ where: { userId } });
     if (!profile) {

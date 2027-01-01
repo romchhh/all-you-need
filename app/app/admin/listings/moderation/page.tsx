@@ -8,6 +8,7 @@ type Summary = {
   web: number;
   miniApp: number;
   channel: number;
+  businesses: number;
   total: number;
 };
 
@@ -17,6 +18,7 @@ export default function ModerationHubPage() {
     web: 0,
     miniApp: 0,
     channel: 0,
+    businesses: 0,
     total: 0,
   });
   const [loading, setLoading] = useState(true);
@@ -34,6 +36,7 @@ export default function ModerationHubPage() {
           web: d.web || 0,
           miniApp: d.miniApp || 0,
           channel: d.channel || 0,
+          businesses: d.businesses || 0,
           total: d.total || 0,
         });
         setError('');
@@ -70,10 +73,10 @@ export default function ModerationHubPage() {
       count: stats.channel,
     },
     {
-      href: '/admin/parser/queue',
-      title: 'Парсер',
-      desc: 'Черга автопарсингу',
-      count: null as number | null,
+      href: '/admin/businesses/moderation',
+      title: 'Бізнеси',
+      desc: 'Бізнес-профілі з сайту і Mini App',
+      count: stats.businesses,
     },
   ];
 
@@ -82,7 +85,7 @@ export default function ModerationHubPage() {
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#787774]">
-            Модерація
+            Модерація оголошень
           </p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#1A1A1A]">Черга</h1>
           <p className="mt-1 text-sm text-[#787774]">

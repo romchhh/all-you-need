@@ -1,4 +1,4 @@
-import { prisma } from '@/lib/prisma';
+import { ensureBusinessModerationColumns, prisma } from '@/lib/prisma';
 import { cityLabel } from '@/lib/cities';
 import { formatPriceLabel, formatRelativeTime } from '@/lib/listing-format';
 import { firstPhotoUrl, toPublicUrl } from '@/lib/media';
@@ -10,6 +10,8 @@ import {
   publishedBusinessWhere,
 } from '@/lib/business-visibility';
 import { businessSphereCategoryIds } from '@/lib/business-spheres';
+import { WEB_CATEGORIES, categoryListingWhere } from '@/lib/categories';
+import type { WebLocale } from '@/locales/ru';
 
 export type WebBusinessCard = {
   id: number;
@@ -48,23 +50,35 @@ export type WebListingCard = {
 
 export type PopularTile = WebListingCard;
 
+export type HomeCategoryKey = keyof WebLocale['categories'];
+
 export type PopularBlock = {
-  key: 'home' | 'fashion' | 'hobby';
+  key: HomeCategoryKey;
   href: string;
   tiles: PopularTile[];
 };
 
 export type RealtySectionData = {
+  key: HomeCategoryKey;
   href: string;
   heroImageUrl: string | null;
   cards: WebListingCard[];
 };
 
-const POPULAR_SOURCES: Array<{ key: PopularBlock['key']; href: string; categories: string[] }> = [
-  { key: 'home', href: '/c/home', categories: ['home'] },
-  { key: 'fashion', href: '/c/fashion', categories: ['fashion'] },
-  { key: 'hobby', href: '/c/hobby', categories: ['hobby_sports', 'hobby'] },
-];
+const HOME_POPULAR_COUNT = 3;
+const HOME_TILE_COUNT = 4;
+const HOME_PHOTO_SCAN = 96;
+
+function listingHasPhoto(row: {
+  images: string;
+  optimizedImages: string | null;
+}): boolean {
+  return Boolean(firstPhotoUrl(row.optimizedImages, row.images));
+}
+
+function withPhotoCards(cards: WebListingCard[], limit: number): WebListingCard[] {
+  return cards.filter((card) => Boolean(card.imageUrl)).slice(0, limit);
+}
 
 function initialsFromName(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -99,7 +113,11 @@ function mapListing(
     views?: number;
     profileType?: string | null;
     user?: {
-      businessProfile: { isPublished: boolean; subscriptionStatus: string | null } | null;
+      businessProfile: {
+        isPublished: boolean;
+        subscriptionStatus: string | null;
+        moderationStatus?: string | null;
+      } | null;
     } | null;
   },
   lang: Lang,
@@ -148,7 +166,7 @@ const listingSelect = {
   user: {
     select: {
       businessProfile: {
-        select: { isPublished: true, subscriptionStatus: true },
+        select: { isPublished: true, subscriptionStatus: true, moderationStatus: true },
       },
     },
   },
@@ -197,6 +215,7 @@ export async function listFeaturedBusinesses(
   city?: string | null,
 ): Promise<WebBusinessCard[]> {
   try {
+    await ensureBusinessModerationColumns();
     const cityWhere = businessCityWhere(city);
     const rows = await prisma.businessProfile.findMany({
       where: cityWhere ? { AND: [publishedBusinessWhere, cityWhere] } : publishedBusinessWhere,
@@ -267,6 +286,7 @@ export async function listAllBusinesses(
   filters?: BusinessCatalogFilters,
 ): Promise<WebBusinessCard[]> {
   try {
+    await ensureBusinessModerationColumns();
     const rows = await prisma.businessProfile.findMany({
       where: businessCatalogWhere(city, search, filters),
       orderBy: businessCatalogOrder(filters?.sort),
@@ -287,6 +307,7 @@ export async function countAllBusinesses(
   filters?: BusinessCatalogFilters,
 ): Promise<number> {
   try {
+    await ensureBusinessModerationColumns();
     return await prisma.businessProfile.count({ where: businessCatalogWhere(city, search, filters) });
   } catch (error) {
     console.error('[countAllBusinesses]', error);
@@ -298,6 +319,8 @@ export type WebBusinessDetail = WebBusinessCard & {
   userId: number;
   isPublished: boolean;
   subscriptionStatus: string | null;
+  moderationStatus?: string | null;
+  rejectionReason?: string | null;
   followersCount: number;
   linkedListingIds: string | null;
   category: string;
@@ -321,6 +344,7 @@ export async function getBusinessById(
   viewerUserId?: number | null,
 ): Promise<WebBusinessDetail | null> {
   try {
+    await ensureBusinessModerationColumns();
     const b = await prisma.businessProfile.findFirst({
       where: {
         id,
@@ -333,6 +357,8 @@ export async function getBusinessById(
         userId: true,
         isPublished: true,
         subscriptionStatus: true,
+        moderationStatus: true,
+        rejectionReason: true,
         followersCount: true,
         linkedListingIds: true,
         category: true,
@@ -356,6 +382,8 @@ export async function getBusinessById(
       userId: b.userId,
       isPublished: !!b.isPublished,
       subscriptionStatus: b.subscriptionStatus || null,
+      moderationStatus: b.moderationStatus || null,
+      rejectionReason: b.rejectionReason || null,
       followersCount: Number(b.followersCount || 0),
       linkedListingIds: b.linkedListingIds,
       category: b.category || '',
@@ -378,76 +406,121 @@ export async function getBusinessById(
   }
 }
 
-async function tilesForCategories(
-  categories: string[],
+async function photoTilesForSlug(
+  slug: string,
   lang: Lang,
   city?: string | null,
+  limit = HOME_TILE_COUNT,
 ): Promise<PopularTile[]> {
   const rows = await prisma.listing.findMany({
     where: {
-      AND: [publicListingWhere(city), { category: { in: categories } }],
+      AND: [publicListingWhere(city), categoryListingWhere(slug)],
     },
     orderBy: [{ views: 'desc' }, { id: 'desc' }],
-    take: 24,
+    take: HOME_PHOTO_SCAN,
     select: listingSelect,
   });
 
-  const tiles: PopularTile[] = [];
-  for (const row of rows) {
-    const card = mapListing(row, lang);
-    tiles.push(card);
-    if (tiles.length >= 4) break;
+  return withPhotoCards(
+    rows.map((row) => mapListing(row, lang)),
+    limit,
+  );
+}
+
+async function rankHomeCategories(city?: string | null): Promise<
+  Array<{
+    slug: string;
+    localeKey: HomeCategoryKey;
+    photoCount: number;
+    topViews: number;
+  }>
+> {
+  const ranked = await Promise.all(
+    WEB_CATEGORIES.map(async (cat) => {
+      const rows = await prisma.listing.findMany({
+        where: {
+          AND: [publicListingWhere(city), categoryListingWhere(cat.slug)],
+        },
+        orderBy: [{ views: 'desc' }, { id: 'desc' }],
+        take: HOME_PHOTO_SCAN,
+        select: { images: true, optimizedImages: true, views: true },
+      });
+      const photos = rows.filter(listingHasPhoto);
+      return {
+        slug: cat.slug,
+        localeKey: cat.localeKey as HomeCategoryKey,
+        photoCount: photos.length,
+        topViews: photos[0]?.views || 0,
+      };
+    }),
+  );
+
+  return ranked
+    .filter((item) => item.photoCount > 0)
+    .sort((a, b) => b.photoCount - a.photoCount || b.topViews - a.topViews);
+}
+
+export async function listHomeCategoryBlocks(
+  lang: Lang,
+  city?: string | null,
+): Promise<{ popular: PopularBlock[]; featured: RealtySectionData }> {
+  const emptyFeatured: RealtySectionData = {
+    key: 'realty',
+    href: '/c/realty',
+    heroImageUrl: null,
+    cards: [],
+  };
+
+  try {
+    await ensureBusinessModerationColumns();
+    const ranked = await rankHomeCategories(city);
+    if (ranked.length === 0) {
+      return { popular: [], featured: emptyFeatured };
+    }
+
+    const [lead, ...rest] = ranked;
+    const popularSources = rest.slice(0, HOME_POPULAR_COUNT);
+    const [featuredCards, ...popularTiles] = await Promise.all([
+      photoTilesForSlug(lead.slug, lang, city, HOME_TILE_COUNT),
+      ...popularSources.map((item) => photoTilesForSlug(item.slug, lang, city, HOME_TILE_COUNT)),
+    ]);
+
+    const popular = popularSources
+      .map((item, index) => ({
+        key: item.localeKey,
+        href: `/c/${item.slug}`,
+        tiles: popularTiles[index] || [],
+      }))
+      .filter((block) => block.tiles.length > 0);
+
+    const featured: RealtySectionData = {
+      key: lead.localeKey,
+      href: `/c/${lead.slug}`,
+      heroImageUrl: featuredCards.find((card) => card.imageUrl)?.imageUrl || null,
+      cards: featuredCards,
+    };
+
+    return { popular, featured };
+  } catch (error) {
+    console.error('[listHomeCategoryBlocks]', error);
+    return { popular: [], featured: emptyFeatured };
   }
-  return tiles;
 }
 
 export async function listPopularCategoryPhotos(
   lang: Lang,
   city?: string | null,
 ): Promise<PopularBlock[]> {
-  try {
-    return await Promise.all(
-      POPULAR_SOURCES.map(async (source) => ({
-        key: source.key,
-        href: source.href,
-        tiles: await tilesForCategories(source.categories, lang, city),
-      })),
-    );
-  } catch (error) {
-    console.error('[listPopularCategoryPhotos]', error);
-    return POPULAR_SOURCES.map((source) => ({
-      key: source.key,
-      href: source.href,
-      tiles: [],
-    }));
-  }
+  const { popular } = await listHomeCategoryBlocks(lang, city);
+  return popular;
 }
 
 export async function listRealtySection(
   lang: Lang,
   city?: string | null,
 ): Promise<RealtySectionData> {
-  const href = '/c/realty';
-  try {
-    const rows = await prisma.listing.findMany({
-      where: {
-        AND: [publicListingWhere(city), { category: { in: ['realestate', 'realty'] } }],
-      },
-      orderBy: [{ views: 'desc' }, { id: 'desc' }],
-      take: 8,
-      select: listingSelect,
-    });
-
-    const cards = rows.map((row) => mapListing(row, lang));
-    return {
-      href,
-      heroImageUrl: cards.find((card) => card.imageUrl)?.imageUrl || null,
-      cards: cards.slice(0, 4),
-    };
-  } catch (error) {
-    console.error('[listRealtySection]', error);
-    return { href, heroImageUrl: null, cards: [] };
-  }
+  const { featured } = await listHomeCategoryBlocks(lang, city);
+  return featured;
 }
 
 export async function listFeedListings(
@@ -456,25 +529,33 @@ export async function listFeedListings(
   city?: string | null,
 ): Promise<{ forYou: WebListingCard[]; newest: WebListingCard[] }> {
   try {
+    await ensureBusinessModerationColumns();
     const where = publicListingWhere(city);
+    const scan = Math.max(limit * 4, HOME_PHOTO_SCAN);
     const [popular, newest] = await Promise.all([
       prisma.listing.findMany({
         where,
         orderBy: [{ views: 'desc' }, { id: 'desc' }],
-        take: limit,
+        take: scan,
         select: listingSelect,
       }),
       prisma.listing.findMany({
         where,
         orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
-        take: limit,
+        take: scan,
         select: listingSelect,
       }),
     ]);
 
     return {
-      forYou: popular.map((row) => mapListing(row, lang)),
-      newest: newest.map((row) => mapListing(row, lang)),
+      forYou: withPhotoCards(
+        popular.map((row) => mapListing(row, lang)),
+        limit,
+      ),
+      newest: withPhotoCards(
+        newest.map((row) => mapListing(row, lang)),
+        limit,
+      ),
     };
   } catch (error) {
     console.error('[listFeedListings]', error);
